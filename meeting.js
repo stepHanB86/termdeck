@@ -21,7 +21,7 @@ const cleanNames = (n) => ({ me: String(n?.me || '').trim().slice(0, 80), other:
 const HALLUCINATION = /untertitel|amara\.org|zdf|swr|copyright|vielen dank für(s| das) zuschauen|abonnier/i;
 
 module.exports = function setupMeetings(ctx) {
-  const { ipcMain, baseDir, transcribe, voiceAvailable, broadcast, getLimits, mail } = ctx;
+  const { ipcMain, baseDir, transcribe, voiceAvailable, broadcast, getLimits, mail, renderPdf } = ctx;
   const DIR = path.join(baseDir, 'meetings');
   fs.mkdirSync(DIR, { recursive: true });
 
@@ -487,6 +487,7 @@ h3{font-size:14px;margin:14px 0 4px}ul,ol{padding-left:22px;margin:4px 0}li{marg
 li.done{color:#8a90a6;text-decoration:line-through}code{font-family:Consolas,monospace;font-size:12.5px;background:#f0f2f7;padding:1px 4px;border-radius:3px}
 pre{font-family:Consolas,monospace;font-size:12.5px;background:#f0f2f7;padding:6px 10px;border-radius:5px;white-space:pre-wrap}
 blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#555b70}table{border-collapse:collapse}th,td{border:1px solid #dde2ee;padding:3px 8px;text-align:left}
+.intro p{margin:0 0 10px}hr.cut{border:none;border-top:1px solid #dde2ee;margin:18px 0}
 .foot{margin-top:24px;font-size:12px;color:#8a90a6;border-top:1px solid #dde2ee;padding-top:8px}`;
   // Markdown → gut lesbarer Klartext (Überschriften unterstrichen, Aufgaben als [ ], ohne ** und `)
   function plainText(md) {
@@ -503,7 +504,20 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
     }
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
-  async function sendMeeting(id, { to, subject, transcript }) {
+  function mailIntro(m, count) {
+    const start = new Date(m.startedAt);
+    const today = start.toDateString() === new Date().toDateString();
+    const which = today ? 'des heutigen Meetings' : `des Meetings vom ${start.toLocaleDateString('de-DE')}`;
+    const titled = m.title ? ` „${m.title}“` : '';
+    return {
+      name: String(m.names?.me || '').trim() || mail.sender?.().name || '', // Name aus termdeck, nicht fest eingetragen
+      paras: [
+        count > 1 ? 'Hallo zusammen,' : 'Hallo,',
+        `anbei das Protokoll ${which}${titled}.`,
+      ],
+    };
+  }
+  async function sendMeeting(id, { to, subject }) {
     if (!validId(id)) return { ok: false, error: 'Meeting nicht gefunden' };
     if (!mail) return { ok: false, error: 'E-Mail-Versand nicht verfügbar' };
     const m = readJson(path.join(mdir(id), 'meta.json'), null);
@@ -514,14 +528,27 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
     let fileTitle = title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (fileTitle.length > 60) fileTitle = fileTitle.slice(0, 60).replace(/\s+\S*$/, ''); // an einer Wortgrenze kürzen
     const base = `${id.slice(0, 10)} ${fileTitle}`.trim();
-    const attachments = [{ filename: `Protokoll ${base}.txt`, content: plainText(protocol), contentType: 'text/plain; charset=utf-8' }];
-    if (transcript) {
-      const lines = readJson(path.join(mdir(id), 'transcript.json'), []);
-      attachments.push({ filename: `Transkript ${base}.txt`, contentType: 'text/plain; charset=utf-8',
-        content: lines.map((l) => `[${fmtT(l.t)}] ${label(m, l.speaker)}: ${l.text}`).join('\n') + '\n' });
+    // BOM: nach dem Herunterladen fehlt die Kodierungsangabe der Mail – ohne BOM zeigen manche Programme (z. B. Windows-Editor) Umlaute falsch
+    const BOM = '\uFEFF';
+    const crlf = (t) => t.replace(/\r?\n/g, '\r\n'); // Windows-Zeilenumbrüche: auch ältere Editoren zeigen Zeilen richtig
+    // Protokoll in drei Formaten: PDF (zum Lesen/Drucken), Markdown und Text
+    const attachments = [];
+    if (renderPdf) {
+      try {
+        const pdf = await renderPdf(protocol, { fallbackTitle: title });
+        fs.writeFileSync(path.join(mdir(id), 'protokoll.pdf'), pdf);
+        attachments.push({ filename: `Protokoll ${base}.pdf`, content: pdf, contentType: 'application/pdf' });
+      } catch (err) { console.error('PDF konnte nicht erstellt werden:', err); }
     }
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${MAIL_CSS}</style></head><body>${mdToHtml(protocol)}<div class="foot">Erstellt mit termdeck</div></body></html>`;
-    const r = await mail.send({ to, subject: String(subject || '').trim() || `Protokoll: ${title}`, text: plainText(protocol), html, attachments });
+    attachments.push({ filename: `Protokoll ${base}.md`, content: BOM + crlf(protocol + '\n'), contentType: 'text/markdown; charset=utf-8' });
+    attachments.push({ filename: `Protokoll ${base}.txt`, content: BOM + crlf(plainText(protocol)), contentType: 'text/plain; charset=utf-8' });
+    // Begleittext vor dem Protokoll: Anrede, ein Satz, Gruß mit Absendernamen (das Transkript wird nicht mitgeschickt)
+    const intro = mailIntro(m, mail.parseRecipients(to).list?.length || 1);
+    const escH = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const introHtml = `<div class="intro">${intro.paras.map((p) => `<p>${escH(p)}</p>`).join('')}<p>Viele Grüße${intro.name ? '<br>' + escH(intro.name) : ''}</p></div><hr class="cut">`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${MAIL_CSS}</style></head><body>${introHtml}${mdToHtml(protocol)}<div class="foot">Erstellt mit termdeck</div></body></html>`;
+    const text = `${intro.paras.join('\n\n')}\n\nViele Grüße${intro.name ? '\n' + intro.name : ''}\n\n${'─'.repeat(40)}\n\n${plainText(protocol)}`;
+    const r = await mail.send({ to, subject: String(subject || '').trim() || `Protokoll: ${title}`, text, html, attachments, fromName: intro.name || undefined });
     const cur = readJson(path.join(mdir(id), 'meta.json'), null);
     if (cur) { cur.mail = { ok: r.ok, to: r.ok ? r.to.join(', ') : String(to || ''), at: Date.now(), error: r.error || null }; writeMeta(cur); }
     return r;
@@ -568,5 +595,5 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
   ipcMain.handle('meetings:summarize', (_e, id) => { summarize(id); return { ok: true }; });
   ipcMain.handle('meetings:dir', () => DIR);
 
-  return { noteActivity, shutdown, activityMarkdown, plainText }; // activityMarkdown, plainText: auch für Tests
+  return { noteActivity, shutdown, activityMarkdown, plainText, sendMeeting }; // die letzten drei: auch für Tests
 };

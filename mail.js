@@ -64,7 +64,8 @@ module.exports = function setupMail({ ipcMain, baseDir, safeStorage }) {
     return { list: [...new Set(list)] };
   }
 
-  async function send({ to, subject, text, html, attachments }) {
+  // fromName: Name aus termdeck (z. B. „Dein Name“ im Meeting); sonst der optionale Absendername der Einstellungen
+  async function send({ to, subject, text, html, attachments, fromName }) {
     const c = load();
     const err = check(c);
     if (err) return { ok: false, error: 'E-Mail-Versand ist nicht eingerichtet: ' + err };
@@ -72,7 +73,7 @@ module.exports = function setupMail({ ipcMain, baseDir, safeStorage }) {
     if (r.error) return { ok: false, error: r.error };
     try {
       await transport(c).sendMail({
-        from: c.fromName ? { name: c.fromName, address: c.from } : c.from,
+        from: (fromName || c.fromName) ? { name: fromName || c.fromName, address: c.from } : c.from,
         to: r.list, subject, text, html, attachments,
         disableFileAccess: true, disableUrlAccess: true,
       });
@@ -104,5 +105,5 @@ module.exports = function setupMail({ ipcMain, baseDir, safeStorage }) {
     } catch (e) { return { ok: false, error: nice(e) }; }
   });
 
-  return { send, parseRecipients, configured: () => view().configured };
+  return { send, parseRecipients, configured: () => view().configured, sender: () => { const c = view(); return { name: c.fromName, from: c.from }; } };
 };

@@ -782,7 +782,7 @@ const mail = require('./mail.js')({ ipcMain, baseDir: process.env.TERMDECK_MEETI
 meetings = require('./meeting.js')({
   ipcMain, baseDir: process.env.TERMDECK_MEETINGS_BASE || app.getPath('userData'), transcribe, broadcast,
   voiceAvailable: () => fs.existsSync(VOICE_PY),
-  getLimits: () => lastLimits, mail,
+  getLimits: () => lastLimits, mail, renderPdf: require('./pdf.js').protocolPdf,
 });
 // Gesprächsmodus: zusätzlich zum Mikrofon das mitschneiden, was aus dem Lautsprecher/Headset kommt
 // (Monitor des Standard-Ausgabegeräts über PipeWire) – so wird auch dein Gesprächspartner im Meeting erkannt.

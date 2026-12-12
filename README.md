@@ -138,8 +138,12 @@ On the next start, the tiles come back as they were, and each Claude session con
   presets for GMX, WEB.DE, Gmail, T-Online, iCloud, mailbox.org, Posteo; a test email checks the settings). Then send
   the minutes from a meeting with **✉ Senden**, or enter recipients when you start the recording and termdeck sends
   them automatically once the minutes are ready, to as many recipients as you like. The email contains the formatted
-  minutes plus a text file (.txt) to download,
-  optionally the transcript. The password is encrypted with the system keyring (`~/.config/termdeck/mail.json`).
+  minutes plus the minutes as a PDF (A4, embedded fonts), a Markdown file (.md) and a text file (.txt); the
+  transcript is not sent. The password is encrypted with the
+  system keyring (`~/.config/termdeck/mail.json`).
+  The email starts with a short note (“Hallo …, anbei das Protokoll des heutigen Meetings …”) and is signed with
+  the name you entered for yourself in the meeting (🎙). That name is also the sender name; the sender name in the
+  email settings is only a fallback for meetings without a name.
 - **☰ Protokolle** lists all meetings. Open one to read the minutes, the transcript or the collected agent activity,
   copy them, rename the meeting, create the minutes again or delete it.
 - Meetings are stored in `~/.config/termdeck/meetings/`, not in your projects.
@@ -270,6 +274,7 @@ app/voice-worklet.js microphone capture (raw samples, no codec)
 install-voice.sh   sets up voice input
 meeting.js         meeting recording, live transcription, activity collection and minutes
 mail.js            sending minutes by email (SMTP)
+pdf.js             minutes as a PDF (Chromium print, A4)
 app/markdown.js    small Markdown renderer (app and emails)
 preload.js         the small IPC bridge exposed to the UI as window.deck
 app/index.html     top bar and overlays

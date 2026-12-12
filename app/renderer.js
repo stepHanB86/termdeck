@@ -1071,7 +1071,7 @@ async function showMailSetup(from) {
       <label>Anbieter <select id="mc-preset"><option value="">– manuell eintragen –</option>${Object.entries(MAIL_PRESETS).map(([k, p]) => `<option value="${k}">${p[0]}</option>`).join('')}</select></label>
       <div class="m-grid">
         <label>Absendeadresse<input id="mc-from" type="text" value="${esc(c.from)}" placeholder="du@example.de"></label>
-        <label>Absendername <small>(optional)</small><input id="mc-name" type="text" value="${esc(c.fromName)}" placeholder="Vorname Nachname"></label>
+        <label>Absendername <small>(optional – sonst „Dein Name“ aus dem Meeting)</small><input id="mc-name" type="text" value="${esc(c.fromName)}" placeholder="leer lassen"></label>
         <label>SMTP-Server<input id="mc-host" type="text" value="${esc(c.host)}" placeholder="smtp.example.de"></label>
         <div class="m-row2"><label>Port<input id="mc-port" type="text" value="${c.port}"></label>
           <label>Verschlüsselung<select id="mc-sec">${opt('starttls', 'STARTTLS', c.security)}${opt('ssl', 'SSL/TLS', c.security)}${opt('none', 'keine', c.security)}</select></label></div>
@@ -1117,8 +1117,7 @@ async function showSendDialog(id) {
     <div class="m-form">
       <div class="m-field">An <small>(beliebig viele Empfänger – Enter, Komma oder Leerzeichen trennt)</small>${rcptField('s-to', to, mc)}</div>
       <label>Betreff<input id="s-subject" type="text" value="${esc('Protokoll: ' + (m.title || 'Meeting'))}"></label>
-      <label class="m-check"><input id="s-tr" type="checkbox"> Transkript als Datei anhängen</label>
-      <p class="m-note">Von: ${esc(mc.fromName ? `${mc.fromName} <${mc.from}>` : mc.from)} · <button class="m-link" data-a="mail-setup">ändern</button><br>Das Protokoll steht formatiert in der E-Mail und hängt zusätzlich als Textdatei (.txt) zum Herunterladen an.</p>
+      <p class="m-note">Von: ${esc((m.names?.me || mc.fromName) ? `${m.names?.me || mc.fromName} <${mc.from}>` : mc.from)}${m.names?.me ? '' : ' <span class="m-hint">(trage oben im Meeting „Teilnehmer 🎙“ deinen Namen ein, dann steht er als Absender und im Gruß)</span>'} · <button class="m-link" data-a="mail-setup">ändern</button><br>Das Protokoll steht formatiert in der E-Mail und hängt zusätzlich als PDF, Markdown (.md) und Textdatei (.txt) an.</p>
       <div class="m-status" id="mail-status"></div>
       <div class="t-act m-actions"><button data-a="view" data-id="${id}">Abbrechen</button><button class="pri" data-a="send-go" data-id="${id}">✉ Senden</button></div>
     </div>`);
@@ -1153,12 +1152,12 @@ meetEl.addEventListener('click', async (e) => {
   if (a === 'rcpt-add') { const f = b.closest('.rcpt'); f.querySelector('.rcpt-in').value = b.dataset.addr; rcptCommit(f); f.querySelector('.rcpt-in').focus(); return; }
   if (a === 'send') return showSendDialog(id);
   if (a === 'send-go') {
-    const to = readRcpt('s-to'), subject = meetEl.querySelector('#s-subject').value, transcript = meetEl.querySelector('#s-tr').checked;
+    const to = readRcpt('s-to'), subject = meetEl.querySelector('#s-subject').value;
     const st = meetEl.querySelector('#mail-status');
     if (!to) { st.className = 'm-status err'; st.textContent = 'Bitte mindestens eine Empfängeradresse eintragen'; return; }
     if (meetEl.querySelector('#s-to .rcpt-chip.bad')) { st.className = 'm-status err'; st.textContent = 'Bitte die rot markierten Adressen korrigieren oder entfernen'; return; }
     b.disabled = true; b.textContent = 'Sende …';
-    const r = await deck.meetingsSend(id, { to, subject, transcript });
+    const r = await deck.meetingsSend(id, { to, subject });
     if (!r.ok) { b.disabled = false; b.textContent = '✉ Senden'; const st = meetEl.querySelector('#mail-status'); st.className = 'm-status err'; st.textContent = r.error; return; }
     flash(`Protokoll gesendet an ${r.to.join(', ')}`);
     return showMeeting(id, 'protocol');

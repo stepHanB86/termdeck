@@ -366,8 +366,8 @@ body.single #root { padding-top: var(--gap); }
 .md ul, .md ol { margin: 4px 0; padding-left: 22px; }
 .md li { margin: 2px 0; }
 .md li.sub { margin-left: 18px; }
-.md li.task { list-style: none; margin-left: -18px; display: flex; gap: 8px; align-items: baseline; }
-.md li.task .box { flex: none; width: 13px; height: 13px; border: 1px solid #6b7089; border-radius: 3px; font-size: 10px; line-height: 13px; text-align: center; color: #9ece6a; }
+.md li.task { list-style: none; margin-left: -18px; padding-left: 21px; position: relative; }
+.md li.task .box { position: absolute; left: 0; top: 4px; width: 13px; height: 13px; border: 1px solid #6b7089; border-radius: 3px; font-size: 10px; line-height: 13px; text-align: center; color: #9ece6a; }
 .md li.task.done { color: var(--muted); text-decoration: line-through; }
 .md code { font-family: var(--mono); font-size: 12px; background: #ffffff12; padding: 1px 4px; border-radius: 3px; }
 .md pre { font-family: var(--mono); font-size: 12px; background: #14151f; padding: 6px 10px; border-radius: 5px; overflow: auto; margin: 4px 0; white-space: pre-wrap; }
