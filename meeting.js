@@ -1,0 +1,553 @@
+// termdeck – Meetings aufnehmen, live mitschreiben und als Protokoll zusammenfassen.
+// Zwei Spuren getrennt (Mikrofon = „Ich“, Headset/Lautsprecher = „Gegenüber“), Erkennung lokal mit Whisper,
+// Zusammenfassung durch den angemeldeten Agenten (Claude oder Codex) mit dem meisten freien Limit.
+// Gespeichert wird nur Text, keine Audiodaten: ~/.config/termdeck/meetings/<id>/
+const { spawn, execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { mdToHtml } = require('./app/markdown.js');
+
+const RATE = 16000;
+const FRAME = 480;              // 30 ms
+const PRE_FRAMES = 10;          // 300 ms vor Sprechbeginn mitnehmen
+const END_SILENCE = 27;         // 0,8 s Stille beendet ein Stück
+const MAX_SEG = 25 * RATE;      // spätestens nach 25 s schneiden
+const MIN_VOICED = 8;           // mind. ~0,25 s Sprache
+const SPEAKERS = { me: 'Ich', other: 'Gegenüber' };
+// Namen je Spur (im Meeting hinterlegt), sonst „Ich“ / „Gegenüber“
+const label = (m, sp) => String(m?.names?.[sp] || '').trim() || SPEAKERS[sp] || sp;
+const cleanNames = (n) => ({ me: String(n?.me || '').trim().slice(0, 80), other: String(n?.other || '').trim().slice(0, 160) });
+const HALLUCINATION = /untertitel|amara\.org|zdf|swr|copyright|vielen dank für(s| das) zuschauen|abonnier/i;
+
+module.exports = function setupMeetings(ctx) {
+  const { ipcMain, baseDir, transcribe, voiceAvailable, broadcast, getLimits, mail } = ctx;
+  const DIR = path.join(baseDir, 'meetings');
+  fs.mkdirSync(DIR, { recursive: true });
+
+  const validId = (id) => typeof id === 'string' && /^\d{4}-\d{2}-\d{2}_\d{6}(-\d+)?$/.test(id);
+  const mdir = (id) => path.join(DIR, id);
+  const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+  const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+  const writeMeta = (m) => { fs.writeFileSync(path.join(mdir(m.id), 'meta.json'), JSON.stringify(m, null, 1)); broadcast('meetings:changed', m.id); };
+
+  // Nach einem Absturz: halbfertige Meetings als unterbrochen markieren (Transkript bleibt nutzbar)
+  for (const id of safeList()) {
+    const m = readJson(path.join(mdir(id), 'meta.json'), null);
+    if (m && ['recording', 'transcribing', 'summarizing'].includes(m.status)) {
+      m.status = 'interrupted'; m.endedAt = m.endedAt || fs.statSync(mdir(id)).mtimeMs;
+      try { writeMeta(m); } catch {}
+    }
+  }
+  function safeList() { try { return fs.readdirSync(DIR).filter(validId); } catch { return []; } }
+
+  // ---------- Aufnahme ----------
+  let rec = null;
+
+  class Segmenter {
+    constructor(speaker, floor) {
+      Object.assign(this, { speaker, floor, rest: Buffer.alloc(0), pos: 0, noise: floor / 2, pre: [], cur: null, silent: 0, voiced: 0, start: 0, peak: 0 });
+    }
+    push(chunk) {
+      const b = this.rest.length ? Buffer.concat([this.rest, chunk]) : chunk;
+      const bytes = FRAME * 4; let o = 0;
+      for (; o + bytes <= b.length; o += bytes) {
+        const f = new Float32Array(FRAME);
+        let sum = 0;
+        for (let i = 0; i < FRAME; i++) { let v = b.readFloatLE(o + i * 4); if (!Number.isFinite(v)) v = 0; f[i] = v; sum += v * v; }
+        this.frame(f, Math.sqrt(sum / FRAME));
+      }
+      this.rest = Buffer.from(b.subarray(o));
+    }
+    frame(f, rms) {
+      this.peak = Math.max(this.peak, rms);
+      // Grundrauschen: fällt schnell, steigt langsam (Minimum-Verfolgung)
+      this.noise = rms < this.noise ? this.noise * 0.95 + rms * 0.05 : this.noise * 1.001;
+      const speech = rms > Math.max(this.floor, this.noise * 3);
+      if (this.cur) {
+        this.cur.push(f);
+        if (speech) { this.silent = 0; this.voiced++; } else this.silent++;
+        if (this.silent >= END_SILENCE || this.cur.length * FRAME >= MAX_SEG) this.flush();
+      } else if (speech) {
+        this.start = this.pos - this.pre.length * FRAME;
+        this.cur = [...this.pre, f]; this.pre = []; this.silent = 0; this.voiced = 1;
+      } else {
+        this.pre.push(f); if (this.pre.length > PRE_FRAMES) this.pre.shift();
+      }
+      this.pos += FRAME;
+    }
+    flush() {
+      const frames = this.cur; this.cur = null;
+      if (!frames || this.voiced < MIN_VOICED) return;
+      const keep = frames.slice(0, Math.max(1, frames.length - Math.max(0, this.silent - 8)));
+      const audio = new Float32Array(keep.length * FRAME);
+      keep.forEach((x, i) => audio.set(x, i * FRAME));
+      enqueue({ speaker: this.speaker, t: Math.round((this.start / RATE) * 1000), audio });
+    }
+  }
+
+  function capture(speaker) {
+    const props = speaker === 'other'
+      ? '{ stream.capture.sink=true node.name=termdeck-meeting-other media.name="termdeck meeting" }'
+      : '{ node.name=termdeck-meeting-me media.name="termdeck meeting" }';
+    const seg = new Segmenter(speaker, speaker === 'other' ? 0.003 : 0.005);
+    // Testmodus: TERMDECK_FAKE_MEETING_ME / _OTHER = Audiodatei statt Mikrofon/Systemton
+    // pw-record mit --raw: ohne AU-Dateikopf (dessen Längenfeld wäre als Float NaN)
+    const fake = process.env[speaker === 'other' ? 'TERMDECK_FAKE_MEETING_OTHER' : 'TERMDECK_FAKE_MEETING_ME'];
+    const proc = fake
+      ? spawn('ffmpeg', ['-loglevel', 'error', '-re', '-i', fake, '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-'], { stdio: ['ignore', 'pipe', 'ignore'] })
+      : spawn('pw-record', ['--raw', '-P', props, '--rate', String(RATE), '--channels', '1', '--format', 'f32', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    proc.stdout.on('data', (d) => seg.push(d));
+    proc.on('error', () => {});
+    proc.on('exit', () => { if (rec && rec.chans[speaker]?.proc === proc && !rec.stopping) { rec.warn = 'Aufnahme einer Spur ist abgebrochen'; pushState(); } });
+    return { proc, seg };
+  }
+
+  function enqueue(item) {
+    if (!rec) return;
+    rec.queue.push(item);
+    pump();
+  }
+  async function pump() {
+    const r = rec;
+    if (!r || r.busy) return;
+    const item = r.queue.shift();
+    if (!item) { if (r.drained) r.drained(); return; }
+    r.busy = true;
+    try {
+      const res = await transcribe(normalize(item.audio));
+      const text = (res.text || '').trim();
+      if (text && !(HALLUCINATION.test(text) && text.length < 80)) addLine(r, { t: item.t, speaker: item.speaker, text });
+      if (res.error) r.warn = res.error;
+    } catch (err) { r.warn = String(err.message || err); }
+    r.busy = false;
+    pushState();
+    pump();
+  }
+  // Leise Stücke anheben (Whisper erkennt sehr leise Sprache schlechter)
+  function normalize(a) {
+    let peak = 0; for (let i = 0; i < a.length; i++) peak = Math.max(peak, Math.abs(a[i]));
+    const g = peak > 0 ? Math.min(20, 0.9 / peak) : 1;
+    if (g > 1.05) for (let i = 0; i < a.length; i++) a[i] *= g;
+    return a;
+  }
+  // Mit Lautsprechern statt Headset hört das Mikrofon den Gegenüber mit: doppelte Zeilen verwerfen
+  const words = (s) => new Set(s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((w) => w.length > 2));
+  function similar(a, b) {
+    const A = words(a), B = words(b);
+    if (!A.size || !B.size) return false;
+    let n = 0; for (const w of A) if (B.has(w)) n++;
+    return n / Math.min(A.size, B.size) >= 0.6;
+  }
+  function addLine(r, line) {
+    const near = (l) => l.speaker !== line.speaker && Math.abs(l.t - line.t) < 10000 && similar(l.text, line.text);
+    if (line.speaker === 'me' && r.lines.some(near)) return;
+    if (line.speaker === 'other') r.lines = r.lines.filter((l) => !(l.speaker === 'me' && near(l)));
+    r.lines.push(line);
+    r.lines.sort((a, b) => a.t - b.t);
+    fs.writeFileSync(path.join(mdir(r.meta.id), 'transcript.json'), JSON.stringify(r.lines));
+  }
+
+  let lastPush = 0;
+  function state() {
+    if (!rec) return { recording: false, processing: [...processing] };
+    const lv = (s) => { const c = rec.chans[s]; if (!c) return 0; const p = c.seg.peak; c.seg.peak = 0; return Math.min(1, p * 8); };
+    return { recording: !rec.stopping, stopping: !!rec.stopping, id: rec.meta.id, title: rec.meta.title, startedAt: rec.meta.startedAt,
+      level: { me: lv('me'), other: lv('other') }, pending: rec.queue.length + (rec.busy ? 1 : 0), lines: rec.lines.length, warn: rec.warn || null,
+      processing: [...processing] };
+  }
+  function pushState(force) {
+    const now = Date.now();
+    if (!force && now - lastPush < 150) return;
+    lastPush = now;
+    broadcast('meeting:state', state());
+  }
+  let levelTimer = null;
+
+  function newId() {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    const base = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    let id = base, i = 1; while (fs.existsSync(mdir(id))) id = `${base}-${i++}`;
+    return id;
+  }
+
+  ipcMain.handle('meeting:start', (_e, opts = {}) => {
+    if (rec) return { ok: false, error: 'Es läuft schon eine Aufnahme' };
+    if (!voiceAvailable()) return { ok: false, error: 'Spracherkennung ist nicht eingerichtet – im termdeck-Ordner ./install-voice.sh ausführen' };
+    if (!which('pw-record') && !process.env.TERMDECK_FAKE_MEETING_ME) return { ok: false, error: 'Meeting-Aufnahme braucht pw-record (PipeWire)' };
+    let mailTo = null;
+    if (String(opts.mailTo || '').trim()) {
+      if (!mail?.configured()) return { ok: false, error: 'Zum automatischen Versenden zuerst den E-Mail-Versand einrichten' };
+      const r = mail.parseRecipients(opts.mailTo);
+      if (r.error) return { ok: false, error: r.error };
+      mailTo = r.list.join(', ');
+    }
+    const id = newId();
+    fs.mkdirSync(mdir(id), { recursive: true });
+    const meta = { id, title: String(opts.title || '').trim().slice(0, 120), titleAuto: !String(opts.title || '').trim(), startedAt: Date.now(), endedAt: null, status: 'recording', mailTo, names: cleanNames(opts.names), sources: { claude: [], codex: [], cwds: [] } };
+    rec = { meta, lines: [], queue: [], busy: false, chans: {}, sources: { claude: new Set(), codex: new Set(), cwds: new Set() } };
+    rec.chans.me = capture('me');
+    rec.chans.other = capture('other');
+    writeMeta(meta);
+    fs.writeFileSync(path.join(mdir(id), 'transcript.json'), '[]');
+    levelTimer = setInterval(() => pushState(true), 200);
+    pushState(true);
+    return { ok: true, id };
+  });
+
+  ipcMain.handle('meeting:stop', async () => {
+    const r = rec;
+    if (!r || r.stopping) return { ok: false };
+    r.stopping = true;
+    clearInterval(levelTimer);
+    for (const c of Object.values(r.chans)) { try { c.proc.kill(); } catch {} }
+    await new Promise((res) => setTimeout(res, 300)); // letzte Daten aus der Leitung
+    for (const c of Object.values(r.chans)) c.seg.flush();
+    const m = r.meta;
+    m.endedAt = Date.now();
+    m.sources = { claude: [...r.sources.claude], codex: [...r.sources.codex], cwds: [...r.sources.cwds] };
+    m.status = 'transcribing';
+    writeMeta(m);
+    pushState(true);
+    if (r.queue.length || r.busy) await new Promise((res) => { r.drained = res; });
+    rec = null;
+    pushState(true);
+    summarize(m.id);
+    return { ok: true, id: m.id };
+  });
+
+  ipcMain.handle('meeting:state', () => state());
+
+  // Wird von pollAi() alle 2 s mit den Agenten-Sitzungen der Kacheln aufgerufen
+  function noteActivity({ claude = [], codex = [], cwds = [] }) {
+    if (!rec || rec.stopping) return;
+    claude.forEach((f) => f && rec.sources.claude.add(f));
+    codex.forEach((f) => f && rec.sources.codex.add(f));
+    cwds.forEach((c) => c && rec.sources.cwds.add(c));
+  }
+
+  function shutdown() {
+    if (!rec) return;
+    for (const c of Object.values(rec.chans)) { try { c.proc.kill(); } catch {} }
+    const m = rec.meta;
+    m.endedAt = Date.now(); m.status = 'interrupted';
+    m.sources = { claude: [...rec.sources.claude], codex: [...rec.sources.codex], cwds: [...rec.sources.cwds] };
+    try { writeMeta(m); } catch {}
+    rec = null;
+  }
+
+  // ---------- Agenten-Aktivität im Zeitraum sammeln ----------
+  const clip = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n) + ' …' : s; };
+  const hhmm = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const home = (p) => String(p || '').replace(os.homedir(), '~');
+
+  function claudeActivity(file, from, to) {
+    let text; try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
+    const out = { agent: 'Claude Code', cwd: null, title: null, turns: [] };
+    let turn = null;
+    for (const l of text.split('\n')) {
+      if (l.startsWith('{"type":"ai-title"')) { try { out.title = JSON.parse(l).aiTitle; } catch {} continue; }
+      if (!l.includes('"type":"user"') && !l.includes('"type":"assistant"')) continue;
+      let d; try { d = JSON.parse(l); } catch { continue; }
+      if ((d.type !== 'user' && d.type !== 'assistant') || d.isSidechain || d.isMeta) continue;
+      const t = Date.parse(d.timestamp);
+      if (!(t >= from && t <= to)) continue;
+      out.cwd = out.cwd || d.cwd;
+      const c = d.message?.content;
+      if (d.type === 'user') {
+        let p = typeof c === 'string' ? c : Array.isArray(c) && !c.some((x) => x.type === 'tool_result') ? c.filter((x) => x.type === 'text').map((x) => x.text).join('\n') : '';
+        const cmd = /<command-name>([^<]*)<\/command-name>[\s\S]*?(?:<command-args>([^<]*)<\/command-args>)?/.exec(p);
+        if (cmd) p = `${cmd[1]} ${cmd[2] || ''}`.trim();
+        else if (p.trim().startsWith('<')) p = '';
+        if (p.trim()) { turn = { t, prompt: p, actions: [], result: '' }; out.turns.push(turn); }
+      } else if (turn && Array.isArray(c)) {
+        for (const x of c) {
+          if (x.type === 'text' && x.text.trim()) turn.result = x.text;
+          else if (x.type === 'tool_use') {
+            const i = x.input || {};
+            if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(x.name) && (i.file_path || i.notebook_path)) turn.actions.push('geändert: ' + home(i.file_path || i.notebook_path));
+            else if (x.name === 'Bash' && i.command) turn.actions.push('$ ' + clip(i.command.split('\n')[0], 160));
+          }
+        }
+      }
+    }
+    return out.turns.length ? out : null;
+  }
+
+  function codexActivity(file, from, to) {
+    let text; try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
+    const out = { agent: 'Codex', cwd: null, title: null, turns: [] };
+    let turn = null;
+    for (const l of text.split('\n')) {
+      if (!l.includes('"item_completed"') && !l.includes('"task_complete"') && !l.includes('"session_meta"')) continue;
+      let d; try { d = JSON.parse(l); } catch { continue; }
+      const pl = d.payload || {};
+      if (d.type === 'session_meta') { out.cwd = pl.cwd || out.cwd; continue; }
+      const t = Date.parse(d.timestamp);
+      if (!(t >= from && t <= to)) continue;
+      if (pl.type === 'task_complete') { if (turn && pl.last_agent_message) turn.result = pl.last_agent_message; continue; }
+      const it = pl.item || {};
+      const txt = (it.content || []).map((x) => x.text || '').join('\n').trim();
+      if (it.type === 'UserMessage' && txt) { turn = { t, prompt: txt, actions: [], result: '' }; out.turns.push(turn); }
+      else if (!turn) continue;
+      else if (it.type === 'AgentMessage' && txt) turn.result = txt;
+      else if (it.type === 'CommandExecution' && it.command) turn.actions.push('$ ' + clip(Array.isArray(it.command) ? it.command[it.command.length - 1] : it.command, 160));
+      else if (/file|patch/i.test(it.type || '')) {
+        const paths = new Set(); JSON.stringify(it, (k, v) => { if ((k === 'path' || k === 'file_path') && typeof v === 'string') paths.add(v); return v; });
+        if (!paths.size && it.changes && typeof it.changes === 'object' && !Array.isArray(it.changes)) Object.keys(it.changes).forEach((p) => paths.add(p));
+        paths.forEach((p) => turn.actions.push('geändert: ' + home(p.replace(/^file:\/\//, ''))));
+      }
+    }
+    return out.turns.length ? out : null;
+  }
+
+  function gitActivity(cwds, from, to) {
+    const repos = new Set();
+    for (const c of cwds) {
+      try { repos.add(execFileSync('git', ['-C', c, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch {}
+    }
+    const out = [];
+    for (const r of repos) {
+      const g = (args) => { try { return execFileSync('git', ['-C', r, ...args], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+      const log = g(['log', '--all', `--since=${new Date(from - 60000).toISOString()}`, `--until=${new Date(to + 60000).toISOString()}`,
+        '--date=format:%H:%M', '--pretty=format:- %h %ad %s', '--shortstat']);
+      const status = g(['status', '--short']).split('\n').filter(Boolean);
+      if (log || status.length) out.push({ repo: home(r), log, status: status.slice(0, 30), more: Math.max(0, status.length - 30) });
+    }
+    return out;
+  }
+
+  function activityMarkdown(m) {
+    const from = m.startedAt - 60000, to = (m.endedAt || Date.now()) + 60000;
+    const sessions = [
+      ...(m.sources?.claude || []).map((f) => claudeActivity(f, from, to)),
+      ...(m.sources?.codex || []).map((f) => codexActivity(f, from, to)),
+    ].filter(Boolean);
+    let md = '';
+    for (const s of sessions) {
+      md += `## ${s.agent} · ${home(s.cwd) || '?'}${s.title ? ` · „${s.title}“` : ''}\n\n`;
+      for (const t of s.turns) {
+        md += `### ${hhmm(t.t)} Prompt\n${clip(t.prompt, 2000).replace(/^/gm, '> ')}\n\n`;
+        // Geänderte Dateien vollständig, Befehle nur die ersten 10 (sonst geht das Wesentliche unter)
+        const uniq = [...new Set(t.actions)];
+        const files = uniq.filter((x) => x.startsWith('geändert: ')), cmds = uniq.filter((x) => !x.startsWith('geändert: '));
+        const acts = [...files.slice(0, 40), ...cmds.slice(0, 10)];
+        const more = uniq.length - acts.length;
+        if (acts.length) md += `Aktionen:\n${acts.map((x) => '- ' + x).join('\n')}${more > 0 ? `\n- … und ${more} weitere` : ''}\n\n`;
+        if (t.result) md += `Ergebnis:\n${clip(t.result, 2500)}\n\n`;
+      }
+    }
+    for (const g of gitActivity(m.sources?.cwds || [], from, to)) {
+      md += `## Git · ${g.repo}\n\n`;
+      if (g.log) md += `Commits im Zeitraum:\n${g.log}\n\n`;
+      if (g.status.length) md += `Nicht committete Änderungen:\n${g.status.map((s) => '    ' + s).join('\n')}${g.more ? `\n    … und ${g.more} weitere` : ''}\n\n`;
+    }
+    return clip(md, 150000) || '_Keine Agenten-Aktivität und keine Git-Änderungen im Zeitraum._\n';
+  }
+
+  // ---------- Zusammenfassen ----------
+  const processing = new Set();
+  const fmtT = (ms) => { const s = Math.floor(ms / 1000); return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+
+  function which(cmd) {
+    const dirs = [...(process.env.PATH || '').split(':'), path.join(os.homedir(), '.local', 'bin'), path.join(os.homedir(), '.npm-global', 'bin'), '/usr/local/bin', '/usr/bin'];
+    for (const d of dirs) { const f = path.join(d, cmd); try { fs.accessSync(f, fs.constants.X_OK); return f; } catch {} }
+    return null;
+  }
+
+  // Konto mit dem meisten freien Limit (höchste Auslastung seiner Session-/Wochenbalken zählt)
+  function agentOrder() {
+    const accs = (getLimits()?.accounts || []).filter((a) => a.active);
+    const free = (a) => { const b = (a?.bars || []).filter((x) => !x.scoped); return b.length ? 100 - Math.max(...b.map((x) => x.percent || 0)) : 50; };
+    const cands = [];
+    for (const provider of ['claude', 'codex']) {
+      const bin = which(provider);
+      if (!bin) continue;
+      const acc = accs.find((a) => a.provider === provider);
+      cands.push({ provider, bin, free: acc ? free(acc) : -1, account: acc ? acc.label || acc.email || null : null });
+    }
+    return cands.sort((a, b) => b.free - a.free);
+  }
+
+  function runAgent(c, prompt, cwd) {
+    return new Promise((resolve) => {
+      const env = { ...process.env };
+      // Nur das angemeldete Abo verwenden – niemals über API-Schlüssel abrechnen
+      delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN; delete env.OPENAI_API_KEY; delete env.CODEX_API_KEY;
+      const outFile = path.join(cwd, '.agent-out.md');
+      const args = c.provider === 'claude'
+        ? ['-p', '--tools', '', '--no-session-persistence', '--strict-mcp-config', '--output-format', 'text']
+        : ['exec', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', '--color', 'never', '-o', outFile, '-'];
+      const p = spawn(c.bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+      let out = '', err = '';
+      const timer = setTimeout(() => { err += '\nZeitüberschreitung (15 min)'; p.kill(); }, 15 * 60000);
+      p.stdout.on('data', (d) => { out += d; });
+      p.stderr.on('data', (d) => { err += d; });
+      p.on('error', (e) => { clearTimeout(timer); resolve({ error: String(e.message || e) }); });
+      p.on('close', (code) => {
+        clearTimeout(timer);
+        let text = out;
+        if (c.provider === 'codex') { text = readText(outFile); try { fs.unlinkSync(outFile); } catch {} }
+        text = text.trim().replace(/^```(?:markdown|md)?\n([\s\S]*)\n```$/, '$1');
+        if (code === 0 && text) resolve({ text });
+        else resolve({ error: clip((err || out).trim().split('\n').slice(-4).join(' ') || `Exit-Code ${code}`, 400) });
+      });
+      p.stdin.end(prompt);
+    });
+  }
+
+  function buildPrompt(m, transcript, activity) {
+    const dur = Math.max(1, Math.round(((m.endedAt || Date.now()) - m.startedAt) / 60000));
+    const start = new Date(m.startedAt);
+    return `Du bist Protokollführer. Erstelle aus dem Material unten ein Meeting-Protokoll auf Deutsch in Markdown.
+Verwende keine Werkzeuge. Antworte ausschließlich mit dem Protokoll, ohne Einleitung und ohne Codeblock drumherum.
+
+Aufbau:
+# <prägnanter Titel des Meetings>
+**Datum:** ${start.toLocaleDateString('de-DE')}, ${hhmm(m.startedAt)}–${hhmm(m.endedAt || Date.now())} Uhr (${dur} min) · **Teilnehmer:** <${m.names?.me || m.names?.other ? `${label(m, 'me')}, ${label(m, 'other')}` : 'Ich und Gegenüber; Namen übernehmen, wenn sie im Gespräch fallen'}>
+
+## Zusammenfassung
+<3–5 Sätze>
+
+## Besprochen
+<Themen als Stichpunkte mit den wichtigen Details>
+
+## In termdeck bearbeitet
+<je Projekt: was den Agenten aufgetragen wurde (sinngemäß, Wichtiges wörtlich) → was dabei herauskam; Commits und geänderte Dateien. Gab es nichts: „Keine Agenten-Aktivität.“>
+
+## Entscheidungen
+
+## Aufgaben
+<- [ ] Aufgabe — wer (mit Namen) — bis wann (nur wenn genannt)>
+
+## Offene Punkte
+
+Regeln:
+- Nur aufnehmen, was im Material steht. Nichts erfinden. Leere Abschnitte mit „–“ füllen.
+- Das Transkript stammt aus automatischer Spracherkennung und enthält Fehler. Korrigiere offensichtliche Erkennungsfehler sinngemäß; Fachbegriffe, Datei- und Projektnamen aus der Agenten-Aktivität helfen dabei.
+- Sprecher: „${label(m, 'me')}“ spricht ins Mikrofon und ist der Nutzer von termdeck${m.names?.me ? '' : ' (Name unbekannt)'}; „${label(m, 'other')}“ ist der Ton aus dem Online-Meeting (die anderen Teilnehmer). Verwende im Protokoll diese Namen${m.names?.me || m.names?.other ? '' : ' bzw. Namen, die im Gespräch fallen'}.
+- Sind auf der Meeting-Spur mehrere Personen genannt (z. B. „Thomas, Anna“), ordne Aussagen nur dann einer bestimmten Person zu, wenn es aus dem Inhalt eindeutig hervorgeht (z. B. Anrede mit Namen); sonst nenne alle gemeinsam.
+- Zeiten im Transkript sind relativ zum Beginn (${hhmm(m.startedAt)} Uhr).
+${m.title && !m.titleAuto ? `- Der Nutzer hat das Meeting „${m.title}“ genannt; nimm das als Titel.\n` : ''}
+=== TRANSKRIPT ===
+${transcript || '(leer – es wurde nichts gesprochen oder erkannt)'}
+
+=== AGENTEN-AKTIVITÄT IN TERMDECK (Prompts, Aktionen, Ergebnisse, Git) ===
+${activity}
+`;
+  }
+
+  async function summarize(id) {
+    if (!validId(id) || processing.has(id)) return { ok: false };
+    const m = readJson(path.join(mdir(id), 'meta.json'), null);
+    if (!m) return { ok: false, error: 'Meeting nicht gefunden' };
+    processing.add(id);
+    m.status = 'summarizing'; m.error = null;
+    writeMeta(m); pushState(true);
+    try {
+      const lines = readJson(path.join(mdir(id), 'transcript.json'), []);
+      const transcript = clip(lines.map((l) => `[${fmtT(l.t)}] ${label(m, l.speaker)}: ${l.text}`).join('\n'), 250000);
+      const activity = activityMarkdown(m);
+      fs.writeFileSync(path.join(mdir(id), 'activity.md'), activity);
+      const prompt = buildPrompt(m, transcript, activity);
+      const order = agentOrder();
+      if (!order.length) throw new Error('Kein Agent gefunden – weder „claude“ noch „codex“ ist installiert');
+      let res = null; const errors = [];
+      for (const c of order) {
+        m.agent = c.provider; m.account = c.account; writeMeta(m);
+        res = await runAgent(c, prompt, mdir(id));
+        if (res.text) break;
+        errors.push(`${c.provider === 'claude' ? 'Claude' : 'Codex'}: ${res.error}`);
+      }
+      if (!res?.text) throw new Error(errors.join(' · '));
+      fs.writeFileSync(path.join(mdir(id), 'protokoll.md'), res.text + '\n');
+      const h = /^#\s+(.+)$/m.exec(res.text);
+      if (m.titleAuto && h) m.title = h[1].trim().slice(0, 120);
+      m.status = 'done';
+    } catch (err) {
+      m.status = 'error'; m.error = String(err.message || err);
+    }
+    processing.delete(id);
+    if (fs.existsSync(mdir(id))) writeMeta(m);
+    pushState(true);
+    broadcast('meetings:done', { id, ok: m.status === 'done', title: m.title, error: m.error });
+    // Beim Start angegebene Empfänger: einmalig automatisch versenden
+    if (m.status === 'done' && m.mailTo && !m.mail?.ok) {
+      const r = await sendMeeting(id, { to: m.mailTo });
+      broadcast('meetings:mailed', { id, ok: r.ok, to: m.mailTo, error: r.error, auto: true });
+    }
+    return { ok: m.status === 'done' };
+  }
+
+  // ---------- Per E-Mail versenden ----------
+  const MAIL_CSS = `body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;color:#1f2330;max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;color:#2f5bd3;border-bottom:1px solid #dde2ee;padding-bottom:3px;margin:20px 0 6px}
+h3{font-size:14px;margin:14px 0 4px}ul,ol{padding-left:22px;margin:4px 0}li{margin:2px 0}li.task{list-style:none;margin-left:-18px}
+.box{display:inline-block;width:12px;height:12px;border:1px solid #8a90a6;border-radius:3px;margin-right:7px;font-size:10px;line-height:12px;text-align:center;color:#2e9a4d;vertical-align:-1px}
+li.done{color:#8a90a6;text-decoration:line-through}code{font-family:Consolas,monospace;font-size:12.5px;background:#f0f2f7;padding:1px 4px;border-radius:3px}
+pre{font-family:Consolas,monospace;font-size:12.5px;background:#f0f2f7;padding:6px 10px;border-radius:5px;white-space:pre-wrap}
+blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#555b70}table{border-collapse:collapse}th,td{border:1px solid #dde2ee;padding:3px 8px;text-align:left}
+.foot{margin-top:24px;font-size:12px;color:#8a90a6;border-top:1px solid #dde2ee;padding-top:8px}`;
+  async function sendMeeting(id, { to, subject, transcript }) {
+    if (!validId(id)) return { ok: false, error: 'Meeting nicht gefunden' };
+    if (!mail) return { ok: false, error: 'E-Mail-Versand nicht verfügbar' };
+    const m = readJson(path.join(mdir(id), 'meta.json'), null);
+    const protocol = readText(path.join(mdir(id), 'protokoll.md')).trim();
+    if (!m || !protocol) return { ok: false, error: 'Für dieses Meeting gibt es noch kein Protokoll' };
+    const title = m.title || 'Meeting';
+    const attachments = [{ filename: `Protokoll ${id.slice(0, 10)}.md`, content: protocol + '\n', contentType: 'text/markdown; charset=utf-8' }];
+    if (transcript) {
+      const lines = readJson(path.join(mdir(id), 'transcript.json'), []);
+      attachments.push({ filename: `Transkript ${id.slice(0, 10)}.txt`, contentType: 'text/plain; charset=utf-8',
+        content: lines.map((l) => `[${fmtT(l.t)}] ${label(m, l.speaker)}: ${l.text}`).join('\n') + '\n' });
+    }
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${MAIL_CSS}</style></head><body>${mdToHtml(protocol)}<div class="foot">Erstellt mit termdeck</div></body></html>`;
+    const r = await mail.send({ to, subject: String(subject || '').trim() || `Protokoll: ${title}`, text: protocol, html, attachments });
+    const cur = readJson(path.join(mdir(id), 'meta.json'), null);
+    if (cur) { cur.mail = { ok: r.ok, to: r.ok ? r.to.join(', ') : String(to || ''), at: Date.now(), error: r.error || null }; writeMeta(cur); }
+    return r;
+  }
+  ipcMain.handle('meetings:send', (_e, id, opts) => sendMeeting(id, opts || {}));
+
+  // ---------- Verwalten ----------
+  ipcMain.handle('meetings:list', () => safeList()
+    .map((id) => readJson(path.join(mdir(id), 'meta.json'), null))
+    .filter(Boolean)
+    .map((m) => ({ ...m, lines: readJson(path.join(mdir(m.id), 'transcript.json'), []).length, sources: undefined }))
+    .sort((a, b) => b.startedAt - a.startedAt));
+  ipcMain.handle('meetings:get', (_e, id) => {
+    if (!validId(id)) return null;
+    const meta = readJson(path.join(mdir(id), 'meta.json'), null);
+    if (!meta) return null;
+    return { meta, protocol: readText(path.join(mdir(id), 'protokoll.md')), transcript: readJson(path.join(mdir(id), 'transcript.json'), []), activity: readText(path.join(mdir(id), 'activity.md')) };
+  });
+  ipcMain.handle('meetings:delete', (_e, id) => {
+    if (!validId(id) || !fs.existsSync(mdir(id))) return { ok: false, error: 'Meeting nicht gefunden' };
+    if (rec?.meta.id === id || processing.has(id)) return { ok: false, error: 'Meeting wird gerade bearbeitet' };
+    fs.rmSync(mdir(id), { recursive: true, force: true });
+    broadcast('meetings:changed', id);
+    return { ok: true };
+  });
+  ipcMain.handle('meetings:rename', (_e, id, title) => {
+    if (!validId(id)) return { ok: false };
+    const m = readJson(path.join(mdir(id), 'meta.json'), null);
+    if (!m) return { ok: false };
+    m.title = String(title || '').trim().slice(0, 120); m.titleAuto = !m.title;
+    writeMeta(m);
+    if (rec?.meta.id === id) Object.assign(rec.meta, { title: m.title, titleAuto: m.titleAuto });
+    return { ok: true };
+  });
+  ipcMain.handle('meetings:names', (_e, id, names) => {
+    if (!validId(id)) return { ok: false };
+    const m = readJson(path.join(mdir(id), 'meta.json'), null);
+    if (!m) return { ok: false };
+    m.names = cleanNames(names);
+    writeMeta(m);
+    if (rec?.meta.id === id) rec.meta.names = m.names;
+    return { ok: true };
+  });
+  ipcMain.handle('meetings:summarize', (_e, id) => { summarize(id); return { ok: true }; });
+  ipcMain.handle('meetings:dir', () => DIR);
+
+  return { noteActivity, shutdown, activityMarkdown }; // activityMarkdown: auch für Tests
+};

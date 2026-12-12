@@ -1,5 +1,5 @@
 // termdeck – Hauptprozess: Fenster, PTYs, Sitzung speichern
-const { app, BrowserWindow, ipcMain, clipboard, Menu, session } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, Menu, session, safeStorage } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -12,6 +12,7 @@ const owners = new Map(); // id -> webContents (Dashboard oder gelöstes Fenster
 const inTransit = new Map(); // id -> { data: [], payload } während des Umzugs
 let nextId = 1;
 let win = null;
+let meetings = null; // siehe meeting.js
 const allWins = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
 const broadcast = (ch, ...args) => { for (const w of allWins()) w.webContents.send(ch, ...args); };
 
@@ -42,9 +43,16 @@ function loadWindowState() {
     return { bounds: onScreen ? b : null, maximized: !!s.maximized, fullscreen: !!s.fullscreen };
   } catch { return { bounds: null, maximized: true, fullscreen: false }; }
 }
+// Letzte „normale“ Größe selbst merken: unter Linux liefert getNormalBounds() im Vollbild die Vollbild-Größe
+let normalBounds = null;
+function trackNormalBounds(w) {
+  const note = () => { if (!w.isDestroyed() && !w.isFullScreen() && !w.isMaximized() && !w.isMinimized()) normalBounds = w.getBounds(); };
+  for (const ev of ['resize', 'move', 'leave-full-screen', 'unmaximize']) w.on(ev, note);
+}
 function saveWindowState(w) {
   try {
-    fs.writeFileSync(WINDOW_FILE, JSON.stringify({ bounds: w.getNormalBounds(), maximized: w.isMaximized(), fullscreen: w.isFullScreen() }));
+    const bounds = normalBounds || (!w.isFullScreen() && !w.isMaximized() ? w.getBounds() : null);
+    fs.writeFileSync(WINDOW_FILE, JSON.stringify({ bounds, maximized: w.isMaximized(), fullscreen: w.isFullScreen() }));
   } catch {}
 }
 
@@ -69,6 +77,8 @@ function createWindow() {
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'app', 'index.html'), SHOT ? { query: { shot: '1' } } : undefined);
   if (!SHOT) {
+    if (ws.bounds) normalBounds = ws.bounds;
+    trackNormalBounds(win);
     if (ws.maximized) win.maximize();
     if (ws.fullscreen) win.setFullScreen(true);
     win.show();
@@ -331,11 +341,13 @@ function pollAi() {
   let t;
   try { t = procTable(); } catch { return; }
   const result = {};
+  const seen = { claude: [], codex: [], cwds: [] }; // für das Meeting-Protokoll
   for (const [id, p] of ptys) {
+    seen.cwds.push(cwdOf(id));
     const cpid = findClaude(p.pid, t);
     if (!cpid) {
       const x = findCodex(p.pid, t);
-      if (x) result[id] = codexInfo(x);
+      if (x) { result[id] = codexInfo(x); seen.codex.push(codexFileFor(x)); }
       continue;
     }
     const info = { pid: cpid, agent: 'claude' };
@@ -344,6 +356,7 @@ function pollAi() {
       info.status = sess.status;
       info.name = sess.name;
       const f = transcriptPath(sess);
+      seen.claude.push(f);
       if (f) {
         const u = readUsage(f);
         Object.assign(info, { model: u.model, ctx: u.ctx, out: u.out, title: u.title });
@@ -352,6 +365,7 @@ function pollAi() {
     result[id] = info;
   }
   broadcast('ai:status', result);
+  meetings?.noteActivity(seen);
 }
 setInterval(pollAi, 2000);
 
@@ -747,7 +761,8 @@ ipcMain.handle('voice:prepare', () => {
   const v = startVoice();
   return v ? { ok: true } : { ok: false, error: 'Spracheingabe ist nicht eingerichtet – im termdeck-Ordner ./install-voice.sh ausführen' };
 });
-ipcMain.handle('voice:transcribe', async (_e, samples) => {
+// Erkennt Float32-Samples (16 kHz, mono). Diktat hat Vorrang: Meeting-Stücke schickt meeting.js einzeln nacheinander.
+async function transcribe(samples) {
   const v = startVoice();
   if (!v) return { error: 'Spracheingabe ist nicht eingerichtet – ./install-voice.sh ausführen' };
   await voiceReady(v);
@@ -759,6 +774,15 @@ ipcMain.handle('voice:transcribe', async (_e, samples) => {
     v.waiting.set(id, resolve);
     v.proc.stdin.write(JSON.stringify({ id, audio, language: cfg.language === undefined ? 'de' : cfg.language }) + '\n');
   });
+}
+ipcMain.handle('voice:transcribe', (_e, samples) => transcribe(samples));
+
+// ---------- Meetings aufnehmen & protokollieren ----------
+const mail = require('./mail.js')({ ipcMain, baseDir: process.env.TERMDECK_MEETINGS_BASE || app.getPath('userData'), safeStorage });
+meetings = require('./meeting.js')({
+  ipcMain, baseDir: process.env.TERMDECK_MEETINGS_BASE || app.getPath('userData'), transcribe, broadcast,
+  voiceAvailable: () => fs.existsSync(VOICE_PY),
+  getLimits: () => lastLimits, mail,
 });
 // Gesprächsmodus: zusätzlich zum Mikrofon das mitschneiden, was aus dem Lautsprecher/Headset kommt
 // (Monitor des Standard-Ausgabegeräts über PipeWire) – so wird auch dein Gesprächspartner im Meeting erkannt.
@@ -773,7 +797,8 @@ ipcMain.handle('voice:loop-start', (e) => {
   stopLoop();
   let proc;
   try {
-    proc = spawn('pw-record', ['-P', '{ stream.capture.sink=true node.name=termdeck-meeting media.name=\"termdeck meeting mode\" }',
+    // --raw: ohne AU-Dateikopf (dessen Längenfeld 0xFFFFFFFF wäre als Float NaN und verdirbt die Erkennung)
+    proc = spawn('pw-record', ['--raw', '-P', '{ stream.capture.sink=true node.name=termdeck-meeting media.name=\"termdeck meeting mode\" }',
       '--rate', '16000', '--channels', '1', '--format', 'f32', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
   } catch (err) { return { ok: false, error: String(err.message || err) }; }
   const l = loop = { proc, chunks: [], wc: e.sender, last: 0, peak: 0, rest: Buffer.alloc(0) };
@@ -787,7 +812,7 @@ ipcMain.handle('voice:loop-start', (e) => {
       l.chunks.push(d);
       // Pegel für die Anzeige (gedrosselt)
       const b = Buffer.concat([l.rest, d]); const n = b.length >> 2; l.rest = b.subarray(n << 2);
-      for (let i = 0; i < n; i++) l.peak = Math.max(l.peak, Math.abs(b.readFloatLE(i << 2)));
+      for (let i = 0; i < n; i++) l.peak = Math.max(l.peak, Math.abs(b.readFloatLE(i << 2)) || 0);
       const now = Date.now();
       if (now - l.last > 80 && !l.wc.isDestroyed()) { l.wc.send('voice:loop-level', l.peak); l.peak = 0; l.last = now; }
     });
@@ -796,7 +821,7 @@ ipcMain.handle('voice:loop-start', (e) => {
 });
 ipcMain.handle('voice:loop-stop', () => stopLoop());
 
-app.on('will-quit', () => { try { voice?.proc.kill(); } catch {} stopLoop(); });
+app.on('will-quit', () => { meetings?.shutdown(); try { voice?.proc.kill(); } catch {} stopLoop(); });
 
 app.whenReady().then(() => {
   // Mikrofon nur für termdeck selbst freigeben
@@ -805,6 +830,8 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => allow(perm, origin || wc?.getURL()));
 });
 app.whenReady().then(createWindow);
+// Abmelden/Herunterfahren (SIGTERM) oder Strg+C: regulär beenden, damit Fensterzustand und laufende Meetings gesichert werden
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => app.quit());
 app.on('window-all-closed', () => {
   for (const p of ptys.values()) { try { p.kill(); } catch {} }
   app.quit();

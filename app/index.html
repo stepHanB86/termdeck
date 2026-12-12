@@ -13,6 +13,8 @@
     <button id="btn-new" title="Neues Terminal (Strg+Shift+T)">＋<span class="lbl"> Terminal</span></button>
     <button id="btn-balance" title="Gleichmäßig anordnen (Strg+Shift+B)">▦<span class="lbl"> Anordnen</span></button>
     <button id="btn-take" title="Laufende Terminals/Claude-Sitzungen hereinholen (Strg+Shift+O)">⇲<span class="lbl"> Übernehmen</span></button>
+    <button id="btn-meet" title="Meeting aufnehmen und protokollieren">⏺<span class="lbl"> Meeting</span></button>
+    <button id="btn-meetings" title="Aufgenommene Meetings ansehen und verwalten">☰<span class="lbl"> Protokolle</span></button>
     <span id="waiting" hidden></span>
     <span class="spacer"></span>
     <span id="ai-summary" hidden></span>
@@ -29,6 +31,7 @@
       <div><kbd>Strg+Shift+T</kbd> neu · <kbd>Strg+Shift+W</kbd> schließen</div>
       <div><kbd>Strg+Shift+B</kbd> anordnen · <kbd>Strg+Shift+O</kbd> übernehmen</div>
       <div><kbd>Strg+Shift+Leertaste</kbd> / 🎙 = Spracheingabe starten/beenden · <kbd>Esc</kbd> abbrechen</div>
+      <div>⏺ Meeting = aufnehmen &amp; protokollieren · ☰ Protokolle = Meetings ansehen/löschen</div>
       <div>🎧 = Gesprächsmodus: auch dein Gesprächspartner im Headset wird erkannt</div>
       <div><kbd>Alt+Pfeile</kbd> Fokus · <kbd>Strg +/−/0</kbd> Schrift · <kbd>F11</kbd> Vollbild</div>
     </div>
@@ -40,11 +43,13 @@
   <div id="limits-pop"></div>
   <div id="detach-zone"><span>⇱ Hier loslassen: als eigenes Fenster lösen</span></div>
   <div id="takeover"></div>
+  <div id="meetings"></div>
 
   <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
   <script src="../node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
   <script src="../node_modules/@xterm/addon-serialize/lib/addon-serialize.js"></script>
+  <script src="markdown.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

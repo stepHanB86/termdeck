@@ -118,6 +118,32 @@ On the next start, the tiles come back as they were, and each Claude session con
   is recorded, including notification sounds. While recording, a second level bar (blue) shows the system sound.
 - Nothing is sent anywhere: recognition stays local, just like normal voice input.
 
+### Meeting minutes
+- Click **⏺ Meeting** in the top bar, confirm that everyone agrees to the recording, and termdeck records the
+  meeting. It records two tracks separately: your microphone (“Ich”) and whatever plays on your headset or speakers
+  (“Gegenüber”, the other people in the online meeting). So it knows who said what without speaker detection.
+- termdeck cuts the audio at speech pauses and transcribes it live and locally with the voice input model.
+  **Only text is stored, never audio.**
+- Click the button again (it shows the time and both levels) to stop. termdeck then collects what happened in
+  your tiles during the meeting: the prompts given to Claude Code and Codex, the commands they ran, the files they
+  changed and their answers, plus commits and uncommitted changes in those projects.
+- A logged-in agent turns transcript and activity into minutes: summary, topics, what was done in termdeck,
+  decisions, tasks and open points. termdeck picks the agent (`claude` or `codex`) whose account has the most limit
+  left and runs it without tools. It only uses your subscription login (API key variables are removed), so there
+  are no extra costs.
+- **Names:** enter your name (microphone) and the other person's name (headset; several separated by commas) when
+  you start, or later in the meeting. Transcript and minutes then use these names instead of “Ich” / “Gegenüber”.
+  Your own name is remembered.
+- **Send by email:** set up the SMTP server and your sender address once (**☰ Protokolle → ✉ E-Mail-Versand**,
+  presets for GMX, WEB.DE, Gmail, T-Online, iCloud, mailbox.org, Posteo; a test email checks the settings). Then send
+  the minutes from a meeting with **✉ Senden**, or enter recipients when you start the recording and termdeck sends
+  them automatically once the minutes are ready. The email contains the formatted minutes plus a Markdown file,
+  optionally the transcript. The password is encrypted with the system keyring (`~/.config/termdeck/mail.json`).
+- **☰ Protokolle** lists all meetings. Open one to read the minutes, the transcript or the collected agent activity,
+  copy them, rename the meeting, create the minutes again or delete it.
+- Meetings are stored in `~/.config/termdeck/meetings/`, not in your projects.
+- Recording a private conversation without consent is illegal in many countries (in Germany § 201 StGB).
+
 ### Terminal basics
 - Built on [xterm.js](https://xtermjs.org/) with WebGL rendering, truecolor and 10 000 lines of scrollback.
 - Tab titles set by programs (e.g. Claude Code's task titles) are shown in the title bar.
@@ -174,6 +200,7 @@ This installs a `.desktop` entry and the icon into `~/.local/share`, so termdeck
 | Attach an image or file | drag it onto a tile |
 | Voice input start / stop · cancel | `Ctrl+Shift+Space` or 🎙 · `Esc` |
 | Meeting mode on/off (also records the other person) | 🎧 in the top bar |
+| Record a meeting · manage minutes | ⏺ Meeting · ☰ Protokolle in the top bar |
 | Font size bigger / smaller / reset | `Ctrl++` / `Ctrl+-` / `Ctrl+0` |
 | Fullscreen on/off (remembered for the next start) | `F11` |
 | Show help | `?` button in the top bar |
@@ -220,6 +247,8 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 |---|---|
 | Saved layout and sessions | `~/.config/termdeck/session.json` |
 | Window size, position, maximized/fullscreen | `~/.config/termdeck/window.json` |
+| Meetings (transcript, agent activity, minutes) | `~/.config/termdeck/meetings/` |
+| Email settings for sending minutes | `~/.config/termdeck/mail.json` (password encrypted) |
 | Voice input settings | `~/.config/termdeck/settings.json` → `voice` |
 | Voice input environment | `~/.local/share/termdeck/voice-venv` |
 | Dropped/pasted images without a file | `~/.config/termdeck/drops/` (kept for 14 days) |
@@ -238,6 +267,9 @@ main.js            Electron main process: windows, PTYs, detach/dock routing, se
 voice/stt_server.py  local speech recognition worker (faster-whisper, JSON lines over stdin/stdout)
 app/voice-worklet.js microphone capture (raw samples, no codec)
 install-voice.sh   sets up voice input
+meeting.js         meeting recording, live transcription, activity collection and minutes
+mail.js            sending minutes by email (SMTP)
+app/markdown.js    small Markdown renderer (app and emails)
 preload.js         the small IPC bridge exposed to the UI as window.deck
 app/index.html     top bar and overlays
 app/renderer.js    tiling tree, drag & drop, detach, badges, limits bar, take-over dialog

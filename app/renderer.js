@@ -286,7 +286,7 @@ function mixIn(mic, bytes) {
   const sys = new Float32Array(bytes.slice(0, bytes.byteLength & ~3).buffer);
   const out = new Float32Array(Math.max(mic.length, sys.length));
   out.set(mic);
-  for (let i = 0; i < sys.length; i++) out[i] = Math.max(-1, Math.min(1, out[i] + sys[i]));
+  for (let i = 0; i < sys.length; i++) { const v = Number.isFinite(sys[i]) ? sys[i] : 0; out[i] = Math.max(-1, Math.min(1, out[i] + v)); }
   return out;
 }
 async function stopVoice(transcribe) {
@@ -856,3 +856,303 @@ document.getElementById('btn-meeting').onclick = () => {
 };
 setMeeting(meeting);
 restore();
+
+// ---------- Meetings aufnehmen & protokollieren ----------
+const meetEl = document.getElementById('meetings');
+const meetBtn = document.getElementById('btn-meet');
+let meetState = { recording: false, processing: [] };
+let meetView = null; // { kind: 'list' | 'detail' | 'start' | 'stop', id, tab }
+const fmtClock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600); return (h ? h + ':' : '') + String(Math.floor(s / 60) % 60).padStart(h ? 2 : 1, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const fmtDate = (ms) => new Date(ms).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const MEET_STATUS = { recording: ['wird aufgenommen', 'rec'], transcribing: ['wird zu Ende erkannt …', 'busy'], summarizing: ['Protokoll wird erstellt …', 'busy'],
+  done: ['Protokoll fertig', 'ok'], error: ['Fehler', 'err'], interrupted: ['unterbrochen', 'warn'] };
+const AGENT_NAME = { claude: 'Claude', codex: 'Codex' };
+
+function renderMeetBtn() {
+  const s = meetState;
+  meetBtn.classList.toggle('rec', !!s.recording);
+  meetBtn.classList.toggle('busy', !s.recording && (!!s.stopping || s.processing.length > 0));
+  if (s.recording) {
+    meetBtn.innerHTML = `<i class="m-dot"></i><b>${fmtClock(Date.now() - s.startedAt)}</b><span class="m-lvl" title="Ich"><i style="width:${Math.round(s.level.me * 100)}%"></i></span><span class="m-lvl other" title="Gegenüber"><i style="width:${Math.round(s.level.other * 100)}%"></i></span><span class="lbl"> Beenden</span>`;
+    meetBtn.title = `Meeting wird aufgenommen · ${s.lines} Sätze erkannt${s.pending ? ` · ${s.pending} in Arbeit` : ''}${s.warn ? ' · ' + s.warn : ''} – Klick zum Beenden`;
+  } else if (s.stopping || s.processing.length) {
+    meetBtn.innerHTML = `⏳<span class="lbl"> ${s.stopping ? 'Erkenne Rest …' : 'Protokoll …'}</span>`;
+    meetBtn.title = 'Das Protokoll wird erstellt – Klick zeigt die Meetings';
+  } else {
+    meetBtn.innerHTML = '⏺<span class="lbl"> Meeting</span>';
+    meetBtn.title = 'Meeting aufnehmen und protokollieren';
+  }
+}
+deck.onMeetingState((s) => { meetState = s; renderMeetBtn(); if (meetView?.kind === 'stop' && !s.recording) closeMeetings(); });
+deck.meetingState().then((s) => { meetState = s; renderMeetBtn(); });
+deck.onMeetingsChanged(() => {
+  if (meetView?.kind === 'list') showMeetingList();
+  else if (meetView?.kind === 'detail' && !meetEl.contains(document.activeElement?.matches?.('input') ? document.activeElement : null) && !meetEl.querySelector('.m-nm-hint:not([hidden])')) showMeeting(meetView.id, meetView.tab, true);
+});
+deck.onMeetingMailed((r) => flash(r.ok ? `Protokoll automatisch gesendet an ${r.to}` : `Protokoll konnte nicht gesendet werden: ${r.error}`));
+deck.onMeetingDone((r) => flash(r.ok ? `Protokoll fertig: ${r.title || 'Meeting'}` : `Protokoll fehlgeschlagen: ${r.error}`));
+
+meetBtn.onclick = () => {
+  if (meetState.recording) return showStopDialog();
+  if (meetState.stopping || meetState.processing.length) return showMeetingList();
+  showStartDialog();
+};
+document.getElementById('btn-meetings').onclick = () => showMeetingList();
+
+function openMeetings(html, wide) {
+  meetEl.innerHTML = `<div class="t-box m-box${wide ? ' wide' : ''}">${html}</div>`;
+  meetEl.style.display = 'flex';
+}
+function closeMeetings() { meetEl.style.display = 'none'; meetView = null; panes.get(focusedId)?.term.focus(); }
+
+async function showStartDialog() {
+  meetView = { kind: 'start' };
+  const mc = await deck.mailConfig();
+  openMeetings(`<div class="t-head"><b>⏺ Meeting aufnehmen</b><button class="t-x" data-a="close">✕</button></div>
+    <div class="m-form">
+      <label>Titel <small>(optional – sonst wählt ihn der Agent)</small><input id="m-title" type="text" maxlength="120" placeholder="z. B. Abstimmung Rezeptübertragung"></label>
+      <div class="m-grid">
+        <label>🎙 Dein Name <small>(Mikrofon)</small><input id="m-name-me" type="text" maxlength="80" value="${esc(localStorage.getItem('termdeck.name.me') || '')}" placeholder="Ich"></label>
+        <label>🎧 Gesprächspartner <small>(Headset-Ton, mehrere mit Komma)</small><input id="m-name-other" type="text" maxlength="160" list="m-others" value="${esc(localStorage.getItem('termdeck.name.other') || '')}" placeholder="Gegenüber">${othersList()}</label>
+      </div>
+      <p class="m-note">Aufgenommen werden dein Mikrofon („Ich“) und alles, was in deinem Headset bzw. Lautsprecher zu hören ist („Gegenüber“). Die Erkennung läuft lokal, gespeichert wird nur der Text – keine Audiodaten. Am Ende fasst der angemeldete Agent mit dem meisten freien Limit Gespräch und Agenten-Aktivität zu einem Protokoll zusammen.</p>
+      <label>Protokoll danach per E-Mail senden an <small>(optional, mehrere mit Komma)</small>
+        ${mc.configured ? `<input id="m-mailto" type="text" list="m-recent" placeholder="name@firma.de" value="${esc(localStorage.getItem('termdeck.mailto') || '')}">${recentList(mc)}`
+          : '<span class="m-hint">E-Mail-Versand ist noch nicht eingerichtet – <button class="m-link" data-a="mail-setup">jetzt einrichten</button></span>'}</label>
+      <label class="m-check"><input id="m-consent" type="checkbox"> Alle Teilnehmer sind mit der Aufnahme einverstanden.</label>
+      <div class="t-act m-actions"><button data-a="close">Abbrechen</button><button class="pri" data-a="start" id="m-start" disabled>⏺ Aufnahme starten</button></div>
+    </div>`);
+  const consent = meetEl.querySelector('#m-consent');
+  consent.onchange = () => { meetEl.querySelector('#m-start').disabled = !consent.checked; };
+  meetEl.querySelector('#m-title').focus();
+}
+function showStopDialog() {
+  meetView = { kind: 'stop' };
+  openMeetings(`<div class="t-head"><b>Meeting beenden?</b><button class="t-x" data-a="close">✕</button></div>
+    <div class="m-form"><p>Die Aufnahme läuft seit ${fmtClock(Date.now() - meetState.startedAt)} (${meetState.lines} Sätze erkannt). Danach erstellt der Agent das Protokoll.</p>
+    <div class="t-act m-actions"><button data-a="close">Weiter aufnehmen</button><button class="pri" data-a="stop">⏹ Beenden &amp; Protokoll erstellen</button></div></div>`);
+}
+
+async function showMeetingList() {
+  meetView = { kind: 'list' };
+  const list = await deck.meetingsList();
+  if (meetView?.kind !== 'list') return;
+  const rec = meetState.recording || meetState.stopping;
+  let html = `<div class="t-head"><b>Meetings</b><button class="m-back" data-a="mail-setup" title="SMTP-Server und Absendeadresse für den Versand der Protokolle">✉ E-Mail-Versand</button>${rec ? '' : '<button class="m-new" data-a="new">⏺ Neues Meeting aufnehmen</button>'}<button class="t-x" data-a="close">✕</button></div>`;
+  html += list.length ? list.map((m) => {
+    const [label, cls] = MEET_STATUS[m.status] || [m.status, ''];
+    const dur = m.endedAt ? fmtClock(m.endedAt - m.startedAt) : fmtClock(Date.now() - m.startedAt);
+    const agent = m.agent && (m.status === 'done' || m.status === 'summarizing') ? ` · ${AGENT_NAME[m.agent] || m.agent}${m.account ? ' (' + esc(m.account) + ')' : ''}` : '';
+    const sub = `${fmtDate(m.startedAt)} · ${dur} · ${m.lines} Sätze${agent}${mailInfo(m)}${m.status === 'error' ? ' · ' + esc(m.error || '') : ''}`;
+    const busy = ['recording', 'transcribing', 'summarizing'].includes(m.status);
+    return `<div class="t-row m-row" data-id="${m.id}"><div class="t-info"><div class="t-main"><span class="m-st ${cls}">${label}</span>${esc(m.title || 'Meeting ohne Titel')}</div><div class="t-sub">${sub}</div></div>
+      <div class="t-act">${m.status === 'error' || m.status === 'interrupted' ? `<button data-a="resum" data-id="${m.id}">Protokoll erstellen</button>` : ''}<button class="pri" data-a="view" data-id="${m.id}">Ansehen</button>${busy ? '' : `<button class="warn" data-a="del" data-id="${m.id}">Löschen</button>`}</div></div>`;
+  }).join('') : '<div class="t-empty">Noch keine Meetings aufgenommen.</div>';
+  openMeetings(html, true);
+}
+
+async function showMeeting(id, tab = 'protocol', refresh) {
+  const d = await deck.meetingsGet(id);
+  if (!d) return showMeetingList();
+  if (refresh && meetView?.kind !== 'detail') return;
+  const m = d.meta;
+  if (!d.protocol && tab === 'protocol' && !refresh) tab = 'transcript';
+  meetView = { kind: 'detail', id, tab };
+  const [label, cls] = MEET_STATUS[m.status] || [m.status, ''];
+  const SP = { me: m.names?.me || 'Ich', other: m.names?.other || 'Gegenüber' };
+  let body;
+  if (tab === 'protocol') {
+    body = d.protocol ? `<div class="md">${mdToHtml(d.protocol)}</div>`
+      : `<div class="t-empty">${m.status === 'summarizing' || m.status === 'transcribing' ? 'Das Protokoll wird gerade erstellt …' : m.status === 'error' ? 'Fehler: ' + esc(m.error) : 'Noch kein Protokoll.'}</div>`;
+  } else if (tab === 'transcript') {
+    body = d.transcript.length ? `<div class="m-tr">${d.transcript.map((l) => `<div class="m-line ${l.speaker}"><span class="m-t">${fmtClock(l.t)}</span><b title="${esc(SP[l.speaker] || l.speaker)}">${esc(SP[l.speaker] || l.speaker)}</b><span>${esc(l.text)}</span></div>`).join('')}</div>`
+      : '<div class="t-empty">Kein Text erkannt.</div>';
+  } else {
+    body = d.activity ? `<div class="md">${mdToHtml(d.activity)}</div>` : '<div class="t-empty">Wird beim Erstellen des Protokolls gesammelt.</div>';
+  }
+  const busy = ['recording', 'transcribing', 'summarizing'].includes(m.status);
+  const tabs = [['protocol', 'Protokoll'], ['transcript', `Transkript (${d.transcript.length})`], ['activity', 'Agenten-Aktivität']]
+    .map(([k, n]) => `<button class="m-tab${k === tab ? ' on' : ''}" data-a="tab" data-tab="${k}">${n}</button>`).join('');
+  openMeetings(`<div class="t-head"><button class="m-back" data-a="list">‹ Meetings</button>
+      <input class="m-name" value="${esc(m.title)}" placeholder="Meeting ohne Titel" data-id="${m.id}" title="Titel ändern"><span class="m-st ${cls}">${label}</span><button class="t-x" data-a="close">✕</button></div>
+    <div class="m-meta">${fmtDate(m.startedAt)} · ${m.endedAt ? fmtClock(m.endedAt - m.startedAt) : 'läuft'}${m.agent ? ` · zusammengefasst von ${AGENT_NAME[m.agent] || m.agent}${m.account ? ' (' + esc(m.account) + ')' : ''}` : ''}${mailInfo(m)}</div>
+    <div class="m-names" data-id="${m.id}">Teilnehmer: <label>🎙 <input class="m-nm" data-sp="me" type="text" maxlength="80" value="${esc(m.names?.me || '')}" placeholder="Ich"></label>
+      <label>🎧 <input class="m-nm" data-sp="other" type="text" maxlength="160" list="m-others" value="${esc(m.names?.other || '')}" placeholder="Gegenüber"></label>${othersList()}
+      <span class="m-nm-hint" hidden>Gespeichert${d.protocol && !busy ? ' – <button class="m-link" data-a="resum" data-id="' + m.id + '">Protokoll neu erstellen</button>, damit die Namen übernommen werden' : ''}</span></div>
+    <div class="m-tabs">${tabs}<span class="spacer"></span>
+      ${d.protocol ? `<button class="pri" data-a="send" data-id="${m.id}">✉ Senden</button>` : ''}
+      <button data-a="copy" data-id="${m.id}">Kopieren</button>
+      ${busy ? '' : `<button data-a="resum" data-id="${m.id}" title="Protokoll mit dem Agenten mit dem meisten freien Limit neu erstellen">↻ Neu erstellen</button><button class="warn" data-a="del" data-id="${m.id}">Löschen</button>`}</div>
+    <div class="m-body">${body}</div>`, true);
+}
+
+// Namen merken: eigener Name als Vorgabe, Gesprächspartner als Vorschlagsliste
+function rememberNames(n) {
+  if (n.me) localStorage.setItem('termdeck.name.me', n.me);
+  if (n.other) {
+    localStorage.setItem('termdeck.name.other', n.other);
+    const list = JSON.parse(localStorage.getItem('termdeck.name.others') || '[]').filter((x) => x !== n.other);
+    localStorage.setItem('termdeck.name.others', JSON.stringify([n.other, ...list].slice(0, 12)));
+  }
+}
+const othersList = () => `<datalist id="m-others">${JSON.parse(localStorage.getItem('termdeck.name.others') || '[]').map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`;
+const recentList = (mc) => `<datalist id="m-recent">${(mc.recent || []).map((r) => `<option value="${esc(r)}">`).join('')}</datalist>`;
+function mailInfo(m) {
+  if (!m.mail && m.mailTo && m.status !== 'done') return ` · wird danach an ${esc(m.mailTo)} gesendet`;
+  if (!m.mail) return '';
+  return m.mail.ok ? ` · ✉ gesendet an ${esc(m.mail.to)} (${new Date(m.mail.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})`
+    : ` · <span class="m-err">✉ Versand fehlgeschlagen: ${esc(m.mail.error)}</span>`;
+}
+
+// E-Mail-Versand einrichten
+const MAIL_PRESETS = {
+  gmx: ['GMX', 'mail.gmx.net', 587, 'starttls', 'In den GMX-Einstellungen muss „POP3/IMAP Abruf“ (und damit SMTP) erlaubt sein.'],
+  webde: ['WEB.DE', 'smtp.web.de', 587, 'starttls', 'In den WEB.DE-Einstellungen muss „POP3/IMAP Abruf“ (und damit SMTP) erlaubt sein.'],
+  gmail: ['Gmail', 'smtp.gmail.com', 465, 'ssl', 'Gmail braucht ein App-Passwort (Google-Konto → Sicherheit → 2-Faktor → App-Passwörter).'],
+  tonline: ['T-Online', 'securesmtp.t-online.de', 465, 'ssl', 'T-Online braucht das separate E-Mail-Passwort aus dem Kundencenter.'],
+  icloud: ['iCloud', 'smtp.mail.me.com', 587, 'starttls', 'iCloud braucht ein app-spezifisches Passwort (appleid.apple.com).'],
+  mailbox: ['mailbox.org', 'smtp.mailbox.org', 465, 'ssl', ''],
+  posteo: ['Posteo', 'posteo.de', 465, 'ssl', ''],
+};
+let mailReturn = null;
+async function showMailSetup(from) {
+  mailReturn = from && from.kind !== 'mail' ? { ...from } : mailReturn;
+  meetView = { kind: 'mail' };
+  const c = await deck.mailConfig();
+  const opt = (v, n, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${n}</option>`;
+  openMeetings(`<div class="t-head"><button class="m-back" data-a="mail-back">‹ Zurück</button><b>✉ E-Mail-Versand einrichten</b><button class="t-x" data-a="close">✕</button></div>
+    <div class="m-form">
+      <p class="m-note">Protokolle werden über den SMTP-Server deines E-Mail-Anbieters von deiner Absendeadresse verschickt.</p>
+      <label>Anbieter <select id="mc-preset"><option value="">– manuell eintragen –</option>${Object.entries(MAIL_PRESETS).map(([k, p]) => `<option value="${k}">${p[0]}</option>`).join('')}</select></label>
+      <div class="m-grid">
+        <label>Absendeadresse<input id="mc-from" type="text" value="${esc(c.from)}" placeholder="du@example.de"></label>
+        <label>Absendername <small>(optional)</small><input id="mc-name" type="text" value="${esc(c.fromName)}" placeholder="Vorname Nachname"></label>
+        <label>SMTP-Server<input id="mc-host" type="text" value="${esc(c.host)}" placeholder="smtp.example.de"></label>
+        <div class="m-row2"><label>Port<input id="mc-port" type="text" value="${c.port}"></label>
+          <label>Verschlüsselung<select id="mc-sec">${opt('starttls', 'STARTTLS', c.security)}${opt('ssl', 'SSL/TLS', c.security)}${opt('none', 'keine', c.security)}</select></label></div>
+        <label>Benutzername <small>(meist die Adresse)</small><input id="mc-user" type="text" value="${esc(c.user)}" placeholder="du@example.de"></label>
+        <label>Passwort<input id="mc-pass" type="password" placeholder="${c.hasPassword ? '•••••••• (gespeichert – leer lassen zum Behalten)' : ''}" autocomplete="off"></label>
+      </div>
+      <p class="m-note" id="mc-hint"></p>
+      <p class="m-note">${c.keyring ? '🔒 Das Passwort wird verschlüsselt im System-Schlüsselbund gespeichert.' : '⚠ Kein System-Schlüsselbund gefunden – das Passwort wird nur verschleiert in ~/.config/termdeck/mail.json gespeichert (nur für dich lesbar).'}</p>
+      <div class="m-status" id="mail-status"></div>
+      <div class="t-act m-actions"><button data-a="mail-test" title="Schickt eine Test-E-Mail an die Absendeadresse">Test-E-Mail senden</button><button class="pri" data-a="mail-save">Speichern</button></div>
+    </div>`);
+  const fromEl = meetEl.querySelector('#mc-from'), userEl = meetEl.querySelector('#mc-user');
+  meetEl.querySelector('#mc-preset').onchange = (e) => {
+    const p = MAIL_PRESETS[e.target.value]; if (!p) return;
+    meetEl.querySelector('#mc-host').value = p[1]; meetEl.querySelector('#mc-port').value = p[2]; meetEl.querySelector('#mc-sec').value = p[3];
+    meetEl.querySelector('#mc-hint').textContent = p[4];
+    if (!userEl.value) userEl.value = fromEl.value;
+  };
+  fromEl.oninput = () => { if (!userEl.dataset.touched) userEl.value = fromEl.value; };
+  userEl.oninput = () => { userEl.dataset.touched = '1'; };
+  if (!c.from) fromEl.focus();
+}
+function readMailForm() {
+  const v = (id) => meetEl.querySelector(id).value;
+  return { from: v('#mc-from'), fromName: v('#mc-name'), host: v('#mc-host'), port: v('#mc-port'), security: v('#mc-sec'), user: v('#mc-user'), password: v('#mc-pass') || undefined };
+}
+function backFromMail() {
+  const r = mailReturn; mailReturn = null;
+  if (r?.kind === 'detail') return showMeeting(r.id, r.tab);
+  if (r?.kind === 'start') return showStartDialog();
+  if (r?.kind === 'send') return showSendDialog(r.id);
+  return showMeetingList();
+}
+
+async function showSendDialog(id) {
+  const [d, mc] = await Promise.all([deck.meetingsGet(id), deck.mailConfig()]);
+  if (!d) return showMeetingList();
+  if (!mc.configured) { flash('Bitte zuerst den E-Mail-Versand einrichten'); return showMailSetup({ kind: 'send', id }); }
+  meetView = { kind: 'send', id };
+  const m = d.meta;
+  const to = m.mail?.to || m.mailTo || localStorage.getItem('termdeck.mailto') || '';
+  openMeetings(`<div class="t-head"><button class="m-back" data-a="view" data-id="${id}">‹ Zurück</button><b>✉ Protokoll senden</b><button class="t-x" data-a="close">✕</button></div>
+    <div class="m-form">
+      <label>An <small>(mehrere mit Komma)</small><input id="s-to" type="text" list="m-recent" value="${esc(to)}" placeholder="name@firma.de">${recentList(mc)}</label>
+      <label>Betreff<input id="s-subject" type="text" value="${esc('Protokoll: ' + (m.title || 'Meeting'))}"></label>
+      <label class="m-check"><input id="s-tr" type="checkbox"> Transkript als Datei anhängen</label>
+      <p class="m-note">Von: ${esc(mc.fromName ? `${mc.fromName} <${mc.from}>` : mc.from)} · <button class="m-link" data-a="mail-setup">ändern</button><br>Das Protokoll steht formatiert in der E-Mail und hängt zusätzlich als Markdown-Datei an.</p>
+      <div class="m-status" id="mail-status"></div>
+      <div class="t-act m-actions"><button data-a="view" data-id="${id}">Abbrechen</button><button class="pri" data-a="send-go" data-id="${id}">✉ Senden</button></div>
+    </div>`);
+  meetEl.querySelector('#s-to').focus();
+}
+
+meetEl.addEventListener('click', async (e) => {
+  if (e.target === meetEl) return closeMeetings();
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id;
+  if (a === 'close') return closeMeetings();
+  if (a === 'new') return showStartDialog();
+  if (a === 'list') return showMeetingList();
+  if (a === 'view') return showMeeting(id);
+  if (a === 'tab') return showMeeting(meetView.id, b.dataset.tab);
+  if (a === 'mail-setup') return showMailSetup(meetView);
+  if (a === 'mail-back') return backFromMail();
+  if (a === 'mail-preset') return;
+  if (a === 'mail-test' || a === 'mail-save') {
+    const cfg = readMailForm();
+    b.disabled = true; const old = b.textContent; b.textContent = a === 'mail-test' ? 'Sende …' : 'Speichere …';
+    const r = a === 'mail-test' ? await deck.mailTest(cfg) : await deck.mailSave(cfg);
+    b.disabled = false; b.textContent = old;
+    const st = meetEl.querySelector('#mail-status');
+    if (!r.ok) { st.className = 'm-status err'; st.textContent = r.error; return; }
+    if (a === 'mail-test') { st.className = 'm-status ok'; st.textContent = `Test-E-Mail an ${cfg.from} verschickt – bitte im Postfach prüfen.`; return; }
+    flash('E-Mail-Versand gespeichert'); return backFromMail();
+  }
+  if (a === 'send') return showSendDialog(id);
+  if (a === 'send-go') {
+    const to = meetEl.querySelector('#s-to').value, subject = meetEl.querySelector('#s-subject').value, transcript = meetEl.querySelector('#s-tr').checked;
+    b.disabled = true; b.textContent = 'Sende …';
+    const r = await deck.meetingsSend(id, { to, subject, transcript });
+    if (!r.ok) { b.disabled = false; b.textContent = '✉ Senden'; const st = meetEl.querySelector('#mail-status'); st.className = 'm-status err'; st.textContent = r.error; return; }
+    flash(`Protokoll gesendet an ${r.to.join(', ')}`);
+    return showMeeting(id, 'protocol');
+  }
+  if (a === 'start') {
+    b.disabled = true;
+    const mailTo = meetEl.querySelector('#m-mailto')?.value.trim() || '';
+    const names = { me: meetEl.querySelector('#m-name-me').value.trim(), other: meetEl.querySelector('#m-name-other').value.trim() };
+    const r = await deck.meetingStart({ title: meetEl.querySelector('#m-title').value, mailTo, names });
+    if (r.ok) rememberNames(names);
+    if (r.ok && meetEl.querySelector('#m-mailto')) localStorage.setItem('termdeck.mailto', mailTo);
+    if (!r.ok) { flash(r.error); b.disabled = false; return; }
+    closeMeetings(); flash('Meeting wird aufgenommen – ⏺ oben beendet die Aufnahme');
+    return;
+  }
+  if (a === 'stop') { closeMeetings(); deck.meetingStop(); flash('Aufnahme beendet – das Protokoll wird erstellt'); return; }
+  if (a === 'resum') { await deck.meetingsSummarize(id); return meetView?.kind === 'detail' ? showMeeting(id, 'protocol') : showMeetingList(); }
+  if (a === 'copy') {
+    const d = await deck.meetingsGet(id);
+    const tab = meetView?.tab || 'protocol';
+    const nm = (sp) => d.meta.names?.[sp] || (sp === 'me' ? 'Ich' : 'Gegenüber');
+    const text = tab === 'transcript' ? d.transcript.map((l) => `[${fmtClock(l.t)}] ${nm(l.speaker)}: ${l.text}`).join('\n') : tab === 'activity' ? d.activity : d.protocol;
+    deck.clipWrite(text || ''); flash('In die Zwischenablage kopiert'); return;
+  }
+  if (a === 'del') {
+    if (!b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'Wirklich löschen?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('confirm'); b.textContent = 'Löschen'; } }, 4000); return; }
+    const r = await deck.meetingsDelete(id);
+    if (!r.ok) return flash(r.error);
+    flash('Meeting gelöscht'); return showMeetingList();
+  }
+});
+meetEl.addEventListener('change', async (e) => {
+  if (e.target.classList.contains('m-name')) deck.meetingsRename(e.target.dataset.id, e.target.value);
+  if (e.target.classList.contains('m-nm')) {
+    const box = e.target.closest('.m-names');
+    const names = { me: box.querySelector('[data-sp="me"]').value.trim(), other: box.querySelector('[data-sp="other"]').value.trim() };
+    await deck.meetingsNames(box.dataset.id, names);
+    rememberNames(names);
+    const h = box.querySelector('.m-nm-hint'); if (h) h.hidden = false;
+  }
+});
+meetEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.target.id === 'm-title' || e.target.id === 'm-mailto')) meetEl.querySelector('#m-start:not(:disabled)')?.click();
+  if (e.key === 'Enter' && (e.target.id === 's-to' || e.target.id === 's-subject')) meetEl.querySelector('[data-a="send-go"]')?.click();
+  if (e.key === 'Enter' && e.target.classList.contains('m-name')) e.target.blur();
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && meetEl.style.display === 'flex') { e.stopPropagation(); closeMeetings(); } }, true);
+setInterval(() => { if (meetState.recording) renderMeetBtn(); }, 1000);
