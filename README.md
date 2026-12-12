@@ -137,7 +137,8 @@ On the next start, the tiles come back as they were, and each Claude session con
 - **Send by email:** set up the SMTP server and your sender address once (**☰ Protokolle → ✉ E-Mail-Versand**,
   presets for GMX, WEB.DE, Gmail, T-Online, iCloud, mailbox.org, Posteo; a test email checks the settings). Then send
   the minutes from a meeting with **✉ Senden**, or enter recipients when you start the recording and termdeck sends
-  them automatically once the minutes are ready. The email contains the formatted minutes plus a Markdown file,
+  them automatically once the minutes are ready, to as many recipients as you like. The email contains the formatted
+  minutes plus a text file (.txt) to download,
   optionally the transcript. The password is encrypted with the system keyring (`~/.config/termdeck/mail.json`).
 - **☰ Protokolle** lists all meetings. Open one to read the minutes, the transcript or the collected agent activity,
   copy them, rename the meeting, create the minutes again or delete it.

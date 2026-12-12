@@ -488,6 +488,21 @@ li.done{color:#8a90a6;text-decoration:line-through}code{font-family:Consolas,mon
 pre{font-family:Consolas,monospace;font-size:12.5px;background:#f0f2f7;padding:6px 10px;border-radius:5px;white-space:pre-wrap}
 blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#555b70}table{border-collapse:collapse}th,td{border:1px solid #dde2ee;padding:3px 8px;text-align:left}
 .foot{margin-top:24px;font-size:12px;color:#8a90a6;border-top:1px solid #dde2ee;padding-top:8px}`;
+  // Markdown → gut lesbarer Klartext (Überschriften unterstrichen, Aufgaben als [ ], ohne ** und `)
+  function plainText(md) {
+    const out = [];
+    for (let line of md.replace(/\r/g, '').split('\n')) {
+      let m;
+      line = line.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,:;!?]|$)/g, '$1$2');
+      if ((m = /^#\s+(.*)$/.exec(line))) { out.push(m[1].toUpperCase(), '='.repeat(Math.min(70, m[1].length))); continue; }
+      if ((m = /^#{2,4}\s+(.*)$/.exec(line))) { if (out.length && out[out.length - 1] !== '') out.push(''); out.push(m[1], '-'.repeat(Math.min(70, m[1].length))); continue; }
+      if (/^\s*```/.test(line)) continue;
+      if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { out.push('-'.repeat(40)); continue; }
+      line = line.replace(/^(\s*)[-*]\s+\[([ xX])\]\s+/, (_, sp, x) => `${sp}[${x === ' ' ? ' ' : 'x'}] `).replace(/^(\s*)[-*]\s+/, '$1• ');
+      out.push(line);
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  }
   async function sendMeeting(id, { to, subject, transcript }) {
     if (!validId(id)) return { ok: false, error: 'Meeting nicht gefunden' };
     if (!mail) return { ok: false, error: 'E-Mail-Versand nicht verfügbar' };
@@ -495,14 +510,18 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
     const protocol = readText(path.join(mdir(id), 'protokoll.md')).trim();
     if (!m || !protocol) return { ok: false, error: 'Für dieses Meeting gibt es noch kein Protokoll' };
     const title = m.title || 'Meeting';
-    const attachments = [{ filename: `Protokoll ${id.slice(0, 10)}.md`, content: protocol + '\n', contentType: 'text/markdown; charset=utf-8' }];
+    // Anhang als einfache Textdatei (öffnet überall); Dateiname mit Datum und Titel
+    let fileTitle = title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (fileTitle.length > 60) fileTitle = fileTitle.slice(0, 60).replace(/\s+\S*$/, ''); // an einer Wortgrenze kürzen
+    const base = `${id.slice(0, 10)} ${fileTitle}`.trim();
+    const attachments = [{ filename: `Protokoll ${base}.txt`, content: plainText(protocol), contentType: 'text/plain; charset=utf-8' }];
     if (transcript) {
       const lines = readJson(path.join(mdir(id), 'transcript.json'), []);
-      attachments.push({ filename: `Transkript ${id.slice(0, 10)}.txt`, contentType: 'text/plain; charset=utf-8',
+      attachments.push({ filename: `Transkript ${base}.txt`, contentType: 'text/plain; charset=utf-8',
         content: lines.map((l) => `[${fmtT(l.t)}] ${label(m, l.speaker)}: ${l.text}`).join('\n') + '\n' });
     }
     const html = `<!doctype html><html><head><meta charset="utf-8"><style>${MAIL_CSS}</style></head><body>${mdToHtml(protocol)}<div class="foot">Erstellt mit termdeck</div></body></html>`;
-    const r = await mail.send({ to, subject: String(subject || '').trim() || `Protokoll: ${title}`, text: protocol, html, attachments });
+    const r = await mail.send({ to, subject: String(subject || '').trim() || `Protokoll: ${title}`, text: plainText(protocol), html, attachments });
     const cur = readJson(path.join(mdir(id), 'meta.json'), null);
     if (cur) { cur.mail = { ok: r.ok, to: r.ok ? r.to.join(', ') : String(to || ''), at: Date.now(), error: r.error || null }; writeMeta(cur); }
     return r;
@@ -549,5 +568,5 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
   ipcMain.handle('meetings:summarize', (_e, id) => { summarize(id); return { ok: true }; });
   ipcMain.handle('meetings:dir', () => DIR);
 
-  return { noteActivity, shutdown, activityMarkdown }; // activityMarkdown: auch für Tests
+  return { noteActivity, shutdown, activityMarkdown, plainText }; // activityMarkdown, plainText: auch für Tests
 };

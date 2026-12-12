@@ -916,12 +916,13 @@ async function showStartDialog() {
         <label>🎧 Gesprächspartner <small>(Headset-Ton, mehrere mit Komma)</small><input id="m-name-other" type="text" maxlength="160" list="m-others" value="${esc(localStorage.getItem('termdeck.name.other') || '')}" placeholder="Gegenüber">${othersList()}</label>
       </div>
       <p class="m-note">Aufgenommen werden dein Mikrofon („Ich“) und alles, was in deinem Headset bzw. Lautsprecher zu hören ist („Gegenüber“). Die Erkennung läuft lokal, gespeichert wird nur der Text – keine Audiodaten. Am Ende fasst der angemeldete Agent mit dem meisten freien Limit Gespräch und Agenten-Aktivität zu einem Protokoll zusammen.</p>
-      <label>Protokoll danach per E-Mail senden an <small>(optional, mehrere mit Komma)</small>
-        ${mc.configured ? `<input id="m-mailto" type="text" list="m-recent" placeholder="name@firma.de" value="${esc(localStorage.getItem('termdeck.mailto') || '')}">${recentList(mc)}`
-          : '<span class="m-hint">E-Mail-Versand ist noch nicht eingerichtet – <button class="m-link" data-a="mail-setup">jetzt einrichten</button></span>'}</label>
+      <div class="m-field">Protokoll danach per E-Mail senden an <small>(optional, beliebig viele Empfänger)</small>
+        ${mc.configured ? rcptField('m-mailto', localStorage.getItem('termdeck.mailto') || '', mc)
+          : '<span class="m-hint">E-Mail-Versand ist noch nicht eingerichtet – <button class="m-link" data-a="mail-setup">jetzt einrichten</button></span>'}</div>
       <label class="m-check"><input id="m-consent" type="checkbox"> Alle Teilnehmer sind mit der Aufnahme einverstanden.</label>
       <div class="t-act m-actions"><button data-a="close">Abbrechen</button><button class="pri" data-a="start" id="m-start" disabled>⏺ Aufnahme starten</button></div>
     </div>`);
+  rcptRefresh.mc = mc; if (meetEl.querySelector('#m-mailto')) rcptRefresh(meetEl.querySelector('#m-mailto'));
   const consent = meetEl.querySelector('#m-consent');
   consent.onchange = () => { meetEl.querySelector('#m-start').disabled = !consent.checked; };
   meetEl.querySelector('#m-title').focus();
@@ -996,6 +997,50 @@ function rememberNames(n) {
   }
 }
 const othersList = () => `<datalist id="m-others">${JSON.parse(localStorage.getItem('termdeck.name.others') || '[]').map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`;
+// Empfängerfeld: jede Adresse ein Kästchen, zuletzt verwendete per Klick hinzufügen
+const MAIL_RE = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
+const splitAddrs = (t) => String(t || '').split(/[,;\s]+/).map((x) => x.trim().replace(/^<|>$/g, '')).filter(Boolean);
+const chipHtml = (a) => `<span class="rcpt-chip${MAIL_RE.test(a) ? '' : ' bad'}" data-addr="${esc(a)}" title="${MAIL_RE.test(a) ? esc(a) : 'Ungültige Adresse'}">${esc(a)}<button class="rcpt-x" data-a="rcpt-del" title="Entfernen">✕</button></span>`;
+function rcptField(id, initial, mc) {
+  const list = [...new Set(splitAddrs(initial))];
+  return `<div class="rcpt" id="${id}"><div class="rcpt-box">${list.map(chipHtml).join('')}<input class="rcpt-in" type="text" placeholder="${list.length ? 'weitere Adresse …' : 'name@firma.de'}" autocomplete="off"></div>
+    <div class="rcpt-recent"></div></div>`;
+}
+function rcptAddrs(field) { return [...field.querySelectorAll('.rcpt-chip')].map((c) => c.dataset.addr); }
+// Zuletzt verwendete Adressen (ohne die schon eingetragenen) als Vorschläge zeigen
+async function rcptRefresh(field) {
+  const mc = rcptRefresh.mc || (rcptRefresh.mc = await deck.mailConfig());
+  const have = new Set(rcptAddrs(field).map((a) => a.toLowerCase()));
+  const rest = (mc.recent || []).filter((r) => !have.has(r.toLowerCase()));
+  field.querySelector('.rcpt-recent').innerHTML = rest.length ? 'Zuletzt: ' + rest.map((r) => `<button class="rcpt-add" data-a="rcpt-add" data-addr="${esc(r)}">+ ${esc(r)}</button>`).join('') : '';
+  field.querySelector('.rcpt-in').placeholder = have.size ? 'weitere Adresse …' : 'name@firma.de';
+  const st = meetEl.querySelector('#mail-status');
+  if (st?.classList.contains('err') && !field.querySelector('.rcpt-chip.bad')) { st.textContent = ''; st.className = 'm-status'; }
+}
+function rcptCommit(field) {
+  const inp = field.querySelector('.rcpt-in');
+  const have = new Set(rcptAddrs(field).map((a) => a.toLowerCase()));
+  for (const a of splitAddrs(inp.value)) if (!have.has(a.toLowerCase())) { inp.insertAdjacentHTML('beforebegin', chipHtml(a)); have.add(a.toLowerCase()); }
+  inp.value = '';
+  rcptRefresh(field);
+}
+function readRcpt(id) { const f = meetEl.querySelector('#' + id); if (!f) return ''; rcptCommit(f); return rcptAddrs(f).join(', '); }
+function rcptKey(e) {
+  const f = e.target.closest('.rcpt');
+  if (e.key === 'Enter' || e.key === ',' || e.key === ';' || (e.key === ' ' && e.target.value.trim())) {
+    if (e.target.value.trim()) { e.preventDefault(); rcptCommit(f); return; }
+    if (e.key === 'Enter') { e.preventDefault(); (meetEl.querySelector('[data-a="send-go"]') || meetEl.querySelector('#m-start:not(:disabled)'))?.click(); }
+  } else if (e.key === 'Backspace' && !e.target.value) {
+    const chips = f.querySelectorAll('.rcpt-chip'); if (chips.length) { chips[chips.length - 1].remove(); rcptRefresh(f); }
+  }
+}
+meetEl.addEventListener('focusout', (e) => { if (e.target.classList?.contains('rcpt-in') && e.target.value.trim()) rcptCommit(e.target.closest('.rcpt')); });
+meetEl.addEventListener('paste', (e) => {
+  if (!e.target.classList?.contains('rcpt-in')) return;
+  const t = e.clipboardData.getData('text');
+  if (/[,;\s]/.test(t.trim())) { e.preventDefault(); e.target.value += t; rcptCommit(e.target.closest('.rcpt')); }
+});
+meetEl.addEventListener('mousedown', (e) => { const box = e.target.closest('.rcpt-box'); if (box && e.target === box) { e.preventDefault(); box.querySelector('.rcpt-in').focus(); } });
 const recentList = (mc) => `<datalist id="m-recent">${(mc.recent || []).map((r) => `<option value="${esc(r)}">`).join('')}</datalist>`;
 function mailInfo(m) {
   if (!m.mail && m.mailTo && m.status !== 'done') return ` · wird danach an ${esc(m.mailTo)} gesendet`;
@@ -1070,14 +1115,15 @@ async function showSendDialog(id) {
   const to = m.mail?.to || m.mailTo || localStorage.getItem('termdeck.mailto') || '';
   openMeetings(`<div class="t-head"><button class="m-back" data-a="view" data-id="${id}">‹ Zurück</button><b>✉ Protokoll senden</b><button class="t-x" data-a="close">✕</button></div>
     <div class="m-form">
-      <label>An <small>(mehrere mit Komma)</small><input id="s-to" type="text" list="m-recent" value="${esc(to)}" placeholder="name@firma.de">${recentList(mc)}</label>
+      <div class="m-field">An <small>(beliebig viele Empfänger – Enter, Komma oder Leerzeichen trennt)</small>${rcptField('s-to', to, mc)}</div>
       <label>Betreff<input id="s-subject" type="text" value="${esc('Protokoll: ' + (m.title || 'Meeting'))}"></label>
       <label class="m-check"><input id="s-tr" type="checkbox"> Transkript als Datei anhängen</label>
-      <p class="m-note">Von: ${esc(mc.fromName ? `${mc.fromName} <${mc.from}>` : mc.from)} · <button class="m-link" data-a="mail-setup">ändern</button><br>Das Protokoll steht formatiert in der E-Mail und hängt zusätzlich als Markdown-Datei an.</p>
+      <p class="m-note">Von: ${esc(mc.fromName ? `${mc.fromName} <${mc.from}>` : mc.from)} · <button class="m-link" data-a="mail-setup">ändern</button><br>Das Protokoll steht formatiert in der E-Mail und hängt zusätzlich als Textdatei (.txt) zum Herunterladen an.</p>
       <div class="m-status" id="mail-status"></div>
       <div class="t-act m-actions"><button data-a="view" data-id="${id}">Abbrechen</button><button class="pri" data-a="send-go" data-id="${id}">✉ Senden</button></div>
     </div>`);
-  meetEl.querySelector('#s-to').focus();
+  rcptRefresh.mc = mc; rcptRefresh(meetEl.querySelector('#s-to'));
+  meetEl.querySelector('#s-to .rcpt-in').focus();
 }
 
 meetEl.addEventListener('click', async (e) => {
@@ -1103,9 +1149,14 @@ meetEl.addEventListener('click', async (e) => {
     if (a === 'mail-test') { st.className = 'm-status ok'; st.textContent = `Test-E-Mail an ${cfg.from} verschickt – bitte im Postfach prüfen.`; return; }
     flash('E-Mail-Versand gespeichert'); return backFromMail();
   }
+  if (a === 'rcpt-del') { const f = b.closest('.rcpt'); b.closest('.rcpt-chip').remove(); rcptRefresh(f); f.querySelector('.rcpt-in').focus(); return; }
+  if (a === 'rcpt-add') { const f = b.closest('.rcpt'); f.querySelector('.rcpt-in').value = b.dataset.addr; rcptCommit(f); f.querySelector('.rcpt-in').focus(); return; }
   if (a === 'send') return showSendDialog(id);
   if (a === 'send-go') {
-    const to = meetEl.querySelector('#s-to').value, subject = meetEl.querySelector('#s-subject').value, transcript = meetEl.querySelector('#s-tr').checked;
+    const to = readRcpt('s-to'), subject = meetEl.querySelector('#s-subject').value, transcript = meetEl.querySelector('#s-tr').checked;
+    const st = meetEl.querySelector('#mail-status');
+    if (!to) { st.className = 'm-status err'; st.textContent = 'Bitte mindestens eine Empfängeradresse eintragen'; return; }
+    if (meetEl.querySelector('#s-to .rcpt-chip.bad')) { st.className = 'm-status err'; st.textContent = 'Bitte die rot markierten Adressen korrigieren oder entfernen'; return; }
     b.disabled = true; b.textContent = 'Sende …';
     const r = await deck.meetingsSend(id, { to, subject, transcript });
     if (!r.ok) { b.disabled = false; b.textContent = '✉ Senden'; const st = meetEl.querySelector('#mail-status'); st.className = 'm-status err'; st.textContent = r.error; return; }
@@ -1114,7 +1165,8 @@ meetEl.addEventListener('click', async (e) => {
   }
   if (a === 'start') {
     b.disabled = true;
-    const mailTo = meetEl.querySelector('#m-mailto')?.value.trim() || '';
+    if (meetEl.querySelector('#m-mailto .rcpt-chip.bad')) { flash('Bitte die rot markierten E-Mail-Adressen korrigieren oder entfernen'); b.disabled = false; return; }
+    const mailTo = meetEl.querySelector('#m-mailto') ? readRcpt('m-mailto') : '';
     const names = { me: meetEl.querySelector('#m-name-me').value.trim(), other: meetEl.querySelector('#m-name-other').value.trim() };
     const r = await deck.meetingStart({ title: meetEl.querySelector('#m-title').value, mailTo, names });
     if (r.ok) rememberNames(names);
@@ -1150,8 +1202,9 @@ meetEl.addEventListener('change', async (e) => {
   }
 });
 meetEl.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && (e.target.id === 'm-title' || e.target.id === 'm-mailto')) meetEl.querySelector('#m-start:not(:disabled)')?.click();
-  if (e.key === 'Enter' && (e.target.id === 's-to' || e.target.id === 's-subject')) meetEl.querySelector('[data-a="send-go"]')?.click();
+  if (e.target.classList.contains('rcpt-in')) return rcptKey(e);
+  if (e.key === 'Enter' && e.target.id === 'm-title') meetEl.querySelector('#m-start:not(:disabled)')?.click();
+  if (e.key === 'Enter' && e.target.id === 's-subject') meetEl.querySelector('[data-a="send-go"]')?.click();
   if (e.key === 'Enter' && e.target.classList.contains('m-name')) e.target.blur();
 });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && meetEl.style.display === 'flex') { e.stopPropagation(); closeMeetings(); } }, true);
