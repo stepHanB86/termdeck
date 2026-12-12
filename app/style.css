@@ -315,3 +315,9 @@ body.single #root { padding-top: var(--gap); }
 .leaf.transcribing .title::after { content: '  ⟳ erkenne Sprache …'; color: var(--cyan); font-family: var(--mono); font-size: 10.5px; }
 .leaf.focused.transcribing .title::after { color: #0f1220; }
 @media (max-width: 1300px) { .rec-hint { display: none; } }
+
+/* Gesprächsmodus */
+#bar button#btn-meeting { filter: grayscale(1); opacity: .55; }
+#bar button#btn-meeting.on { filter: none; opacity: 1; border-color: var(--ok); background: #9ece6a1a; }
+.rec-lvl.rec-loop i { background: linear-gradient(90deg, #7aa2f7, #bb9af7); }
+.rec-lvl[hidden] { display: none; }

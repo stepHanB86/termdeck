@@ -2,7 +2,7 @@
 
 **A fullscreen tiling dashboard for your terminals, built for working with AI coding agents.**
 
-termdeck puts all your terminals into one fullscreen window as tiles that always fill the whole screen.
+termdeck puts all your terminals into one window as tiles that always fill the whole window. It opens maximized and remembers its size, position and fullscreen state (`F11`).
 Drag a tile to move it, drag a divider to resize it, pull it out into its own window and dock it back later.
 It sees which tiles run **Claude Code** or **Codex**: each tile shows the model, the context size and whether
 the agent is working. A bar at the top shows your **session and weekly usage limits for every account** you have
@@ -110,6 +110,14 @@ On the next start, the tiles come back as they were, and each Claude session con
   Models: `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo`. A new model must be downloaded once with
   `./install-voice.sh <model>`.
 
+### Meeting mode: let the other person speak too
+- Click **🎧** in the top bar to turn meeting mode on (it stays on until you turn it off). Voice input then also
+  records what plays on your speakers or headset, mixed with your microphone. So during an online meeting the
+  other person can dictate into a tile too: you start and stop the recording, they speak.
+- termdeck records the monitor of your default output device with `pw-record` (PipeWire). Everything played there
+  is recorded, including notification sounds. While recording, a second level bar (blue) shows the system sound.
+- Nothing is sent anywhere: recognition stays local, just like normal voice input.
+
 ### Terminal basics
 - Built on [xterm.js](https://xtermjs.org/) with WebGL rendering, truecolor and 10 000 lines of scrollback.
 - Tab titles set by programs (e.g. Claude Code's task titles) are shown in the title bar.
@@ -165,8 +173,9 @@ This installs a `.desktop` entry and the icon into `~/.local/share`, so termdeck
 | Copy / paste (pastes clipboard images as a file) | `Ctrl+Shift+C` / `Ctrl+Shift+V` |
 | Attach an image or file | drag it onto a tile |
 | Voice input start / stop · cancel | `Ctrl+Shift+Space` or 🎙 · `Esc` |
+| Meeting mode on/off (also records the other person) | 🎧 in the top bar |
 | Font size bigger / smaller / reset | `Ctrl++` / `Ctrl+-` / `Ctrl+0` |
-| Fullscreen on/off | `F11` |
+| Fullscreen on/off (remembered for the next start) | `F11` |
 | Show help | `?` button in the top bar |
 
 ---
@@ -210,6 +219,7 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 | What | Where |
 |---|---|
 | Saved layout and sessions | `~/.config/termdeck/session.json` |
+| Window size, position, maximized/fullscreen | `~/.config/termdeck/window.json` |
 | Voice input settings | `~/.config/termdeck/settings.json` → `voice` |
 | Voice input environment | `~/.local/share/termdeck/voice-venv` |
 | Dropped/pasted images without a file | `~/.config/termdeck/drops/` (kept for 14 days) |

@@ -78,7 +78,7 @@ async function createPane(cwd, cmd, attach) {
   const id = nextLeaf++;
   const el = document.createElement('div');
   el.className = 'leaf';
-  el.innerHTML = `<div class="head"><span class="dot"></span><span class="title">Terminal</span><span class="ai" hidden></span><span class="rec-ind" hidden><i class="rec-dot"></i><b class="rec-time">0:00</b><span class="rec-lvl"><i></i></span><em class="rec-hint">Strg+Shift+␣ fertig · Esc abbrechen</em></span>
+  el.innerHTML = `<div class="head"><span class="dot"></span><span class="title">Terminal</span><span class="ai" hidden></span><span class="rec-ind" hidden><i class="rec-dot"></i><b class="rec-time">0:00</b><span class="rec-lvl" title="Dein Mikrofon"><i></i></span><span class="rec-lvl rec-loop" title="Gesprächspartner (Headset/Lautsprecher)" hidden><i></i></span><em class="rec-hint">Strg+Shift+␣ fertig · Esc abbrechen</em></span>
     <button class="b-mic" title="Spracheingabe (Strg+Shift+Leertaste)"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" fill="currentColor"/><path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V15M5.5 15h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
     <button class="b-detach" title="${SINGLE ? 'Zurück ins Dashboard andocken' : 'Als eigenes Fenster lösen'}">${SINGLE ? '⇲' : '⇱'}</button>
     <button class="b-zoom" title="Maximieren (Strg+Shift+Enter)">⤢</button>
@@ -212,8 +212,18 @@ window.addEventListener('drop', (e) => e.preventDefault());
 
 // ---------- Spracheingabe ----------
 // Aufnahme per AudioWorklet (rohe Samples, kein Codec), Erkennung lokal mit Whisper im Hauptprozess.
-let rec = null; // { paneId, stream, ctx, chunks, rate, started, level, timer }
+let rec = null; // { paneId, stream, ctx, chunks, rate, started, level, loop, loopLevel, timer }
 const MAX_REC_MS = 120000;
+// Gesprächsmodus: Systemton (z. B. Meeting im Headset) wird mit aufgenommen und mit dem Mikrofon gemischt
+let meeting = localStorage.getItem('termdeck.meeting') === '1';
+function setMeeting(on) {
+  meeting = on;
+  localStorage.setItem('termdeck.meeting', on ? '1' : '0');
+  const b = document.getElementById('btn-meeting');
+  if (b) b.classList.toggle('on', on);
+}
+window.addEventListener('storage', (e) => { if (e.key === 'termdeck.meeting') setMeeting(e.newValue === '1'); });
+deck.onLoopLevel((v) => { if (rec?.loop) rec.loopLevel = Math.max(rec.loopLevel * 0.85, Math.min(1, v * 3)); });
 async function toggleVoice(paneId) {
   if (!panes.has(paneId)) return;
   if (rec) { const same = rec.paneId === paneId; await stopVoice(true); if (same) return; }
@@ -223,17 +233,22 @@ async function startVoice(paneId) {
   const pane = panes.get(paneId);
   const prep = await deck.voicePrepare(); // lädt das Modell schon, während du sprichst
   if (!prep.ok) return flash(prep.error);
+  let loop = false;
+  if (meeting) {
+    const r = await deck.loopStart();
+    if (r.ok) loop = true; else flash(r.error + ' – nehme nur das Mikrofon auf');
+  }
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch (err) { return flash('Kein Zugriff aufs Mikrofon: ' + err.message); }
+  } catch (err) { if (loop) deck.loopStop(); return flash('Kein Zugriff aufs Mikrofon: ' + err.message); }
   const ctx = new AudioContext();
   await ctx.audioWorklet.addModule('voice-worklet.js');
   const src = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, 'termdeck-capture');
   const mute = ctx.createGain(); mute.gain.value = 0;
   src.connect(node); node.connect(mute); mute.connect(ctx.destination);
-  rec = { paneId, stream, ctx, chunks: [], rate: ctx.sampleRate, started: Date.now(), level: 0 };
+  rec = { paneId, stream, ctx, chunks: [], rate: ctx.sampleRate, started: Date.now(), level: 0, loop, loopLevel: 0 };
   node.port.onmessage = (e) => {
     if (!rec) return;
     const d = e.data; rec.chunks.push(d);
@@ -242,11 +257,13 @@ async function startVoice(paneId) {
   };
   pane.el.classList.add('recording');
   const ind = pane.el.querySelector('.rec-ind'); ind.hidden = false;
+  ind.querySelector('.rec-loop').hidden = !loop;
   const tick = () => {
     if (!rec) return;
     const ms = Date.now() - rec.started;
     ind.querySelector('.rec-time').textContent = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
     ind.querySelector('.rec-lvl i').style.width = Math.round(rec.level * 100) + '%';
+    if (rec.loop) ind.querySelector('.rec-loop i').style.width = Math.round(rec.loopLevel * 100) + '%';
     if (ms > MAX_REC_MS) stopVoice(true);
   };
   rec.timer = setInterval(tick, 80); tick();
@@ -263,18 +280,28 @@ function to16k(chunks, rate) {
   }
   return out;
 }
+// Systemton (16 kHz, Float32 als Bytes) zum Mikrofon addieren
+function mixIn(mic, bytes) {
+  if (!bytes || bytes.byteLength < 4) return mic;
+  const sys = new Float32Array(bytes.slice(0, bytes.byteLength & ~3).buffer);
+  const out = new Float32Array(Math.max(mic.length, sys.length));
+  out.set(mic);
+  for (let i = 0; i < sys.length; i++) out[i] = Math.max(-1, Math.min(1, out[i] + sys[i]));
+  return out;
+}
 async function stopVoice(transcribe) {
   const r = rec; rec = null;
   if (!r) return;
   clearInterval(r.timer);
   r.stream.getTracks().forEach((t) => t.stop());
   r.ctx.close();
+  const loopBuf = r.loop ? await deck.loopStop() : null;
   const pane = panes.get(r.paneId);
   if (!pane) return;
   pane.el.classList.remove('recording');
   pane.el.querySelector('.rec-ind').hidden = true;
   if (!transcribe) return;
-  const audio = to16k(r.chunks, r.rate);
+  const audio = mixIn(to16k(r.chunks, r.rate), loopBuf);
   if (audio.length < 16000 * 0.4) return flash('Zu kurz – nichts erkannt');
   pane.el.classList.add('transcribing');
   const res = await deck.voiceTranscribe(audio);
@@ -823,4 +850,9 @@ document.getElementById('btn-take').onclick = openTakeover;
 document.getElementById('btn-new').onclick = newTerminal;
 document.getElementById('btn-balance').onclick = balance;
 document.getElementById('btn-full').onclick = () => deck.toggleFullscreen();
+document.getElementById('btn-meeting').onclick = () => {
+  setMeeting(!meeting);
+  flash(meeting ? 'Gesprächsmodus an – Spracheingabe nimmt auch deinen Gesprächspartner im Headset auf' : 'Gesprächsmodus aus – nur dein Mikrofon');
+};
+setMeeting(meeting);
 restore();

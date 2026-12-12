@@ -29,12 +29,32 @@ if (process.env.TERMDECK_FAKE_AUDIO) {
 // Testmodus: TERMDECK_SHOT=/pfad.png → unsichtbar starten, Screenshot, beenden
 const SHOT = process.env.TERMDECK_SHOT;
 
+// Fensterzustand (Größe, Position, maximiert/Vollbild) vom letzten Mal wiederherstellen.
+// Erster Start: maximiert, kein Vollbild. Vollbild nur, wenn du es zuletzt anhattest (F11).
+const WINDOW_FILE = path.join(app.getPath('userData'), 'window.json');
+function loadWindowState() {
+  try {
+    const s = JSON.parse(fs.readFileSync(WINDOW_FILE, 'utf8'));
+    const { screen } = require('electron');
+    const b = s.bounds;
+    // Nur übernehmen, wenn das Fenster noch auf einem vorhandenen Bildschirm liegt
+    const onScreen = b && screen.getAllDisplays().some(({ workArea: a }) => b.x < a.x + a.width && b.x + b.width > a.x && b.y < a.y + a.height && b.y + b.height > a.y);
+    return { bounds: onScreen ? b : null, maximized: !!s.maximized, fullscreen: !!s.fullscreen };
+  } catch { return { bounds: null, maximized: true, fullscreen: false }; }
+}
+function saveWindowState(w) {
+  try {
+    fs.writeFileSync(WINDOW_FILE, JSON.stringify({ bounds: w.getNormalBounds(), maximized: w.isMaximized(), fullscreen: w.isFullScreen() }));
+  } catch {}
+}
+
 function createWindow() {
+  const ws = SHOT ? { bounds: null } : loadWindowState();
   win = new BrowserWindow({
-    fullscreen: !SHOT,
-    show: !SHOT,
+    show: false,
     width: +process.env.TERMDECK_W || 1600,
     height: 900,
+    ...(ws.bounds || {}),
     backgroundColor: '#14141c',
     title: 'termdeck',
     icon: path.join(__dirname, 'assets', 'termdeck.png'),
@@ -48,6 +68,12 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'app', 'index.html'), SHOT ? { query: { shot: '1' } } : undefined);
+  if (!SHOT) {
+    if (ws.maximized) win.maximize();
+    if (ws.fullscreen) win.setFullScreen(true);
+    win.show();
+    win.on('close', () => saveWindowState(win));
+  }
   win.on('closed', () => { win = null; for (const w of allWins()) w.close(); });
   if (SHOT) {
     win.webContents.on('console-message', (_e, _l, msg) => console.log('[renderer]', msg));
@@ -734,7 +760,43 @@ ipcMain.handle('voice:transcribe', async (_e, samples) => {
     v.proc.stdin.write(JSON.stringify({ id, audio, language: cfg.language === undefined ? 'de' : cfg.language }) + '\n');
   });
 });
-app.on('will-quit', () => { try { voice?.proc.kill(); } catch {} });
+// Gesprächsmodus: zusätzlich zum Mikrofon das mitschneiden, was aus dem Lautsprecher/Headset kommt
+// (Monitor des Standard-Ausgabegeräts über PipeWire) – so wird auch dein Gesprächspartner im Meeting erkannt.
+let loop = null; // { proc, chunks: [Buffer], wc, last, sum, n }
+function stopLoop() {
+  const l = loop; loop = null;
+  if (!l) return null;
+  try { l.proc.kill(); } catch {}
+  return Buffer.concat(l.chunks);
+}
+ipcMain.handle('voice:loop-start', (e) => {
+  stopLoop();
+  let proc;
+  try {
+    proc = spawn('pw-record', ['-P', '{ stream.capture.sink=true node.name=termdeck-meeting media.name=\"termdeck meeting mode\" }',
+      '--rate', '16000', '--channels', '1', '--format', 'f32', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  const l = loop = { proc, chunks: [], wc: e.sender, last: 0, peak: 0, rest: Buffer.alloc(0) };
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (r) => { if (!done) { done = true; resolve(r); } };
+    proc.on('error', () => { if (loop === l) loop = null; finish({ ok: false, error: 'Gesprächsmodus braucht pw-record (PipeWire)' }); });
+    proc.on('exit', () => { if (loop === l) loop = null; finish({ ok: false, error: 'Systemton konnte nicht mitgeschnitten werden' }); });
+    proc.stdout.on('data', (d) => {
+      finish({ ok: true });
+      l.chunks.push(d);
+      // Pegel für die Anzeige (gedrosselt)
+      const b = Buffer.concat([l.rest, d]); const n = b.length >> 2; l.rest = b.subarray(n << 2);
+      for (let i = 0; i < n; i++) l.peak = Math.max(l.peak, Math.abs(b.readFloatLE(i << 2)));
+      const now = Date.now();
+      if (now - l.last > 80 && !l.wc.isDestroyed()) { l.wc.send('voice:loop-level', l.peak); l.peak = 0; l.last = now; }
+    });
+    setTimeout(() => finish({ ok: true }), 1500); // bei völliger Stille kommen evtl. erst später Daten
+  });
+});
+ipcMain.handle('voice:loop-stop', () => stopLoop());
+
+app.on('will-quit', () => { try { voice?.proc.kill(); } catch {} stopLoop(); });
 
 app.whenReady().then(() => {
   // Mikrofon nur für termdeck selbst freigeben
