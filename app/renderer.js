@@ -131,7 +131,7 @@ async function createPane(cwd, cmd, attach) {
   });
 
   const head = el.querySelector('.head');
-  head.addEventListener('mousedown', (e) => { if (e.button === 0 && !SINGLE && !e.target.closest('button, .ai')) startDrag(e, id); });
+  head.addEventListener('mousedown', (e) => { if (e.button === 0 && !SINGLE && !e.target.closest('button, .ai, .rec-ind')) startDrag(e, id); });
   el.querySelector('.b-detach').onclick = () => (SINGLE ? dockBack(id) : detachPane(id));
   pane.aiEl.addEventListener('mousedown', (e) => e.stopPropagation());
   pane.aiEl.addEventListener('click', (e) => openModelMenu(pane, e));
@@ -139,6 +139,9 @@ async function createPane(cwd, cmd, attach) {
   el.querySelector('.b-close').onclick = () => closePane(id);
   el.querySelector('.b-zoom').onclick = () => toggleZoom(id);
   el.querySelector('.b-mic').onclick = () => toggleVoice(id);
+  // Auch die Aufnahmeanzeige beendet die Aufnahme – so bleibt sie in winzigen Kacheln erreichbar
+  el.querySelector('.rec-ind').onclick = (e) => { e.stopPropagation(); if (rec?.paneId === id) toggleVoice(id); };
+  el.querySelector('.rec-ind').title = 'Klicken: Aufnahme beenden und einfügen';
 
   new ResizeObserver(() => fitPane(pane)).observe(termEl);
 
@@ -224,26 +227,42 @@ function setMeeting(on) {
 }
 window.addEventListener('storage', (e) => { if (e.key === 'termdeck.meeting') setMeeting(e.newValue === '1'); });
 deck.onLoopLevel((v) => { if (rec?.loop) rec.loopLevel = Math.max(rec.loopLevel * 0.85, Math.min(1, v * 3)); });
+let voiceStarting = null; // { paneId, cancel } – solange Modell/Mikrofon noch hochfahren
 async function toggleVoice(paneId) {
+  // Zweiter Klick während des Startens bricht ab, statt eine zweite Aufnahme zu öffnen
+  if (voiceStarting) { voiceStarting.cancel = true; return; }
   if (!panes.has(paneId)) return;
   if (rec) { const same = rec.paneId === paneId; await stopVoice(true); if (same) return; }
   startVoice(paneId);
 }
 async function startVoice(paneId) {
   const pane = panes.get(paneId);
-  const prep = await deck.voicePrepare(); // lädt das Modell schon, während du sprichst
-  if (!prep.ok) return flash(prep.error);
-  let loop = false;
-  if (meeting) {
-    const r = await deck.loopStart();
-    if (r.ok) loop = true; else flash(r.error + ' – nehme nur das Mikrofon auf');
-  }
-  let stream;
+  const st = voiceStarting = { paneId, cancel: false };
+  pane.el.classList.add('voice-starting');
+  let loop = false, stream = null, ctx = null;
+  const gone = () => st.cancel || !panes.has(paneId);
+  const abort = (msg) => {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    if (ctx) ctx.close();
+    if (loop) deck.loopStop();
+    if (msg) flash(msg);
+  };
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch (err) { if (loop) deck.loopStop(); return flash('Kein Zugriff aufs Mikrofon: ' + err.message); }
-  const ctx = new AudioContext();
-  await ctx.audioWorklet.addModule('voice-worklet.js');
+    const prep = await deck.voicePrepare(); // lädt das Modell schon, während du sprichst
+    if (!prep.ok) return abort(prep.error);
+    if (gone()) return abort();
+    if (meeting) {
+      const r = await deck.loopStart();
+      if (r.ok) loop = true; else flash(r.error + ' – nehme nur das Mikrofon auf');
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (err) { return abort('Kein Zugriff aufs Mikrofon: ' + err.message); }
+    ctx = new AudioContext();
+    await ctx.audioWorklet.addModule('voice-worklet.js');
+    if (gone()) return abort();
+  } catch (err) { return abort('Spracheingabe konnte nicht starten: ' + err.message); }
+  finally { voiceStarting = null; pane.el.classList.remove('voice-starting'); }
   const src = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, 'termdeck-capture');
   const mute = ctx.createGain(); mute.gain.value = 0;
@@ -362,8 +381,19 @@ async function newTerminal(opts) {
   const id = await createPane(cwd, opts.cmd, opts.attach);
   if (!tree) tree = leaf(id);
   else {
-    const target = (zoomedId && findLeaf(tree, zoomedId)) || findLeaf(tree, refId) || tree;
-    const rect = target.type === 'leaf' ? panes.get(target.id).el.getBoundingClientRect() : rootEl.getBoundingClientRect();
+    let target = (zoomedId && findLeaf(tree, zoomedId)) || findLeaf(tree, refId) || tree;
+    const rectOf = (n) => (n.type === 'leaf' ? panes.get(n.id).el.getBoundingClientRect() : rootEl.getBoundingClientRect());
+    // Wäre die Hälfte der gewählten Kachel zu klein, lieber die größte Kachel teilen –
+    // sonst entstehen beim wiederholten Teilen winzige Kacheln, deren Knöpfe nicht mehr passen
+    if (!zoomedId && target.type === 'leaf') {
+      const r = rectOf(target);
+      if ((r.width / 1.6 >= r.height ? r.width / 2 < 360 : r.height / 2 < 140)) {
+        let best = target, area = r.width * r.height;
+        for (const lid of leaves(tree)) { const q = panes.get(lid)?.el.getBoundingClientRect(); if (q && q.width * q.height > area) { area = q.width * q.height; best = findLeaf(tree, lid); } }
+        target = best;
+      }
+    }
+    const rect = rectOf(target);
     const dir = rect.width / 1.6 >= rect.height ? 'row' : 'col';
     tree = replaceNode(tree, target, split(dir, target, leaf(id)));
   }
@@ -448,6 +478,7 @@ function handleKey(e, pane) {
     moveFocus(...d); return false;
   }
   if (e.key === 'F11') { deck.toggleFullscreen(); return false; }
+  if (e.key === 'Escape' && voiceStarting) { voiceStarting.cancel = true; return false; }
   if (e.key === 'Escape' && rec) { stopVoice(false); return false; }
   return true;
 }
