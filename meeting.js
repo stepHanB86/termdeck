@@ -311,8 +311,7 @@ module.exports = function setupMeetings(ctx) {
       const g = (args) => { try { return execFileSync('git', ['-C', r, ...args], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
       const log = g(['log', '--all', `--since=${new Date(from - 60000).toISOString()}`, `--until=${new Date(to + 60000).toISOString()}`,
         '--date=format:%H:%M', '--pretty=format:- %h %ad %s', '--shortstat']);
-      const status = g(['status', '--short']).split('\n').filter(Boolean);
-      if (log || status.length) out.push({ repo: home(r), log, status: status.slice(0, 30), more: Math.max(0, status.length - 30) });
+      if (log) out.push({ repo: home(r), log });
     }
     return out;
   }
@@ -339,10 +338,9 @@ module.exports = function setupMeetings(ctx) {
     }
     for (const g of gitActivity(m.sources?.cwds || [], from, to)) {
       md += `## Git · ${g.repo}\n\n`;
-      if (g.log) md += `Commits im Zeitraum:\n${g.log}\n\n`;
-      if (g.status.length) md += `Nicht committete Änderungen:\n${g.status.map((s) => '    ' + s).join('\n')}${g.more ? `\n    … und ${g.more} weitere` : ''}\n\n`;
+      md += `Commits im Zeitraum:\n${g.log}\n\n`;
     }
-    return clip(md, 150000) || '_Keine Agenten-Aktivität und keine Git-Änderungen im Zeitraum._\n';
+    return clip(md, 150000) || '_Keine Agenten-Aktivität und keine Commits im Zeitraum._\n';
   }
 
   // ---------- Zusammenfassen ----------
@@ -427,6 +425,7 @@ Regeln:
 - Das Transkript stammt aus automatischer Spracherkennung und enthält Fehler. Korrigiere offensichtliche Erkennungsfehler sinngemäß; Fachbegriffe, Datei- und Projektnamen aus der Agenten-Aktivität helfen dabei.
 - Sprecher: „${label(m, 'me')}“ spricht ins Mikrofon und ist der Nutzer von termdeck${m.names?.me ? '' : ' (Name unbekannt)'}; „${label(m, 'other')}“ ist der Ton aus dem Online-Meeting (die anderen Teilnehmer). Verwende im Protokoll diese Namen${m.names?.me || m.names?.other ? '' : ' bzw. Namen, die im Gespräch fallen'}.
 - Sind auf der Meeting-Spur mehrere Personen genannt (z. B. „Thomas, Anna“), ordne Aussagen nur dann einer bestimmten Person zu, wenn es aus dem Inhalt eindeutig hervorgeht (z. B. Anrede mit Namen); sonst nenne alle gemeinsam.
+- Erwähne keinen Git-Status (nicht committete Änderungen, sauberer oder unsauberer Arbeitsstand, Branch-Zustand), auch wenn er in den Ergebnissen der Agenten steht. Commits aus dem Zeitraum dürfen genannt werden.
 - Zeiten im Transkript sind relativ zum Beginn (${hhmm(m.startedAt)} Uhr).
 ${m.title && !m.titleAuto ? `- Der Nutzer hat das Meeting „${m.title}“ genannt; nimm das als Titel.\n` : ''}
 === TRANSKRIPT ===
