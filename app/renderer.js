@@ -964,17 +964,13 @@ async function showStartDialog(draft) {
     folders: lsList('termdeck.folders'), mailFormats: lsList('termdeck.formats.mail', null), folderFormats: lsList('termdeck.formats.folder', null) };
   const cur = profiles.find((p) => p.id === d.profileId);
   Object.assign(view, { profileId: cur?.id || null, mailTo: d.mailTo, mailFormats: d.mailFormats || d.formats });
-  const profBtn = (p) => `<button class="m-prof${(p || undefined) === cur ? ' on' : ''}" data-a="prof" data-id="${p ? esc(p.id) : ''}" title="${p ? esc(profileInfo(p)) : 'Einmaliges Meeting ohne Vorlage'}"><b>${p ? esc(p.name) : 'Ohne Profil'}</b><small>${p ? esc(profileShort(p)) : 'einmaliges Meeting'}</small></button>`;
-  openMeetings(`${meetHead('rec', 'Meeting aufnehmen', { extra: `<span class="m-tag" title="Gespeichert wird nur Text, keine Audiodaten">${ico('lock')} Erkennung lokal · nur Text</span>` })}
+  const profBtn = (p) => `<button class="m-prof${(p || undefined) === cur ? ' on' : ''}" data-a="prof" data-id="${p ? esc(p.id) : ''}" title="${p ? esc(profileInfo(p)) : 'Einmaliges Meeting ohne Vorlage'}"><b>${p ? esc(profileName(p)) : 'Ohne Profil'}</b><small>${p ? esc(profileShort(p)) : 'einmaliges Meeting'}</small></button>`;
+  openMeetings(`${meetHead('rec', 'Meeting aufnehmen', { extra: `<span class="m-tag dirty" id="m-dirty" title="Speichern übernimmt die Änderungen ins Profil, Abbrechen und ✕ verwerfen sie" hidden>● Änderungen nicht gespeichert</span><span class="m-tag" title="Gespeichert wird nur Text, keine Audiodaten">${ico('lock')} Erkennung lokal · nur Text</span>` })}
     <div class="m-cols">
       <nav class="m-rail"><div class="m-cap">Profile</div>${profBtn(null)}${profiles.map(profBtn).join('')}</nav>
       <div class="m-form">
-        <div class="m-prof-bar">
-          <div class="m-prof-act" id="m-prof-act"><span>${cur ? `Profil <b>${esc(cur.name)}</b>` : 'Als Profil speichern, um diese Angaben wiederzuverwenden'}</span><button class="m-btn" data-a="prof-edit">${cur ? ico('edit') + ' Bearbeiten' : ico('plus') + ' Profil anlegen'}</button>${cur ? `<button class="m-btn warn" data-a="prof-del" data-id="${esc(cur.id)}">Löschen</button>` : ''}</div>
-          <div class="m-prof-save" id="m-prof-save" hidden><input id="m-prof-name" type="text" maxlength="60" placeholder="Name des Profils, z. B. Wochenbesprechung" value="${esc(cur?.name || '')}"><button class="m-btn pri" data-a="prof-save">${cur ? 'Änderungen speichern' : 'Profil speichern'}</button>${cur ? '<button class="m-btn" data-a="prof-new" title="Das bisherige Profil bleibt unverändert">Als neues Profil</button>' : ''}<span class="m-hint">${cur ? 'Passe den Namen und alle Felder unten an und speichere dann die Änderungen.' : 'Gespeichert wird alles, was unten eingetragen ist.'}</span></div>
-        </div>
-        <section><div class="m-cap">Meeting</div>
-          <label>Titel<input id="m-title" type="text" maxlength="120" value="${esc(d.title)}" placeholder="optional – sonst wählt ihn der Agent"></label>
+        <section><div class="m-cap">Meeting${cur ? `<button class="m-link warn" data-a="prof-del" data-id="${esc(cur.id)}">Profil löschen</button>` : ''}</div>
+          <label><span>Titel${cur ? ' <small>zugleich Name des Profils</small>' : ''}</span><input id="m-title" type="text" maxlength="120" value="${esc(d.title)}" placeholder="optional – sonst wählt ihn der Agent"></label>
           <div class="m-grid">
             <label><span>${ico('mic')} Dein Name <small>Mikrofon</small></span><input id="m-name-me" type="text" maxlength="80" value="${esc(d.names?.me || localStorage.getItem('termdeck.name.me') || '')}" placeholder="Ich"></label>
             <label><span>${ico('head')} Teilnehmer <small>Headset-Ton, mehrere mit Komma</small></span><input id="m-name-other" type="text" maxlength="160" list="m-others" value="${esc(d.names?.other || '')}" placeholder="Gegenüber">${othersList()}</label>
@@ -991,13 +987,32 @@ async function showStartDialog(draft) {
     </div>
     <div class="m-foot"><div class="m-status" id="mail-status"></div>
       <label class="m-check"><input id="m-consent" type="checkbox"> Alle Teilnehmer sind mit der Aufnahme einverstanden</label><span class="spacer"></span>
-      <button class="m-btn" data-a="close">Abbrechen</button><button class="m-btn rec" data-a="start" id="m-start" disabled title="Erst die Einverständnis-Checkbox anhaken">${ico('rec')} Aufnahme starten</button></div>`, 'start');
+      <button class="m-btn" data-a="close">Abbrechen</button>
+      ${cur ? '<button class="m-btn pri" data-a="prof-save" id="m-ok">OK</button>' : `<button class="m-btn" data-a="prof-save" title="Alle Angaben unter dem Titel als Profil speichern">${ico('plus')} Als Profil speichern</button>`}
+      <button class="m-btn rec" data-a="start" id="m-start" disabled title="Erst die Einverständnis-Checkbox anhaken">${ico('rec')} Aufnahme starten</button></div>`, 'start');
   rcptRefresh.mc = mc; if (meetEl.querySelector('#m-mailto')) rcptRefresh(meetEl.querySelector('#m-mailto'));
   foldInit(meetEl.querySelector('#m-folders'));
   const consent = meetEl.querySelector('#m-consent');
   consent.onchange = () => { meetEl.querySelector('#m-start').disabled = !consent.checked; };
   meetEl.querySelector('#m-title').focus();
+  // Vergleichsstand für „nicht gespeichert“ (bleibt bei einem Abstecher in die E-Mail-Einstellungen erhalten)
+  await meetEl.querySelector('#m-folders')?.checks;
+  if (meetView === view) { view.base = d.base || startSnapshot(); updateDirty(); }
 }
+function startSnapshot() {
+  const list = (id, paths) => { const f = meetEl.querySelector(id); return f ? [...paths(f), f.querySelector('input').value.trim()].filter(Boolean) : null; };
+  return JSON.stringify([...['#m-title', '#m-name-me', '#m-name-other'].map((x) => meetEl.querySelector(x).value.trim()),
+    list('#m-mailto', rcptAddrs), list('#m-folders', foldPaths), readFormats('m-mail-formats'), readFormats('m-folder-formats')]);
+}
+function updateDirty() {
+  const ok = meetEl.querySelector('#m-ok'); // nur bei ausgewähltem Profil
+  if (!ok || !meetView?.base) return;
+  const dirty = startSnapshot() !== meetView.base;
+  meetEl.querySelector('#m-dirty').hidden = !dirty;
+  ok.textContent = dirty ? 'Speichern' : 'OK';
+  ok.title = dirty ? 'Änderungen im Profil speichern und schließen' : 'Schließen';
+}
+for (const ev of ['input', 'change']) meetEl.addEventListener(ev, () => updateDirty());
 async function readStartForm() {
   const v = (id) => meetEl.querySelector(id).value.trim();
   const out = { profileId: meetView.profileId, title: v('#m-title'), names: { me: v('#m-name-me'), other: v('#m-name-other') }, folderFormats: readFormats('m-folder-formats'),
@@ -1007,6 +1022,7 @@ async function readStartForm() {
   out.folders = await readFolders('m-folders');
   return out;
 }
+const profileName = (p) => p.title || p.name;
 const profileShort = (p) => [p.mailTo && `${splitAddrs(p.mailTo).length} E-Mail`, p.folders?.length && `${p.folders.length} Ordner`].filter(Boolean).join(' · ') || 'ohne Versand';
 const profileInfo = (p) => [p.title && `Titel: ${p.title}`, p.names?.other && `Teilnehmer: ${p.names.other}`, p.mailTo && `E-Mail: ${p.mailTo} (${formatNames(p.mailFormats || p.formats)})`,
   p.folders?.length && `Ordner: ${p.folders.join(', ')} (${formatNames(p.folderFormats || p.formats)})`].filter(Boolean).join('\n');
@@ -1113,6 +1129,7 @@ async function foldCheck(chip) {
 }
 function foldInit(f) { f.checks = Promise.all([...f.querySelectorAll('.fold-chip')].map(foldCheck)); foldRefresh(f); }
 function foldRefresh(f) {
+  updateDirty();
   const have = foldPaths(f), rest = lsList('termdeck.folders.recent').filter((p) => !have.includes(p));
   f.querySelector('.rcpt-recent').innerHTML = rest.length ? 'Zuletzt: ' + rest.map((p) => `<button class="rcpt-add" data-a="fold-add" data-path="${esc(p)}" title="${esc(p)}">+ ${esc(shortPath(p))}</button>`).join('') : '';
   const st = meetEl.querySelector('#mail-status');
@@ -1149,6 +1166,7 @@ function rcptField(id, initial, mc) {
 function rcptAddrs(field) { return [...field.querySelectorAll('.rcpt-chip')].map((c) => c.dataset.addr); }
 // Zuletzt verwendete Adressen (ohne die schon eingetragenen) als Vorschläge zeigen
 async function rcptRefresh(field) {
+  updateDirty();
   const mc = rcptRefresh.mc || (rcptRefresh.mc = await deck.mailConfig());
   const have = new Set(rcptAddrs(field).map((a) => a.toLowerCase()));
   const rest = (mc.recent || []).filter((r) => !have.has(r.toLowerCase()));
@@ -1284,28 +1302,26 @@ meetEl.addEventListener('click', async (e) => {
   if (a === 'list') return showMeetingList();
   if (a === 'view') return showMeeting(id);
   if (a === 'tab') return showMeeting(meetView.id, b.dataset.tab);
-  if (a === 'mail-setup') { const from = meetView; if (from.kind === 'start') from.draft = await readStartForm(); return showMailSetup(from); }
+  if (a === 'mail-setup') { const from = meetView; if (from.kind === 'start') from.draft = { ...await readStartForm(), base: from.profileId ? from.base : null }; return showMailSetup(from); }
   if (a === 'prof') {
     if (!id) return showStartDialog();
     const p = (await deck.profilesList()).find((x) => x.id === id);
-    return showStartDialog(p && { ...p, profileId: p.id });
+    return showStartDialog(p && { ...p, title: profileName(p), profileId: p.id });
   }
-  if (a === 'prof-edit') {
-    meetEl.querySelector('#m-prof-act').hidden = true; meetEl.querySelector('#m-prof-save').hidden = false;
-    const n = meetEl.querySelector('#m-prof-name'); if (!n.value) n.value = meetEl.querySelector('#m-title').value.trim().slice(0, 60);
-    n.focus(); n.select(); return;
-  }
-  if (a === 'prof-save' || a === 'prof-new') {
+  if (a === 'prof-save') {
     const d = await readStartForm();
+    if (d.profileId && meetView.base === startSnapshot()) return closeMeetings(); // nichts geändert
+    if (!d.title) { formError('Bitte einen Titel eingeben – er ist zugleich der Name des Profils'); meetEl.querySelector('#m-title').focus(); return; }
     if (!deliveryOk('m-mailto', 'm-folders', d.folderFormats, d.folders)) return;
-    const r = await deck.profilesSave({ ...d, id: a === 'prof-save' ? d.profileId : null, name: meetEl.querySelector('#m-prof-name').value });
+    const r = await deck.profilesSave({ ...d, id: d.profileId });
     if (!r.ok) return formError(r.error);
     rememberFolders(r.profile.folders);
     flash(`Profil „${r.profile.name}“ gespeichert`);
-    return showStartDialog({ ...r.profile, profileId: r.profile.id });
+    // Bestehendes Profil: OK = fertig. Neues Profil: ausgewählt lassen, damit man gleich aufnehmen kann
+    return d.profileId ? closeMeetings() : showStartDialog({ ...r.profile, profileId: r.profile.id });
   }
   if (a === 'prof-del') {
-    if (!b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'Wirklich löschen?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('confirm'); b.textContent = 'Löschen'; } }, 4000); return; }
+    if (!b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'Wirklich löschen?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('confirm'); b.textContent = 'Profil löschen'; } }, 4000); return; }
     const r = await deck.profilesDelete(id);
     if (!r.ok) return formError(r.error);
     flash('Profil gelöscht'); return showStartDialog();
@@ -1400,7 +1416,6 @@ meetEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); foldCommit(f); } else if (e.key === 'Backspace' && !e.target.value) { const c = f.querySelectorAll('.fold-chip'); if (c.length) { c[c.length - 1].remove(); foldRefresh(f); } }
     return;
   }
-  if (e.key === 'Enter' && e.target.id === 'm-prof-name') meetEl.querySelector('[data-a="prof-save"]').click();
   if (e.key === 'Enter' && e.target.id === 'm-title') meetEl.querySelector('#m-start:not(:disabled)')?.click();
   if (e.key === 'Enter' && e.target.id === 's-subject') meetEl.querySelector('[data-a="send-go"]')?.click();
   if (e.key === 'Enter' && e.target.classList.contains('m-name')) e.target.blur();

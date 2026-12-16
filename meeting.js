@@ -637,8 +637,8 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
   };
   ipcMain.handle('profiles:list', () => loadProfiles());
   ipcMain.handle('profiles:save', (_e, d = {}) => {
-    const name = String(d.name || '').trim().slice(0, 60);
-    if (!name) return { ok: false, error: 'Bitte einen Namen für das Profil eingeben' };
+    const name = String(d.title || d.name || '').trim().slice(0, 120); // der Titel ist zugleich der Profilname
+    if (!name) return { ok: false, error: 'Bitte einen Titel eingeben' };
     let mailTo = '';
     if (String(d.mailTo || '').trim()) {
       const r = mail.parseRecipients(d.mailTo);
@@ -648,7 +648,7 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
     const list = loadProfiles();
     if (list.some((p) => p.id !== d.id && p.name.toLowerCase() === name.toLowerCase())) return { ok: false, error: `Ein Profil „${name}“ gibt es schon` };
     const old = list.find((p) => p.id === d.id);
-    const profile = { id: old?.id || `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, title: String(d.title || '').trim().slice(0, 120),
+    const profile = { id: old?.id || `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, title: name,
       names: cleanNames(d.names), mailTo, folders: cleanFolders(d.folders), ...formatsOf(d) };
     try { storeProfiles([...list.filter((p) => p !== old), profile]); } catch (err) { return { ok: false, error: String(err.message || err) }; }
     return { ok: true, profile };

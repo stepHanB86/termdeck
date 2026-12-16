@@ -390,7 +390,6 @@ body.single #root { padding-top: var(--gap); }
 #btn-meet .m-lvl i { display: block; height: 100%; background: #9ece6a; transition: width 120ms linear; }
 #btn-meet .m-lvl.other i { background: #bb9af7; }
 body.single #btn-meet, body.single #btn-meetings { display: none; }
-#bar button#btn-meet:not(.rec):not(.busy) { color: #f7768e; }
 /* E-Mail */
 .m-form select { background: #14151f; color: var(--text); border: 1px solid #3a3d57; border-radius: 5px; padding: 6px 9px; font: inherit; }
 .m-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
@@ -503,15 +502,12 @@ body.single #btn-meet, body.single #btn-meetings { display: none; }
 .m-foot .m-status:empty { display: none; }
 .m-check { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; }
 
-/* Profil anlegen und bearbeiten */
-.m-prof-act, .m-prof-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.m-prof-act[hidden], .m-prof-save[hidden] { display: none; }
-.m-prof-act > span { flex: 1; min-width: 160px; color: var(--soft); }
-.m-prof-act > span b { color: #eef1ff; }
-.m-prof-act .ico { color: inherit; }
-.m-prof-save { padding: 12px; border: 1px solid #7aa2f766; border-radius: 9px; background: #7aa2f70f; }
-.m-prof-save input { flex: 1; min-width: 180px; }
-.m-prof-save .m-hint { flex-basis: 100%; }
+/* Profil: ungespeicherte Änderungen, Löschen */
+.m-tag.dirty { color: var(--warn); }
+.m-tag[hidden] { display: none; }
+.m-cap .m-link { float: right; font: 12px system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.m-link.warn { color: var(--warn); }
+.m-link.confirm { color: var(--crit); font-weight: 600; }
 
 /* Karten für E-Mail und Ordner */
 .m-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -569,5 +565,5 @@ body.single #btn-meet, body.single #btn-meetings { display: none; }
   .m-rail { flex: none; flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--line); overflow: visible; }
   .m-rail .m-cap { flex-basis: 100%; }
   .m-cards { grid-template-columns: 1fr; }
-  .m-tag { display: none; }
+  .m-tag:not(.dirty) { display: none; }
 }
