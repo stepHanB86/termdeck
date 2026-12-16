@@ -149,7 +149,9 @@ On the next start, the tiles come back as they were, and each Claude session con
   the name you entered for yourself in the meeting (🎙). That name is also the sender name; the sender name in the
   email settings is only a fallback for meetings without a name.
 - **Save to folders:** besides (or instead of) email recipients you can enter any number of local folders, typed or
-  picked with **Ordner auswählen …**, both when starting a recording and later with **Senden / Speichern**. termdeck
+  picked with **Ordner auswählen …**, both when starting a recording and later with **Senden / Speichern**. The
+  files go into a subfolder named after the day of the meeting (`YYYY-MM-DD`), which is created if needed, and are
+  named `YYYY-MM-DD Meeting-Protokoll` (email attachments too). termdeck
   checks that a folder exists and is writable, and never overwrites a file: a second copy gets “(2)” in its name.
 - **File formats:** checkboxes choose PDF, Markdown and/or text, separately for email attachments and for folders.
 - **Meeting profiles:** fill in the **⏺ Meeting** dialog and click **Als Profil speichern** to keep title, participants,

@@ -1149,9 +1149,10 @@ async function readFolders(id) { const f = meetEl.querySelector('#' + id); foldC
 function rememberFolders(list) {
   if (list.length) localStorage.setItem('termdeck.folders.recent', JSON.stringify([...new Set([...list, ...lsList('termdeck.folders.recent')])].slice(0, 6)));
 }
+const savedPaths = (s) => s.folders.map((f) => (s.day ? `${f.replace(/\/$/, '')}/${s.day}` : f)).join(', '); // mit Tagesordner
 // Ergebnis einer Lieferung (E-Mail und/oder Ordner) als Meldung
 function deliveredText(r) {
-  const ok = [r.mail?.ok && `gesendet an ${r.mail.to}`, r.saved?.folders?.length && `gespeichert in ${r.saved.folders.join(', ')}`].filter(Boolean).join(' und ');
+  const ok = [r.mail?.ok && `gesendet an ${r.mail.to}`, r.saved?.folders?.length && `gespeichert in ${savedPaths(r.saved)}`].filter(Boolean).join(' und ');
   return [ok && `Protokoll ${ok}`, r.error && `Fehler: ${r.error}`, !r.error && r.warn].filter(Boolean).join(' · ');
 }
 // Empfängerfeld: jede Adresse ein Kästchen, zuletzt verwendete per Klick hinzufügen
@@ -1208,7 +1209,7 @@ function mailInfo(m) {
   if (m.mail) out += m.mail.ok ? ` · ✉ gesendet an ${esc(m.mail.to)} (${when(m.mail.at)})` : ` · <span class="m-err">✉ Versand fehlgeschlagen: ${esc(m.mail.error)}</span>`;
   else if (m.mailTo && m.status !== 'done') out += ` · wird danach an ${esc(m.mailTo)} gesendet`;
   if (m.saved) {
-    if (m.saved.folders?.length) out += ` · 📁 gespeichert in ${esc(m.saved.folders.join(', '))} (${when(m.saved.at)})`;
+    if (m.saved.folders?.length) out += ` · 📁 gespeichert in ${esc(savedPaths(m.saved))} (${when(m.saved.at)})`;
     if (!m.saved.ok) out += ` · <span class="m-err">📁 Speichern fehlgeschlagen: ${esc(m.saved.error)}</span>`;
   } else if (m.folders?.length && m.status !== 'done') out += ` · wird danach in ${esc(m.folders.join(', '))} gespeichert`;
   return out;
@@ -1284,7 +1285,7 @@ async function showSendDialog(id) {
         <label>Betreff<input id="s-subject" type="text" value="${esc('Protokoll: ' + (m.title || 'Meeting'))}"></label>
         <p class="m-note">Von ${esc((m.names?.me || mc.fromName) ? `${m.names?.me || mc.fromName} <${mc.from}>` : mc.from)} · <button class="m-link" data-a="mail-setup">ändern</button>${m.names?.me ? '' : '<br>Trage im Meeting deinen Namen ein, dann steht er als Absender und im Gruß.'}<br>Das Protokoll steht immer auch formatiert in der E-Mail.</p>` : MAIL_MISSING}</div>
       <div class="m-card"><div class="m-card-h">${ico('folder')} Im Ordner speichern</div>${foldField('s-folders', folders)}${formatField('s-folder-formats', 'Dateien', m.folderFormats || m.formats)}
-        <p class="m-note">Vorhandene Dateien werden nie überschrieben.</p></div>
+        <p class="m-note">Abgelegt wird im Unterordner mit dem Datum des Meetings (${id.slice(0, 10)}). Vorhandene Dateien werden nie überschrieben.</p></div>
     </div></div>
     <div class="m-foot"><div class="m-status" id="mail-status"></div><span class="spacer"></span><button class="m-btn" data-a="view" data-id="${id}">Abbrechen</button><button class="m-btn pri" data-a="send-go" data-id="${id}">${ico('send')} Senden / Speichern</button></div>`, 'send');
   rcptRefresh.mc = mc; if (mc.configured) rcptRefresh(meetEl.querySelector('#s-to'));

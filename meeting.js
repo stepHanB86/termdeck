@@ -556,14 +556,10 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
     if (formats.includes('txt')) files.push({ ext: 'txt', data: plainText(protocol), contentType: 'text/plain; charset=utf-8' });
     return { files, warn };
   }
-  // Dateiname mit Datum und Titel
-  function fileBase(id, title) {
-    let t = title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (t.length > 60) t = t.slice(0, 60).replace(/\s+\S*$/, ''); // an einer Wortgrenze kürzen
-    return `Protokoll ${id.slice(0, 10)} ${t}`.trim();
-  }
+  // Dateiname: Datum des Meetings (steht am Anfang der ID) + „Meeting-Protokoll“, für Anhänge und Ordner gleich
+  const fileBase = (id) => `${id.slice(0, 10)} Meeting-Protokoll`;
   async function mailFiles(m, protocol, files, { to, subject }) {
-    const title = m.title || 'Meeting', base = fileBase(m.id, title);
+    const title = m.title || 'Meeting', base = fileBase(m.id);
     // BOM: nach dem Herunterladen fehlt die Kodierungsangabe der Mail – ohne BOM zeigen manche Programme (z. B. Windows-Editor) Umlaute falsch
     const BOM = '﻿';
     const crlf = (t) => t.replace(/\r?\n/g, '\r\n'); // Windows-Zeilenumbrüche: auch ältere Editoren zeigen Zeilen richtig
@@ -577,21 +573,24 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
     const r = await mail.send({ to, subject: String(subject || '').trim() || `Protokoll: ${title}`, text, html, attachments, fromName: intro.name || undefined });
     return { ok: r.ok, to: r.ok ? r.to.join(', ') : String(to), error: r.error || null };
   }
-  // In Ordner schreiben. Vorhandene Dateien werden nie überschrieben, sondern mit „(2)“, „(3)“ … ergänzt.
+  // In Ordner schreiben, je Meeting-Tag in einen Unterordner JJJJ-MM-TT. Vorhandene Dateien werden nie überschrieben, sondern mit „(2)“, „(3)“ … ergänzt.
   function saveFiles(m, files, folders) {
-    const base = fileBase(m.id, m.title || 'Meeting');
+    const base = fileBase(m.id);
+    const day = m.id.slice(0, 10); // die ID beginnt mit dem Datum des Meetings
     const done = [], errors = [];
-    for (const dir of folders) {
-      const bad = folderError(dir);
+    for (const target of folders) {
+      const bad = folderError(target);
       if (bad) { errors.push(bad); continue; }
+      const dir = path.join(target, day);
       try {
+        fs.mkdirSync(dir, { recursive: true });
         let name = base;
         for (let n = 2; files.some((f) => fs.existsSync(path.join(dir, `${name}.${f.ext}`))); n++) name = `${base} (${n})`;
         for (const f of files) fs.writeFileSync(path.join(dir, `${name}.${f.ext}`), f.data, { flag: 'wx' });
-        done.push(dir);
+        done.push(target);
       } catch (err) { errors.push(`${dir}: ${err.message || err}`); }
     }
-    return { ok: !errors.length, folders: done, error: errors.join(' · ') || null };
+    return { ok: !errors.length, folders: done, day, error: errors.join(' · ') || null };
   }
   // Protokoll an E-Mail-Empfänger und/oder in Ordner liefern; beides unabhängig voneinander
   async function deliver(id, opts = {}) {
