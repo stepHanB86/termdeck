@@ -18,10 +18,25 @@ const SPEAKERS = { me: 'Ich', other: 'Gegenüber' };
 // Namen je Spur (im Meeting hinterlegt), sonst „Ich“ / „Gegenüber“
 const label = (m, sp) => String(m?.names?.[sp] || '').trim() || SPEAKERS[sp] || sp;
 const cleanNames = (n) => ({ me: String(n?.me || '').trim().slice(0, 80), other: String(n?.other || '').trim().slice(0, 160) });
+// Formate, in denen das Protokoll verschickt bzw. in Ordnern abgelegt wird. Ohne Angabe (ältere Meetings): alle.
+const FORMATS = ['pdf', 'md', 'txt'];
+const cleanFormats = (f) => (Array.isArray(f) ? FORMATS.filter((x) => f.includes(x)) : [...FORMATS]);
+// Getrennt für E-Mail-Anhänge und Ordner; „formats“ galt früher für beides
+const formatsOf = (o) => ({ mailFormats: cleanFormats(o?.mailFormats || o?.formats), folderFormats: cleanFormats(o?.folderFormats || o?.formats) });
+// Ordner-Pfade: „~“ auflösen, vereinheitlichen, Doppelte entfernen
+const expandDir = (p) => { const t = String(p || '').trim(); return t === '~' || t.startsWith('~/') ? path.join(os.homedir(), t.slice(1)) : t; };
+const cleanFolders = (l) => [...new Set((Array.isArray(l) ? l : []).map(expandDir).filter(Boolean).map((p) => (path.isAbsolute(p) ? path.resolve(p) : p)))].slice(0, 20);
+function folderError(p) {
+  const d = expandDir(p);
+  if (!path.isAbsolute(d)) return `Bitte den vollständigen Pfad angeben (mit / oder ~ am Anfang): ${d}`;
+  try { if (!fs.statSync(d).isDirectory()) return `Kein Ordner: ${d}`; } catch { return `Ordner nicht gefunden: ${d}`; }
+  try { fs.accessSync(d, fs.constants.W_OK | fs.constants.X_OK); } catch { return `Keine Schreibrechte im Ordner: ${d}`; }
+  return null;
+}
 const HALLUCINATION = /untertitel|amara\.org|zdf|swr|copyright|vielen dank für(s| das) zuschauen|abonnier/i;
 
 module.exports = function setupMeetings(ctx) {
-  const { ipcMain, baseDir, transcribe, voiceAvailable, broadcast, getLimits, mail, renderPdf } = ctx;
+  const { ipcMain, baseDir, transcribe, voiceAvailable, broadcast, getLimits, mail, renderPdf, pickFolder } = ctx;
   const DIR = path.join(baseDir, 'meetings');
   fs.mkdirSync(DIR, { recursive: true });
 
@@ -182,9 +197,13 @@ module.exports = function setupMeetings(ctx) {
       if (r.error) return { ok: false, error: r.error };
       mailTo = r.list.join(', ');
     }
+    const folders = cleanFolders(opts.folders), formats = formatsOf(opts);
+    const bad = folders.map(folderError).find(Boolean);
+    if (bad) return { ok: false, error: bad };
+    if (folders.length && !formats.folderFormats.length) return { ok: false, error: 'Zum Speichern im Ordner mindestens ein Dateiformat auswählen' };
     const id = newId();
     fs.mkdirSync(mdir(id), { recursive: true });
-    const meta = { id, title: String(opts.title || '').trim().slice(0, 120), titleAuto: !String(opts.title || '').trim(), startedAt: Date.now(), endedAt: null, status: 'recording', mailTo, names: cleanNames(opts.names), sources: { claude: [], codex: [], cwds: [] } };
+    const meta = { id, title: String(opts.title || '').trim().slice(0, 120), titleAuto: !String(opts.title || '').trim(), startedAt: Date.now(), endedAt: null, status: 'recording', mailTo, folders, ...formats, names: cleanNames(opts.names), sources: { claude: [], codex: [], cwds: [] } };
     rec = { meta, lines: [], queue: [], busy: false, chans: {}, sources: { claude: new Set(), codex: new Set(), cwds: new Set() } };
     rec.chans.me = capture('me');
     rec.chans.other = capture('other');
@@ -425,6 +444,10 @@ Regeln:
 - Das Transkript stammt aus automatischer Spracherkennung und enthält Fehler. Korrigiere offensichtliche Erkennungsfehler sinngemäß; Fachbegriffe, Datei- und Projektnamen aus der Agenten-Aktivität helfen dabei.
 - Sprecher: „${label(m, 'me')}“ spricht ins Mikrofon und ist der Nutzer von termdeck${m.names?.me ? '' : ' (Name unbekannt)'}; „${label(m, 'other')}“ ist der Ton aus dem Online-Meeting (die anderen Teilnehmer). Verwende im Protokoll diese Namen${m.names?.me || m.names?.other ? '' : ' bzw. Namen, die im Gespräch fallen'}.
 - Sind auf der Meeting-Spur mehrere Personen genannt (z. B. „Thomas, Anna“), ordne Aussagen nur dann einer bestimmten Person zu, wenn es aus dem Inhalt eindeutig hervorgeht (z. B. Anrede mit Namen); sonst nenne alle gemeinsam.
+- Privates gehört nicht ins Protokoll. Bestimme zuerst, worum es in dem Meeting fachlich geht (Titel, Hauptthemen, Agenten-Aktivität), und prüfe dann jede Passage: Trägt sie zu diesem Thema oder zur Zusammenarbeit bei? Lass Smalltalk und Persönliches vollständig weg, z. B. Wochenende, Urlaub, Familie und Kinder, Gesundheit, Hobbys, Privatkäufe, Klatsch über Dritte. Das gilt für alle Abschnitte, auch Titel, Aufgaben und offene Punkte (private Erledigungen sind keine Aufgaben).
+- Hat etwas Privates Folgen für die Arbeit oder für Termine, nenne die Folge; der Grund darf kurz in ein, zwei Worten dabeistehen, so wie er genannt wurde (z. B. „Anna kann morgen nicht (Arzttermin)“, „Thomas ist Freitag nicht dabei (Fußball)“). Weitere Details dazu nicht: keine Diagnosen oder Beschwerden, keine Einzelheiten über Familie oder andere Personen.
+- Entscheidend ist der Zusammenhang, nicht das Stichwort: Ist z. B. eine Kita-App oder eine Urlaubsplanung des Teams selbst das Thema, gehört sie ins Protokoll. Im Zweifel: Sachliches mit Bezug zum Thema aufnehmen, Persönliches über einzelne Menschen weglassen.
+- Weise nicht darauf hin, dass Privates weggelassen wurde. Gab es nur Privates, schreibe in die Zusammenfassung: „Keine fachlichen Inhalte besprochen.“
 - Erwähne keinen Git-Status (nicht committete Änderungen, sauberer oder unsauberer Arbeitsstand, Branch-Zustand), auch wenn er in den Ergebnissen der Agenten steht. Commits aus dem Zeitraum dürfen genannt werden.
 - Zeiten im Transkript sind relativ zum Beginn (${hhmm(m.startedAt)} Uhr).
 ${m.title && !m.titleAuto ? `- Der Nutzer hat das Meeting „${m.title}“ genannt; nimm das als Titel.\n` : ''}
@@ -470,15 +493,16 @@ ${activity}
     if (fs.existsSync(mdir(id))) writeMeta(m);
     pushState(true);
     broadcast('meetings:done', { id, ok: m.status === 'done', title: m.title, error: m.error });
-    // Beim Start angegebene Empfänger: einmalig automatisch versenden
-    if (m.status === 'done' && m.mailTo && !m.mail?.ok) {
-      const r = await sendMeeting(id, { to: m.mailTo });
-      broadcast('meetings:mailed', { id, ok: r.ok, to: m.mailTo, error: r.error, auto: true });
+    // Beim Start angegebene Empfänger und Ordner: einmalig automatisch beliefern
+    const to = m.mail?.ok ? null : m.mailTo, folders = m.saved?.ok ? [] : (m.folders || []).filter((f) => !m.saved?.folders?.includes(f));
+    if (m.status === 'done' && (to || folders.length)) {
+      const r = await deliver(id, { to, folders, ...formatsOf(m) });
+      broadcast('meetings:delivered', { id, ...r });
     }
     return { ok: m.status === 'done' };
   }
 
-  // ---------- Per E-Mail versenden ----------
+  // ---------- Per E-Mail versenden, in Ordnern ablegen ----------
   const MAIL_CSS = `body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;color:#1f2330;max-width:760px;margin:0 auto;padding:16px}
 h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;color:#2f5bd3;border-bottom:1px solid #dde2ee;padding-bottom:3px;margin:20px 0 6px}
 h3{font-size:14px;margin:14px 0 4px}ul,ol{padding-left:22px;margin:4px 0}li{margin:2px 0}li.task{list-style:none;margin-left:-18px}
@@ -516,31 +540,34 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
       ],
     };
   }
-  async function sendMeeting(id, { to, subject }) {
-    if (!validId(id)) return { ok: false, error: 'Meeting nicht gefunden' };
-    if (!mail) return { ok: false, error: 'E-Mail-Versand nicht verfügbar' };
-    const m = readJson(path.join(mdir(id), 'meta.json'), null);
-    const protocol = readText(path.join(mdir(id), 'protokoll.md')).trim();
-    if (!m || !protocol) return { ok: false, error: 'Für dieses Meeting gibt es noch kein Protokoll' };
-    const title = m.title || 'Meeting';
-    // Anhang als einfache Textdatei (öffnet überall); Dateiname mit Datum und Titel
-    let fileTitle = title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (fileTitle.length > 60) fileTitle = fileTitle.slice(0, 60).replace(/\s+\S*$/, ''); // an einer Wortgrenze kürzen
-    const base = `${id.slice(0, 10)} ${fileTitle}`.trim();
-    // BOM: nach dem Herunterladen fehlt die Kodierungsangabe der Mail – ohne BOM zeigen manche Programme (z. B. Windows-Editor) Umlaute falsch
-    const BOM = '\uFEFF';
-    const crlf = (t) => t.replace(/\r?\n/g, '\r\n'); // Windows-Zeilenumbrüche: auch ältere Editoren zeigen Zeilen richtig
-    // Protokoll in drei Formaten: PDF (zum Lesen/Drucken), Markdown und Text
-    const attachments = [];
-    if (renderPdf) {
+  // Protokoll in den gewünschten Formaten erzeugen: [{ ext, data, contentType }]; md/txt als reiner Text
+  async function buildFiles(id, title, protocol, formats) {
+    const files = [];
+    let warn = null;
+    if (formats.includes('pdf')) {
       try {
+        if (!renderPdf) throw new Error('PDF-Ausgabe nicht verfügbar');
         const pdf = await renderPdf(protocol, { fallbackTitle: title });
         fs.writeFileSync(path.join(mdir(id), 'protokoll.pdf'), pdf);
-        attachments.push({ filename: `Protokoll ${base}.pdf`, content: pdf, contentType: 'application/pdf' });
-      } catch (err) { console.error('PDF konnte nicht erstellt werden:', err); }
+        files.push({ ext: 'pdf', data: pdf, contentType: 'application/pdf' });
+      } catch (err) { console.error('PDF konnte nicht erstellt werden:', err); warn = 'PDF konnte nicht erstellt werden'; }
     }
-    attachments.push({ filename: `Protokoll ${base}.md`, content: BOM + crlf(protocol + '\n'), contentType: 'text/markdown; charset=utf-8' });
-    attachments.push({ filename: `Protokoll ${base}.txt`, content: BOM + crlf(plainText(protocol)), contentType: 'text/plain; charset=utf-8' });
+    if (formats.includes('md')) files.push({ ext: 'md', data: protocol + '\n', contentType: 'text/markdown; charset=utf-8' });
+    if (formats.includes('txt')) files.push({ ext: 'txt', data: plainText(protocol), contentType: 'text/plain; charset=utf-8' });
+    return { files, warn };
+  }
+  // Dateiname mit Datum und Titel
+  function fileBase(id, title) {
+    let t = title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t.length > 60) t = t.slice(0, 60).replace(/\s+\S*$/, ''); // an einer Wortgrenze kürzen
+    return `Protokoll ${id.slice(0, 10)} ${t}`.trim();
+  }
+  async function mailFiles(m, protocol, files, { to, subject }) {
+    const title = m.title || 'Meeting', base = fileBase(m.id, title);
+    // BOM: nach dem Herunterladen fehlt die Kodierungsangabe der Mail – ohne BOM zeigen manche Programme (z. B. Windows-Editor) Umlaute falsch
+    const BOM = '﻿';
+    const crlf = (t) => t.replace(/\r?\n/g, '\r\n'); // Windows-Zeilenumbrüche: auch ältere Editoren zeigen Zeilen richtig
+    const attachments = files.map((f) => ({ filename: `${base}.${f.ext}`, content: typeof f.data === 'string' ? BOM + crlf(f.data) : f.data, contentType: f.contentType }));
     // Begleittext vor dem Protokoll: Anrede, ein Satz, Gruß mit Absendernamen (das Transkript wird nicht mitgeschickt)
     const intro = mailIntro(m, mail.parseRecipients(to).list?.length || 1);
     const escH = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -548,11 +575,87 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
     const html = `<!doctype html><html><head><meta charset="utf-8"><style>${MAIL_CSS}</style></head><body>${introHtml}${mdToHtml(protocol)}<div class="foot">Erstellt mit termdeck</div></body></html>`;
     const text = `${intro.paras.join('\n\n')}\n\nViele Grüße${intro.name ? '\n' + intro.name : ''}\n\n${'─'.repeat(40)}\n\n${plainText(protocol)}`;
     const r = await mail.send({ to, subject: String(subject || '').trim() || `Protokoll: ${title}`, text, html, attachments, fromName: intro.name || undefined });
-    const cur = readJson(path.join(mdir(id), 'meta.json'), null);
-    if (cur) { cur.mail = { ok: r.ok, to: r.ok ? r.to.join(', ') : String(to || ''), at: Date.now(), error: r.error || null }; writeMeta(cur); }
-    return r;
+    return { ok: r.ok, to: r.ok ? r.to.join(', ') : String(to), error: r.error || null };
   }
-  ipcMain.handle('meetings:send', (_e, id, opts) => sendMeeting(id, opts || {}));
+  // In Ordner schreiben. Vorhandene Dateien werden nie überschrieben, sondern mit „(2)“, „(3)“ … ergänzt.
+  function saveFiles(m, files, folders) {
+    const base = fileBase(m.id, m.title || 'Meeting');
+    const done = [], errors = [];
+    for (const dir of folders) {
+      const bad = folderError(dir);
+      if (bad) { errors.push(bad); continue; }
+      try {
+        let name = base;
+        for (let n = 2; files.some((f) => fs.existsSync(path.join(dir, `${name}.${f.ext}`))); n++) name = `${base} (${n})`;
+        for (const f of files) fs.writeFileSync(path.join(dir, `${name}.${f.ext}`), f.data, { flag: 'wx' });
+        done.push(dir);
+      } catch (err) { errors.push(`${dir}: ${err.message || err}`); }
+    }
+    return { ok: !errors.length, folders: done, error: errors.join(' · ') || null };
+  }
+  // Protokoll an E-Mail-Empfänger und/oder in Ordner liefern; beides unabhängig voneinander
+  async function deliver(id, opts = {}) {
+    const fail = (error) => ({ ok: false, error });
+    if (!validId(id)) return fail('Meeting nicht gefunden');
+    const m = readJson(path.join(mdir(id), 'meta.json'), null);
+    const protocol = readText(path.join(mdir(id), 'protokoll.md')).trim();
+    if (!m || !protocol) return fail('Für dieses Meeting gibt es noch kein Protokoll');
+    const to = String(opts.to || '').trim(), folders = cleanFolders(opts.folders), { mailFormats, folderFormats } = formatsOf(opts);
+    if (!to && !folders.length) return fail('Bitte mindestens eine E-Mail-Adresse oder einen Ordner angeben');
+    if (folders.length && !folderFormats.length) return fail('Zum Speichern im Ordner mindestens ein Dateiformat auswählen');
+    const want = [...(to ? mailFormats : []), ...(folders.length ? folderFormats : [])];
+    const { files, warn } = await buildFiles(id, m.title || 'Meeting', protocol, want);
+    const pick = (formats) => files.filter((f) => formats.includes(f.ext));
+    const out = { ok: true, warn, mail: null, saved: null };
+    if (folders.length) {
+      const own = pick(folderFormats);
+      out.saved = own.length ? saveFiles(m, own, folders) : { ok: false, folders: [], error: warn };
+      if (out.saved.ok && warn && folderFormats.includes('pdf')) Object.assign(out.saved, { ok: false, error: warn });
+    }
+    if (to) out.mail = mail ? await mailFiles(m, protocol, pick(mailFormats), { to, subject: opts.subject }) : { ok: false, to, error: 'E-Mail-Versand nicht verfügbar' };
+    out.error = [out.mail?.error, out.saved?.error].filter(Boolean).join(' · ') || null;
+    out.ok = !out.error;
+    const cur = readJson(path.join(mdir(id), 'meta.json'), null);
+    if (cur) {
+      if (out.mail) cur.mail = { ...out.mail, at: Date.now() };
+      if (out.saved) cur.saved = { ...out.saved, folders: [...new Set([...(cur.saved?.folders || []), ...out.saved.folders])], at: Date.now() }; // früher belieferte Ordner behalten
+      writeMeta(cur);
+    }
+    return out;
+  }
+  ipcMain.handle('meetings:send', (_e, id, opts) => deliver(id, opts || {}));
+  ipcMain.handle('folders:pick', (e) => (pickFolder ? pickFolder(e.sender) : null));
+  ipcMain.handle('folders:check', (_e, p) => ({ path: cleanFolders([p])[0] || '', error: folderError(p) }));
+
+  // ---------- Meeting-Profile (Vorlagen: Titel, Teilnehmer, Empfänger, Ordner, Formate) ----------
+  const PROFILES = path.join(baseDir, 'meeting-profiles.json');
+  const loadProfiles = () => { const l = readJson(PROFILES, []); return Array.isArray(l) ? l : []; };
+  const storeProfiles = (l) => {
+    l.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
+    fs.writeFileSync(PROFILES + '.tmp', JSON.stringify(l, null, 1), { mode: 0o600 });
+    fs.renameSync(PROFILES + '.tmp', PROFILES);
+  };
+  ipcMain.handle('profiles:list', () => loadProfiles());
+  ipcMain.handle('profiles:save', (_e, d = {}) => {
+    const name = String(d.name || '').trim().slice(0, 60);
+    if (!name) return { ok: false, error: 'Bitte einen Namen für das Profil eingeben' };
+    let mailTo = '';
+    if (String(d.mailTo || '').trim()) {
+      const r = mail.parseRecipients(d.mailTo);
+      if (r.error) return { ok: false, error: r.error };
+      mailTo = r.list.join(', ');
+    }
+    const list = loadProfiles();
+    if (list.some((p) => p.id !== d.id && p.name.toLowerCase() === name.toLowerCase())) return { ok: false, error: `Ein Profil „${name}“ gibt es schon` };
+    const old = list.find((p) => p.id === d.id);
+    const profile = { id: old?.id || `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, title: String(d.title || '').trim().slice(0, 120),
+      names: cleanNames(d.names), mailTo, folders: cleanFolders(d.folders), ...formatsOf(d) };
+    try { storeProfiles([...list.filter((p) => p !== old), profile]); } catch (err) { return { ok: false, error: String(err.message || err) }; }
+    return { ok: true, profile };
+  });
+  ipcMain.handle('profiles:delete', (_e, id) => {
+    try { storeProfiles(loadProfiles().filter((p) => p.id !== id)); return { ok: true }; } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  });
 
   // ---------- Verwalten ----------
   ipcMain.handle('meetings:list', () => safeList()
@@ -594,5 +697,5 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
   ipcMain.handle('meetings:summarize', (_e, id) => { summarize(id); return { ok: true }; });
   ipcMain.handle('meetings:dir', () => DIR);
 
-  return { noteActivity, shutdown, activityMarkdown, plainText, sendMeeting }; // die letzten drei: auch für Tests
+  return { noteActivity, shutdown, activityMarkdown, plainText, deliver }; // die letzten drei: auch für Tests
 };

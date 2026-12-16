@@ -131,19 +131,30 @@ On the next start, the tiles come back as they were, and each Claude session con
   decisions, tasks and open points. termdeck picks the agent (`claude` or `codex`) whose account has the most limit
   left and runs it without tools. It only uses your subscription login (API key variables are removed), so there
   are no extra costs.
+- **Private talk stays out:** the agent is told to leave out small talk and personal matters (weekend, family, health …)
+  and to keep only what relates to the topic. If something private affects the work, the effect is
+  noted with a brief reason at most (“Anna is not available on Friday (doctor's appointment)”), without details. This is the agent's judgement, so check minutes before sending sensitive ones.
+  The transcript is not filtered; it stays on your computer and is never sent.
 - **Names:** enter your name (microphone) and the other person's name (headset; several separated by commas) when
   you start, or later in the meeting. Transcript and minutes then use these names instead of “Ich” / “Gegenüber”.
   Your own name is remembered.
-- **Send by email:** set up the SMTP server and your sender address once (**☰ Protokolle → ✉ E-Mail-Versand**,
+- **Send by email:** set up the SMTP server and your sender address once (**☰ Protokolle → E-Mail-Versand**,
   presets for GMX, WEB.DE, Gmail, T-Online, iCloud, mailbox.org, Posteo; a test email checks the settings). Then send
-  the minutes from a meeting with **✉ Senden**, or enter recipients when you start the recording and termdeck sends
+  the minutes from a meeting with **Senden / Speichern**, or enter recipients when you start the recording and termdeck sends
   them automatically once the minutes are ready, to as many recipients as you like. The email contains the formatted
-  minutes plus the minutes as a PDF (A4, embedded fonts), a Markdown file (.md) and a text file (.txt); the
+  minutes plus the minutes in the chosen file formats: PDF (A4, embedded fonts), Markdown (.md), text (.txt); the
   transcript is not sent. The password is encrypted with the
   system keyring (`~/.config/termdeck/mail.json`).
   The email starts with a short note (“Hallo …, anbei das Protokoll des heutigen Meetings …”) and is signed with
   the name you entered for yourself in the meeting (🎙). That name is also the sender name; the sender name in the
   email settings is only a fallback for meetings without a name.
+- **Save to folders:** besides (or instead of) email recipients you can enter any number of local folders, typed or
+  picked with **Ordner auswählen …**, both when starting a recording and later with **Senden / Speichern**. termdeck
+  checks that a folder exists and is writable, and never overwrites a file: a second copy gets “(2)” in its name.
+- **File formats:** checkboxes choose PDF, Markdown and/or text, separately for email attachments and for folders.
+- **Meeting profiles:** save title, participants, recipients, folders and formats under a name in the **⏺ Meeting**
+  dialog, then pick the profile next time. Values changed for a single meeting do not alter the profile unless you
+  save it. Profiles can be changed, renamed, copied and deleted there.
 - **☰ Protokolle** lists all meetings. Open one to read the minutes, the transcript or the collected agent activity,
   copy them, rename the meeting, create the minutes again or delete it.
 - Meetings are stored in `~/.config/termdeck/meetings/`, not in your projects.
@@ -253,6 +264,7 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 | Saved layout and sessions | `~/.config/termdeck/session.json` |
 | Window size, position, maximized/fullscreen | `~/.config/termdeck/window.json` |
 | Meetings (transcript, agent activity, minutes) | `~/.config/termdeck/meetings/` |
+| Meeting profiles | `~/.config/termdeck/meeting-profiles.json` |
 | Email settings for sending minutes | `~/.config/termdeck/mail.json` (password encrypted) |
 | Voice input settings | `~/.config/termdeck/settings.json` → `voice` |
 | Voice input environment | `~/.local/share/termdeck/voice-venv` |

@@ -1,5 +1,5 @@
 // termdeck – Hauptprozess: Fenster, PTYs, Sitzung speichern
-const { app, BrowserWindow, ipcMain, clipboard, Menu, session, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, Menu, session, safeStorage, dialog } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -783,6 +783,12 @@ meetings = require('./meeting.js')({
   ipcMain, baseDir: process.env.TERMDECK_MEETINGS_BASE || app.getPath('userData'), transcribe, broadcast,
   voiceAvailable: () => fs.existsSync(VOICE_PY),
   getLimits: () => lastLimits, mail, renderPdf: require('./pdf.js').protocolPdf,
+  pickFolder: async (wc) => {
+    const opts = { title: 'Ordner für Protokolle auswählen', buttonLabel: 'Ordner verwenden', properties: ['openDirectory', 'createDirectory'] };
+    const w = BrowserWindow.fromWebContents(wc);
+    const r = await (w ? dialog.showOpenDialog(w, opts) : dialog.showOpenDialog(opts));
+    return r.canceled ? null : r.filePaths[0] || null;
+  },
 });
 // Gesprächsmodus: zusätzlich zum Mikrofon das mitschneiden, was aus dem Lautsprecher/Headset kommt
 // (Monitor des Standard-Ausgabegeräts über PipeWire) – so wird auch dein Gesprächspartner im Meeting erkannt.
