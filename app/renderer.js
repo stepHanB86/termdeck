@@ -1010,7 +1010,7 @@ function updateDirty() {
   const dirty = startSnapshot() !== meetView.base;
   meetEl.querySelector('#m-dirty').hidden = !dirty;
   ok.textContent = dirty ? 'Speichern' : 'OK';
-  ok.title = dirty ? 'Änderungen im Profil speichern und schließen' : 'Schließen';
+  ok.title = dirty ? 'Änderungen im Profil speichern' : 'Schließen';
 }
 for (const ev of ['input', 'change']) meetEl.addEventListener(ev, () => updateDirty());
 async function readStartForm() {
@@ -1317,8 +1317,12 @@ meetEl.addEventListener('click', async (e) => {
     if (!r.ok) return formError(r.error);
     rememberFolders(r.profile.folders);
     flash(`Profil „${r.profile.name}“ gespeichert`);
-    // Bestehendes Profil: OK = fertig. Neues Profil: ausgewählt lassen, damit man gleich aufnehmen kann
-    return d.profileId ? closeMeetings() : showStartDialog({ ...r.profile, profileId: r.profile.id });
+    // Fenster bleibt offen: Leiste und Vergleichsstand erneuern, aus „Speichern“ wird wieder „OK“
+    const consent = meetEl.querySelector('#m-consent')?.checked;
+    await showStartDialog({ ...r.profile, profileId: r.profile.id });
+    const box = meetEl.querySelector('#m-consent');
+    if (consent && box) { box.checked = true; box.onchange(); }
+    return;
   }
   if (a === 'prof-del') {
     if (!b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'Wirklich löschen?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('confirm'); b.textContent = 'Profil löschen'; } }, 4000); return; }

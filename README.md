@@ -154,7 +154,7 @@ On the next start, the tiles come back as they were, and each Claude session con
 - **File formats:** checkboxes choose PDF, Markdown and/or text, separately for email attachments and for folders.
 - **Meeting profiles:** fill in the **⏺ Meeting** dialog and click **Als Profil speichern** to keep title, participants,
   recipients, folders and formats. The title is also the profile's name. Pick a profile to fill everything in; to
-  change it, edit any field and click **Speichern** (the **OK** button turns into it). Closing with ✕ discards changes (the dialog marks unsaved ones).
+  change it, edit any field and click **Speichern** (the **OK** button turns into it and back once saved; **OK** closes). Closing with ✕ discards changes (the dialog marks unsaved ones).
   Starting a recording uses the fields as they are, without changing the profile.
 - **☰ Protokolle** lists all meetings. Open one to read the minutes, the transcript or the collected agent activity,
   copy them, rename the meeting, create the minutes again or delete it.
