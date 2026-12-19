@@ -893,21 +893,33 @@ restore();
 // ---------- Meetings aufnehmen & protokollieren ----------
 const meetEl = document.getElementById('meetings');
 const meetBtn = document.getElementById('btn-meet');
+const pauseBtn = document.getElementById('btn-pause');
 let meetState = { recording: false, processing: [] };
 let meetView = null; // { kind: 'list' | 'detail' | 'start' | 'stop', id, tab }
 const fmtClock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600); return (h ? h + ':' : '') + String(Math.floor(s / 60) % 60).padStart(h ? 2 : 1, '0') + ':' + String(s % 60).padStart(2, '0'); };
 const fmtDate = (ms) => new Date(ms).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const MEET_STATUS = { recording: ['wird aufgenommen', 'rec'], transcribing: ['wird zu Ende erkannt …', 'busy'], summarizing: ['Protokoll wird erstellt …', 'busy'],
   done: ['Protokoll fertig', 'ok'], error: ['Fehler', 'err'], interrupted: ['unterbrochen', 'warn'] };
+MEET_STATUS.recorded = ['ohne Protokoll', ''];
+MEET_STATUS.paused = ['pausiert', 'warn'];
+const meetStatus = (m) => MEET_STATUS[m.status === 'recording' && m.pauses?.some((p) => !p.to) ? 'paused' : m.status] || [m.status, ''];
+// Aufnahmedauer ohne Pausen
+const recordedMs = (s) => (s.pausedAt || Date.now()) - s.startedAt - (s.pausedMs || 0);
+const meetDur = (m) => { const end = m.endedAt || Date.now(); return end - m.startedAt - (m.pauses || []).reduce((n, p) => n + (p.to || end) - p.from, 0); };
 const AGENT_NAME = { claude: 'Claude', codex: 'Codex' };
 
 function renderMeetBtn() {
   const s = meetState;
   meetBtn.classList.toggle('rec', !!s.recording);
+  meetBtn.classList.toggle('paused', !!s.recording && !!s.pausedAt);
+  pauseBtn.hidden = !s.recording;
+  pauseBtn.classList.toggle('on', !!s.pausedAt);
+  const pauseHtml = s.pausedAt ? '▶<span class="lbl"> Fortsetzen</span>' : '⏸<span class="lbl"> Pause</span>';
+  if (pauseBtn.dataset.html !== pauseHtml) { pauseBtn.innerHTML = pauseBtn.dataset.html = pauseHtml; pauseBtn.title = s.pausedAt ? 'Aufnahme fortsetzen' : 'Aufnahme pausieren – Mikrofon und Systemton werden nicht mehr aufgenommen'; }
   meetBtn.classList.toggle('busy', !s.recording && (!!s.stopping || s.processing.length > 0));
   if (s.recording) {
-    meetBtn.innerHTML = `<i class="m-dot"></i><b>${fmtClock(Date.now() - s.startedAt)}</b><span class="m-lvl" title="Ich"><i style="width:${Math.round(s.level.me * 100)}%"></i></span><span class="m-lvl other" title="Gegenüber"><i style="width:${Math.round(s.level.other * 100)}%"></i></span><span class="lbl"> Beenden</span>`;
-    meetBtn.title = `Meeting wird aufgenommen · ${s.lines} Sätze erkannt${s.pending ? ` · ${s.pending} in Arbeit` : ''}${s.warn ? ' · ' + s.warn : ''} – Klick zum Beenden`;
+    meetBtn.innerHTML = `<i class="m-dot"></i><b>${fmtClock(recordedMs(s))}</b><span class="m-lvl" title="Ich"><i style="width:${Math.round(s.level.me * 100)}%"></i></span><span class="m-lvl other" title="Gegenüber"><i style="width:${Math.round(s.level.other * 100)}%"></i></span><span class="lbl"> Beenden</span>`;
+    meetBtn.title = `${s.pausedAt ? 'Aufnahme pausiert' : 'Meeting wird aufgenommen'} · ${s.lines} Sätze erkannt${s.pending ? ` · ${s.pending} in Arbeit` : ''}${s.warn ? ' · ' + s.warn : ''} – Klick zum Beenden`;
   } else if (s.stopping || s.processing.length) {
     meetBtn.innerHTML = `⏳<span class="lbl"> ${s.stopping ? 'Erkenne Rest …' : 'Protokoll …'}</span>`;
     meetBtn.title = 'Das Protokoll wird erstellt – Klick zeigt die Meetings';
@@ -916,7 +928,17 @@ function renderMeetBtn() {
     meetBtn.title = 'Meeting aufnehmen und protokollieren';
   }
 }
-deck.onMeetingState((s) => { meetState = s; renderMeetBtn(); if (meetView?.kind === 'stop' && !s.recording) closeMeetings(); });
+deck.onMeetingState((s) => {
+  const toggled = !!s.pausedAt !== !!meetState.pausedAt;
+  meetState = s; renderMeetBtn();
+  if (meetView?.kind === 'stop') { if (!s.recording) closeMeetings(); else if (toggled) showStopDialog(); }
+});
+async function toggleMeetPause() {
+  const on = !meetState.pausedAt;
+  const r = await deck.meetingPause(on);
+  if (r.ok) flash(on ? 'Aufnahme pausiert – es wird nichts aufgenommen' : 'Aufnahme läuft weiter');
+}
+pauseBtn.onclick = toggleMeetPause;
 deck.meetingState().then((s) => { meetState = s; renderMeetBtn(); });
 deck.onMeetingsChanged(() => {
   if (meetView?.kind === 'list') showMeetingList();
@@ -1039,9 +1061,9 @@ function formError(msg) { const st = meetEl.querySelector('#mail-status'); st.cl
 
 function showStopDialog() {
   meetView = { kind: 'stop' };
-  openMeetings(`${meetHead('rec', 'Meeting beenden?')}
-    <div class="m-form"><div class="m-clock"><b id="m-clock">${fmtClock(Date.now() - meetState.startedAt)}</b><span id="m-clock-n">${meetState.lines} Sätze erkannt</span></div><p class="m-note">Danach erstellt der Agent das Protokoll.</p></div>
-    <div class="m-foot"><span class="spacer"></span><button class="m-btn" data-a="close">Weiter aufnehmen</button><button class="m-btn rec" data-a="stop">Beenden &amp; Protokoll erstellen</button></div>`);
+  openMeetings(`${meetHead('rec', meetState.pausedAt ? 'Aufnahme pausiert' : 'Meeting beenden?')}
+    <div class="m-form"><div class="m-clock"><b id="m-clock">${fmtClock(recordedMs(meetState))}</b><span id="m-clock-n">${meetState.lines} Sätze erkannt</span></div><p class="m-note">Mit Protokoll: Der Agent erstellt es gleich danach. Ohne Protokoll: Nur das Transkript bleibt unter ☰ Protokolle, es wird nichts verschickt. Dort kannst du das Protokoll später erstellen oder das Meeting löschen.</p></div>
+    <div class="m-foot"><span class="spacer"></span><button class="m-btn" data-a="pause">${meetState.pausedAt ? '▶ Fortsetzen' : '⏸ Pausieren'}</button><button class="m-btn" data-a="stop-only">Ohne Protokoll beenden</button><button class="m-btn rec" data-a="stop">Beenden &amp; Protokoll erstellen</button></div>`);
 }
 
 async function showMeetingList() {
@@ -1051,13 +1073,13 @@ async function showMeetingList() {
   const rec = meetState.recording || meetState.stopping;
   let html = meetHead('list', `Protokolle <small>${list.length}</small>`, { extra: `<button class="m-btn" data-a="mail-setup" title="SMTP-Server und Absendeadresse für den Versand der Protokolle">${ico('mail')} E-Mail-Versand</button>${rec ? '' : `<button class="m-btn rec" data-a="new">${ico('rec')} Neues Meeting</button>`}` });
   html += '<div class="m-list">' + (list.length ? list.map((m) => {
-    const [label, cls] = MEET_STATUS[m.status] || [m.status, ''];
-    const dur = m.endedAt ? fmtClock(m.endedAt - m.startedAt) : fmtClock(Date.now() - m.startedAt);
+    const [label, cls] = meetStatus(m);
+    const dur = fmtClock(meetDur(m));
     const agent = m.agent && (m.status === 'done' || m.status === 'summarizing') ? ` · ${AGENT_NAME[m.agent] || m.agent}${m.account ? ' (' + esc(m.account) + ')' : ''}` : '';
     const sub = `${fmtDate(m.startedAt)} · ${dur} · ${m.lines} Sätze${agent}${mailInfo(m)}${m.status === 'error' ? ' · ' + esc(m.error || '') : ''}`;
     const busy = ['recording', 'transcribing', 'summarizing'].includes(m.status);
     return `<div class="t-row m-row" data-id="${m.id}"><div class="m-date"><b>${new Date(m.startedAt).getDate()}</b>${new Date(m.startedAt).toLocaleDateString('de-DE', { month: 'short' }).replace('.', '')}</div><div class="t-info"><div class="t-main"><b>${esc(m.title || 'Meeting ohne Titel')}</b><span class="m-st ${cls}">${label}</span></div><div class="t-sub">${sub}</div></div>
-      <div class="t-act">${m.status === 'error' || m.status === 'interrupted' ? `<button data-a="resum" data-id="${m.id}">Protokoll erstellen</button>` : ''}<button class="pri" data-a="view" data-id="${m.id}">Ansehen</button>${busy ? '' : `<button class="warn" data-a="del" data-id="${m.id}">Löschen</button>`}</div></div>`;
+      <div class="t-act">${['error', 'interrupted', 'recorded'].includes(m.status) ? `<button data-a="resum" data-id="${m.id}">Protokoll erstellen</button>` : ''}<button class="pri" data-a="view" data-id="${m.id}">Ansehen</button>${busy ? '' : `<button class="warn" data-a="del" data-id="${m.id}">Löschen</button>`}</div></div>`;
   }).join('') : '<div class="t-empty">Noch keine Meetings aufgenommen.</div>') + '</div>';
   openMeetings(html, true);
 }
@@ -1069,7 +1091,7 @@ async function showMeeting(id, tab = 'protocol', refresh) {
   const m = d.meta;
   if (!d.protocol && tab === 'protocol' && !refresh) tab = 'transcript';
   meetView = { kind: 'detail', id, tab };
-  const [label, cls] = MEET_STATUS[m.status] || [m.status, ''];
+  const [label, cls] = meetStatus(m);
   const SP = { me: m.names?.me || 'Ich', other: m.names?.other || 'Gegenüber' };
   let body;
   if (tab === 'protocol') {
@@ -1086,14 +1108,14 @@ async function showMeeting(id, tab = 'protocol', refresh) {
     .map(([k, n]) => `<button class="m-tab${k === tab ? ' on' : ''}" data-a="tab" data-tab="${k}">${n}</button>`).join('');
   openMeetings(`<div class="m-head"><button class="m-btn" data-a="list">‹ Protokolle</button>
       <input class="m-name" value="${esc(m.title)}" placeholder="Meeting ohne Titel" data-id="${m.id}" title="Titel ändern"><span class="m-st ${cls}">${label}</span><button class="t-x" data-a="close">✕</button></div>
-    <div class="m-meta">${fmtDate(m.startedAt)} · ${m.endedAt ? fmtClock(m.endedAt - m.startedAt) : 'läuft'}${m.agent ? ` · zusammengefasst von ${AGENT_NAME[m.agent] || m.agent}${m.account ? ' (' + esc(m.account) + ')' : ''}` : ''}${mailInfo(m)}</div>
+    <div class="m-meta">${fmtDate(m.startedAt)} · ${m.endedAt ? fmtClock(meetDur(m)) : 'läuft'}${m.agent ? ` · zusammengefasst von ${AGENT_NAME[m.agent] || m.agent}${m.account ? ' (' + esc(m.account) + ')' : ''}` : ''}${mailInfo(m)}</div>
     <div class="m-names" data-id="${m.id}"><label title="Dein Name (Mikrofon)">${ico('mic')} <input class="m-nm" data-sp="me" type="text" maxlength="80" value="${esc(m.names?.me || '')}" placeholder="Ich"></label>
       <label title="Teilnehmer (Headset-Ton)">${ico('head')} <input class="m-nm" data-sp="other" type="text" maxlength="160" list="m-others" value="${esc(m.names?.other || '')}" placeholder="Gegenüber"></label>${othersList()}
       <span class="m-nm-hint" hidden>Gespeichert${d.protocol && !busy ? ' – <button class="m-link" data-a="resum" data-id="' + m.id + '">Protokoll neu erstellen</button>, damit die Namen übernommen werden' : ''}</span></div>
     <div class="m-tabs">${tabs}<span class="spacer"></span>
       ${d.protocol ? `<button class="pri" data-a="send" data-id="${m.id}">${ico('send')} Senden / Speichern</button>` : ''}
       <button data-a="copy" data-id="${m.id}">Kopieren</button>
-      ${busy ? '' : `<button data-a="resum" data-id="${m.id}" title="Protokoll mit dem Agenten mit dem meisten freien Limit neu erstellen">↻ Neu erstellen</button><button class="warn" data-a="del" data-id="${m.id}">Löschen</button>`}</div>
+      ${busy ? '' : `<button data-a="resum" data-id="${m.id}" title="Protokoll mit dem Agenten mit dem meisten freien Limit erstellen">${d.protocol ? '↻ Neu erstellen' : 'Protokoll erstellen'}</button><button class="warn" data-a="del" data-id="${m.id}">Löschen</button>`}</div>
     <div class="m-body">${body}</div>`, true);
 }
 
@@ -1388,6 +1410,8 @@ meetEl.addEventListener('click', async (e) => {
     closeMeetings(); flash('Meeting wird aufgenommen – ⏺ oben beendet die Aufnahme');
     return;
   }
+  if (a === 'pause') { closeMeetings(); return toggleMeetPause(); }
+  if (a === 'stop-only') { closeMeetings(); deck.meetingStop({ protocol: false }); flash('Aufnahme beendet – ohne Protokoll, das Transkript liegt unter ☰ Protokolle'); return; }
   if (a === 'stop') { closeMeetings(); deck.meetingStop(); flash('Aufnahme beendet – das Protokoll wird erstellt'); return; }
   if (a === 'resum') { await deck.meetingsSummarize(id); return meetView?.kind === 'detail' ? showMeeting(id, 'protocol') : showMeetingList(); }
   if (a === 'copy') {
@@ -1430,5 +1454,5 @@ setInterval(() => {
   if (!meetState.recording) return;
   renderMeetBtn();
   const c = document.getElementById('m-clock');
-  if (c) { c.textContent = fmtClock(Date.now() - meetState.startedAt); document.getElementById('m-clock-n').textContent = `${meetState.lines} Sätze erkannt`; }
+  if (c) { c.textContent = fmtClock(recordedMs(meetState)); document.getElementById('m-clock-n').textContent = `${meetState.lines} Sätze erkannt`; }
 }, 1000);

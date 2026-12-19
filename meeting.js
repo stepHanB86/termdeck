@@ -51,6 +51,7 @@ module.exports = function setupMeetings(ctx) {
     const m = readJson(path.join(mdir(id), 'meta.json'), null);
     if (m && ['recording', 'transcribing', 'summarizing'].includes(m.status)) {
       m.status = 'interrupted'; m.endedAt = m.endedAt || fs.statSync(mdir(id)).mtimeMs;
+      for (const p of m.pauses || []) if (!p.to) p.to = Math.max(p.from, m.endedAt);
       try { writeMeta(m); } catch {}
     }
   }
@@ -60,8 +61,8 @@ module.exports = function setupMeetings(ctx) {
   let rec = null;
 
   class Segmenter {
-    constructor(speaker, floor) {
-      Object.assign(this, { speaker, floor, rest: Buffer.alloc(0), pos: 0, noise: floor / 2, pre: [], cur: null, silent: 0, voiced: 0, start: 0, peak: 0 });
+    constructor(speaker, floor, base = 0) { // base: Beginn dieser Teilaufnahme in ms seit Meetingbeginn
+      Object.assign(this, { speaker, floor, base, rest: Buffer.alloc(0), pos: 0, noise: floor / 2, pre: [], cur: null, silent: 0, voiced: 0, start: 0, peak: 0 });
     }
     push(chunk) {
       const b = this.rest.length ? Buffer.concat([this.rest, chunk]) : chunk;
@@ -97,15 +98,15 @@ module.exports = function setupMeetings(ctx) {
       const keep = frames.slice(0, Math.max(1, frames.length - Math.max(0, this.silent - 8)));
       const audio = new Float32Array(keep.length * FRAME);
       keep.forEach((x, i) => audio.set(x, i * FRAME));
-      enqueue({ speaker: this.speaker, t: Math.round((this.start / RATE) * 1000), audio });
+      enqueue({ speaker: this.speaker, t: this.base + Math.round((this.start / RATE) * 1000), audio });
     }
   }
 
-  function capture(speaker) {
+  function capture(speaker, base = 0) {
     const props = speaker === 'other'
       ? '{ stream.capture.sink=true node.name=termdeck-meeting-other media.name="termdeck meeting" }'
       : '{ node.name=termdeck-meeting-me media.name="termdeck meeting" }';
-    const seg = new Segmenter(speaker, speaker === 'other' ? 0.003 : 0.005);
+    const seg = new Segmenter(speaker, speaker === 'other' ? 0.003 : 0.005, base);
     // Testmodus: TERMDECK_FAKE_MEETING_ME / _OTHER = Audiodatei statt Mikrofon/Systemton
     // pw-record mit --raw: ohne AU-Dateikopf (dessen Längenfeld wäre als Float NaN)
     const fake = process.env[speaker === 'other' ? 'TERMDECK_FAKE_MEETING_OTHER' : 'TERMDECK_FAKE_MEETING_ME'];
@@ -117,6 +118,20 @@ module.exports = function setupMeetings(ctx) {
     proc.on('exit', () => { if (rec && rec.chans[speaker]?.proc === proc && !rec.stopping) { rec.warn = 'Aufnahme einer Spur ist abgebrochen'; pushState(); } });
     return { proc, seg };
   }
+  // Beide Spuren beenden (gibt das Mikrofon frei) und angefangene Sätze noch erkennen lassen
+  async function stopCapture(r) {
+    const chans = Object.values(r.chans);
+    r.chans = {};
+    for (const c of chans) { try { c.proc.kill(); } catch {} }
+    await new Promise((res) => setTimeout(res, 300)); // letzte Daten aus der Leitung
+    for (const c of chans) c.seg.flush();
+  }
+
+  // Pausen: meta.pauses = [{ from, to }], to fehlt, solange pausiert ist
+  const openPause = (m) => (m.pauses || []).find((p) => !p.to);
+  const pausedMs = (m) => (m.pauses || []).reduce((n, p) => n + (p.to ? p.to - p.from : 0), 0);
+  const inPause = (m, t) => (m.pauses || []).some((p) => t >= p.from && t < (p.to || Infinity));
+  const closePause = (m, t) => { const p = openPause(m); if (p) p.to = t; };
 
   function enqueue(item) {
     if (!rec) return;
@@ -168,6 +183,7 @@ module.exports = function setupMeetings(ctx) {
     if (!rec) return { recording: false, processing: [...processing] };
     const lv = (s) => { const c = rec.chans[s]; if (!c) return 0; const p = c.seg.peak; c.seg.peak = 0; return Math.min(1, p * 8); };
     return { recording: !rec.stopping, stopping: !!rec.stopping, id: rec.meta.id, title: rec.meta.title, startedAt: rec.meta.startedAt,
+      pausedAt: openPause(rec.meta)?.from || null, pausedMs: pausedMs(rec.meta),
       level: { me: lv('me'), other: lv('other') }, pending: rec.queue.length + (rec.busy ? 1 : 0), lines: rec.lines.length, warn: rec.warn || null,
       processing: [...processing] };
   }
@@ -214,32 +230,54 @@ module.exports = function setupMeetings(ctx) {
     return { ok: true, id };
   });
 
-  ipcMain.handle('meeting:stop', async () => {
+  // opts.protocol === false: nur Transkript behalten, kein Protokoll erstellen (und damit auch nichts verschicken)
+  ipcMain.handle('meeting:stop', async (_e, opts = {}) => {
     const r = rec;
     if (!r || r.stopping) return { ok: false };
     r.stopping = true;
     clearInterval(levelTimer);
-    for (const c of Object.values(r.chans)) { try { c.proc.kill(); } catch {} }
-    await new Promise((res) => setTimeout(res, 300)); // letzte Daten aus der Leitung
-    for (const c of Object.values(r.chans)) c.seg.flush();
+    await r.pausing;
+    await stopCapture(r);
     const m = r.meta;
     m.endedAt = Date.now();
+    closePause(m, m.endedAt);
     m.sources = { claude: [...r.sources.claude], codex: [...r.sources.codex], cwds: [...r.sources.cwds] };
     m.status = 'transcribing';
     writeMeta(m);
     pushState(true);
     if (r.queue.length || r.busy) await new Promise((res) => { r.drained = res; });
     rec = null;
+    if (opts.protocol === false) { m.status = 'recorded'; writeMeta(m); }
     pushState(true);
-    summarize(m.id);
+    if (opts.protocol !== false) summarize(m.id);
     return { ok: true, id: m.id };
+  });
+
+  // Pause gibt Mikrofon und Systemton ganz frei; Fortsetzen startet neue Teilaufnahmen im selben Meeting
+  ipcMain.handle('meeting:pause', async (_e, on) => {
+    const r = rec;
+    if (!r || r.stopping || r.pausing || !!openPause(r.meta) === !!on) return { ok: false };
+    const now = Date.now();
+    if (on) {
+      (r.meta.pauses ||= []).push({ from: now });
+      r.pausing = stopCapture(r);
+      writeMeta(r.meta); pushState(true);
+      await r.pausing;
+      r.pausing = null;
+    } else {
+      closePause(r.meta, now);
+      r.warn = null;
+      for (const s of ['me', 'other']) r.chans[s] = capture(s, now - r.meta.startedAt);
+      writeMeta(r.meta); pushState(true);
+    }
+    return { ok: true };
   });
 
   ipcMain.handle('meeting:state', () => state());
 
   // Wird von pollAi() alle 2 s mit den Agenten-Sitzungen der Kacheln aufgerufen
   function noteActivity({ claude = [], codex = [], cwds = [] }) {
-    if (!rec || rec.stopping) return;
+    if (!rec || rec.stopping || openPause(rec.meta)) return;
     claude.forEach((f) => f && rec.sources.claude.add(f));
     codex.forEach((f) => f && rec.sources.codex.add(f));
     cwds.forEach((c) => c && rec.sources.cwds.add(c));
@@ -250,6 +288,7 @@ module.exports = function setupMeetings(ctx) {
     for (const c of Object.values(rec.chans)) { try { c.proc.kill(); } catch {} }
     const m = rec.meta;
     m.endedAt = Date.now(); m.status = 'interrupted';
+    closePause(m, m.endedAt);
     m.sources = { claude: [...rec.sources.claude], codex: [...rec.sources.codex], cwds: [...rec.sources.cwds] };
     try { writeMeta(m); } catch {}
     rec = null;
@@ -320,7 +359,7 @@ module.exports = function setupMeetings(ctx) {
     return out.turns.length ? out : null;
   }
 
-  function gitActivity(cwds, from, to) {
+  function gitActivity(cwds, from, to, skip = () => false) {
     const repos = new Set();
     for (const c of cwds) {
       try { repos.add(execFileSync('git', ['-C', c, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch {}
@@ -328,8 +367,9 @@ module.exports = function setupMeetings(ctx) {
     const out = [];
     for (const r of repos) {
       const g = (args) => { try { return execFileSync('git', ['-C', r, ...args], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
-      const log = g(['log', '--all', `--since=${new Date(from - 60000).toISOString()}`, `--until=${new Date(to + 60000).toISOString()}`,
-        '--date=format:%H:%M', '--pretty=format:- %h %ad %s', '--shortstat']);
+      const raw = g(['log', '--all', `--since=${new Date(from - 60000).toISOString()}`, `--until=${new Date(to + 60000).toISOString()}`,
+        '--date=format:%H:%M', '--pretty=format:%x01%ct%x02- %h %ad %s', '--shortstat']);
+      const log = raw.split('\x01').filter(Boolean).map((x) => x.split('\x02')).filter(([ct]) => !skip(ct * 1000)).map(([, x]) => x).join('').trim();
       if (log) out.push({ repo: home(r), log });
     }
     return out;
@@ -345,6 +385,7 @@ module.exports = function setupMeetings(ctx) {
     for (const s of sessions) {
       md += `## ${s.agent} · ${home(s.cwd) || '?'}${s.title ? ` · „${s.title}“` : ''}\n\n`;
       for (const t of s.turns) {
+        if (inPause(m, t.t)) continue; // während der Pause: gehört nicht zum Meeting
         md += `### ${hhmm(t.t)} Prompt\n${clip(t.prompt, 2000).replace(/^/gm, '> ')}\n\n`;
         // Geänderte Dateien vollständig, Befehle nur die ersten 10 (sonst geht das Wesentliche unter)
         const uniq = [...new Set(t.actions)];
@@ -355,7 +396,7 @@ module.exports = function setupMeetings(ctx) {
         if (t.result) md += `Ergebnis:\n${clip(t.result, 2500)}\n\n`;
       }
     }
-    for (const g of gitActivity(m.sources?.cwds || [], from, to)) {
+    for (const g of gitActivity(m.sources?.cwds || [], from, to, (t) => inPause(m, t))) {
       md += `## Git · ${g.repo}\n\n`;
       md += `Commits im Zeitraum:\n${g.log}\n\n`;
     }
@@ -414,7 +455,7 @@ module.exports = function setupMeetings(ctx) {
   }
 
   function buildPrompt(m, transcript, activity) {
-    const dur = Math.max(1, Math.round(((m.endedAt || Date.now()) - m.startedAt) / 60000));
+    const dur = Math.max(1, Math.round(((m.endedAt || Date.now()) - m.startedAt - pausedMs(m)) / 60000));
     const start = new Date(m.startedAt);
     return `Du bist Protokollführer. Erstelle aus dem Material unten ein Meeting-Protokoll auf Deutsch in Markdown.
 Verwende keine Werkzeuge. Antworte ausschließlich mit dem Protokoll, ohne Einleitung und ohne Codeblock drumherum.
@@ -450,7 +491,7 @@ Regeln:
 - Weise nicht darauf hin, dass Privates weggelassen wurde. Gab es nur Privates, schreibe in die Zusammenfassung: „Keine fachlichen Inhalte besprochen.“
 - Erwähne keinen Git-Status (nicht committete Änderungen, sauberer oder unsauberer Arbeitsstand, Branch-Zustand), auch wenn er in den Ergebnissen der Agenten steht. Commits aus dem Zeitraum dürfen genannt werden.
 - Zeiten im Transkript sind relativ zum Beginn (${hhmm(m.startedAt)} Uhr).
-${m.title && !m.titleAuto ? `- Der Nutzer hat das Meeting „${m.title}“ genannt; nimm das als Titel.\n` : ''}
+${m.pauses?.length ? `- Die Aufnahme war pausiert: ${m.pauses.map((p) => `${hhmm(p.from)}–${hhmm(p.to || Date.now())} Uhr`).join(', ')}. Die Dauer oben ist ohne Pausen; erwähne die Pausen nicht und vermute nichts über ihren Inhalt.\n` : ''}${m.title && !m.titleAuto ? `- Der Nutzer hat das Meeting „${m.title}“ genannt; nimm das als Titel.\n` : ''}
 === TRANSKRIPT ===
 ${transcript || '(leer – es wurde nichts gesprochen oder erkannt)'}
 

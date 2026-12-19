@@ -124,7 +124,13 @@ On the next start, the tiles come back as they were, and each Claude session con
   (“Gegenüber”, the other people in the online meeting). So it knows who said what without speaker detection.
 - termdeck cuts the audio at speech pauses and transcribes it live and locally with the voice input model.
   **Only text is stored, never audio.**
-- Click the button again (it shows the time and both levels) to stop. termdeck then collects what happened in
+- **Pause:** **⏸ Pause** next to the button pauses the recording and **▶ Fortsetzen** continues it in the same meeting.
+  While paused, microphone and system sound are released and nothing is recorded; prompts and commits from the pause
+  stay out of the minutes too, and the clock stops.
+- **Stop without minutes:** click the button again and choose **Ohne Protokoll beenden**. Only the transcript is kept
+  under **☰ Protokolle**, nothing is sent. You can create the minutes there later (they then go to the recipients and
+  folders entered at the start) or delete the meeting.
+- Click the button again (it shows the time and both levels) and choose **Beenden & Protokoll erstellen** to stop. termdeck then collects what happened in
   your tiles during the meeting: the prompts given to Claude Code and Codex, the commands they ran, the files they
   changed and their answers, plus commits and uncommitted changes in those projects.
 - A logged-in agent turns transcript and activity into minutes: summary, topics, what was done in termdeck,
@@ -219,7 +225,7 @@ This installs a `.desktop` entry and the icon into `~/.local/share`, so termdeck
 | Attach an image or file | drag it onto a tile |
 | Voice input start / stop · cancel | `Ctrl+Shift+Space` or 🎙 · `Esc` |
 | Meeting mode on/off (also records the other person) | 🎧 in the top bar |
-| Record a meeting · manage minutes | ⏺ Meeting · ☰ Protokolle in the top bar |
+| Record a meeting · pause · manage minutes | ⏺ Meeting · ⏸ Pause · ☰ Protokolle in the top bar |
 | Font size bigger / smaller / reset | `Ctrl++` / `Ctrl+-` / `Ctrl+0` |
 | Fullscreen on/off (remembered for the next start) | `F11` |
 | Show help | `?` button in the top bar |

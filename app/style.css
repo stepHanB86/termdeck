@@ -389,7 +389,11 @@ body.single #root { padding-top: var(--gap); }
 #btn-meet .m-lvl { width: 26px; height: 5px; border-radius: 2px; background: #0c0d14; overflow: hidden; }
 #btn-meet .m-lvl i { display: block; height: 100%; background: #9ece6a; transition: width 120ms linear; }
 #btn-meet .m-lvl.other i { background: #bb9af7; }
-body.single #btn-meet, body.single #btn-meetings { display: none; }
+#bar button#btn-meet.paused { border-color: var(--warn); background: #e0af681a; }
+#btn-meet.paused .m-dot { background: var(--warn); animation: none; }
+#bar button#btn-pause.on { border-color: var(--warn); color: var(--warn); }
+#bar button#btn-pause[hidden] { display: none; }
+body.single #btn-meet, body.single #btn-pause, body.single #btn-meetings { display: none; }
 /* E-Mail */
 .m-form select { background: #14151f; color: var(--text); border: 1px solid #3a3d57; border-radius: 5px; padding: 6px 9px; font: inherit; }
 .m-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
