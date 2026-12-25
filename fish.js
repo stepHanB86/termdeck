@@ -1,4 +1,4 @@
-// termdeck – Sprachausgabe über Fish Audio (freiwillig). Die Stimmen liegen als kurze Hörproben auf diesem Rechner
+// termdeck – Sprachausgabe über Fish Audio (freiwillig). Die Stimmen liegen als kurze Hörproben bei (assets/stimmen), eigene in ~/.local/share/termdeck/stimmen,
 // und werden mit jeder Anfrage mitgeschickt; im Fish-Konto muss nichts angelegt werden.
 const fs = require('fs');
 const path = require('path');
@@ -32,15 +32,23 @@ function level(wav, target = 0.085) {
 }
 
 module.exports = function fish({ dir, config, usageFile }) {
-  const lib = process.env.TERMDECK_STIMMEN || path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen');
+  const libs = process.env.TERMDECK_STIMMEN ? [process.env.TERMDECK_STIMMEN] : [path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen'), path.join(__dirname, 'assets', 'stimmen')]; // eigene gehen vor
   let voices = null, bad = 0, why = '';
   const cache = new Map(), refs = new Map();
-  const list = () => { if (!voices) try { voices = JSON.parse(fs.readFileSync(path.join(lib, 'stimmen.json'), 'utf8')).filter((v) => v.id && fs.existsSync(path.join(lib, path.basename(v.file)))); } catch { voices = []; } return voices; };
+  const list = () => { if (!voices) { voices = []; for (const d of libs) try { for (const v of JSON.parse(fs.readFileSync(path.join(d, 'stimmen.json'), 'utf8'))) { const at = v.id && path.join(d, path.basename(v.file)); if (at && !voices.some((x) => x.id === v.id) && fs.existsSync(at)) voices.push({ ...v, at }); } } catch {} } return voices; };
   const find = (id) => list().find((v) => v.id === id);
-  const sample = (id) => { const v = find(id); if (!v) return null; if (!refs.has(id)) refs.set(id, fs.readFileSync(path.join(lib, path.basename(v.file)))); return refs.get(id); };
+  const sample = (id) => { const v = find(id); if (!v) return null; if (!refs.has(id)) refs.set(id, fs.readFileSync(v.at)); return refs.get(id); };
   function key() {
     const c = config() || {}; if (c.key) return c.key;
     try { const l = fs.readFileSync(home(c.keyFile), 'utf8').split('\n').find((x) => x.startsWith('FISH_API_KEY=')); return l ? l.slice(13).trim().replace(/^["']|["']$/g, '') : ''; } catch { return ''; }
+  }
+  // Neuer Schlüssel: vor dem Speichern prüfen. Ein leerer Sprechauftrag kostet nichts; ist der Schlüssel gültig, bemängelt Fish nur den fehlenden Text (400)
+  async function check(k) {
+    try {
+      const r = await fetch((config()?.url || 'https://api.fish.audio') + '/v1/tts', { method: 'POST', headers: { Authorization: `Bearer ${k}`, 'Content-Type': 'application/msgpack', model: MODEL }, body: pack({ text: '', format: 'wav' }), signal: AbortSignal.timeout(12000) });
+      if (r.ok || r.status === 400) { bad = 0; why = ''; return null; }
+      return { 401: 'Diesen Schlüssel kennt Fish Audio nicht.', 402: 'Der Schlüssel stimmt, aber das Guthaben bei Fish Audio ist aufgebraucht.', 403: 'Mit diesem Schlüssel darf nicht gesprochen werden. Leg bei Fish Audio einen ohne Einschränkung an.' }[r.status] || `Fish Audio antwortet mit Fehler ${r.status}. Versuch es gleich noch einmal.`;
+    } catch { return 'Fish Audio ist gerade nicht erreichbar.'; }
   }
   const ready = () => !!key() && list().length > 0;
   const month = () => new Date().toISOString().slice(0, 7);
@@ -66,6 +74,6 @@ module.exports = function fish({ dir, config, usageFile }) {
     } catch { why = 'nicht erreichbar'; return null; }
   }
   const hear = (id) => { const v = find(id), w = sample(id); return v?.klang && w ? klang(w, v.klang) : w; };
-  return { say, ready, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), error: why, bytes: usage().bytes }) };
+  return { say, ready, check, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), error: why, bytes: usage().bytes }) };
 };
 module.exports.pack = pack; module.exports.level = level;

@@ -78,7 +78,8 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Background work stays visible:** an agent whose command or sub-agent is still running keeps a moving border, a dotted
   line and a row per command with its running time.
 - **Voice:** click the sphere, press `Ctrl+Shift+Space` in the team view, or say it. Speech recognition runs locally. Speech
-  output is local with Piper (`./install-speech.sh`) or uses Fish Audio if you set `speech.keyFile` in `settings.json`.
+  output is local with Piper (`./install-speech.sh`) or uses Fish Audio: 70 voices are included, add your key under
+  *Anschlüsse* (stored encrypted) or set `speech.keyFile` in `settings.json`.
   Departments, agents and the Zentrale each get a voice. A voice can be shared; the list shows who already uses it, and
   automatic picks prefer unused ones.
 - **Conversation mode:** a second channel listens to the system sound, so the Zentrale hears the other person in a call.
@@ -115,10 +116,11 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Misheard names** are matched by sound and learned; the list is under *Wissen*.
 - **While you were away** and **new version ready** (with a restart button that knows who is still working) appear top right.
 - **First start:** one page. Connect an AI (Claude, OpenAI or open and local models through OpenCode), keep the suggested
-  team of four departments (private life, media, your own company, your job) with 22 agents, and start. Nobody runs until
+  team of four departments (private life, video production with a YouTube channel, your own company, your job) with 22 agents, their
+  portraits, voices and skills, and start. Sessions termdeck has already found stay in the team. Nobody runs until
   they get their first job.
-- **Templates:** *Vorlagen* offers eleven ready-made departments (the four above, office, software, websites, marketing, video,
-  law, learning) with agents that have a fixed responsibility and, if you like, a routine such as “go through the mail at
+- **Templates:** *Vorlagen* offers ten ready-made departments (the four above, office, software, websites, marketing, law,
+  learning), or the whole starting team at once with *Komplettes Team*, with agents that have a fixed responsibility and, if you like, a routine such as “go through the mail at
   8 am”. Names and responsibilities can be edited before you create them; your own departments can be saved as templates.
   On the very first start the selection opens by itself.
 - **A mailbox that cannot be read is a problem, never “nothing to do”:** termdeck itself checks whether every mailbox was
@@ -139,7 +141,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **The Zentrale works by itself:** ask for a drawing, a PDF, a file or anything else a coding agent can do. It starts right away in its own Claude Code session (folder `Zentrale`) and reports back. Permission prompts of Claude Code still come to you.
 - **Areas:** departments hold areas (German: „Bereich“), and areas can hold further areas, up to four levels. The same name may exist in several departments. When you add one, names used elsewhere and the projects of the department are offered as one-click suggestions; a project brings its folder along. Each area has its own frame and collapses to faces. Working agents are on top as full cards, free ones are slim rows, and only the path to a working agent lights up.
 - **For all departments:** agents and people can also belong to no department and work for everyone, for example a lawyer. They sit in their own row below the center. Drag a card there, use the “+”, or say “make Mia available to all departments”; dragging it onto a department moves it back. They know the essentials of every department, and mailboxes only when shared or released individually.
-- **Portrait templates:** put images (up to 500 KB) into `~/.config/termdeck/team/vorlagen/` and pick one under *Bild* when editing an agent. The file name becomes the title.
+- **Portrait templates:** 75 portraits (generated, no real people) are included. For your own, put images (up to 500 KB) into `~/.config/termdeck/team/vorlagen/` and pick one under *Bild* when editing an agent. The file name becomes the title.
 - **Agents talk to each other:** “Mia and Jonas should discuss how we test” starts a real conversation with alternating turns (up to 8 by default), each from the agent's own session. Out loud they only say the essentials, at most two short sentences per turn, in plain language you can follow by ear. All details still travel between them as text and unfold under each turn. You can read along in the chat and end it at any time; afterwards the first agent sums up or carries on with its task.
 - **Responsibilities at a glance:** every card shows what the agent is for (a few words next to the name), all of its projects, and
   the current or last task. Click the projects on a card to change them. **Projects** in the top left lists every project with the
@@ -491,7 +493,7 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 | Team: departments, names, tasks, reports, conversation | `~/.config/termdeck/team/` |
 | Knowledge (one readable file per department) | `~/.config/termdeck/team/wissen/` |
 | Speech output (Piper and voice) | `~/.local/share/termdeck/piper` |
-| Fish Audio voices | `~/.local/share/termdeck/stimmen` |
+| Fish Audio voices | included in `assets/stimmen`, your own in `~/.local/share/termdeck/stimmen` |
 | Voice input settings | `~/.config/termdeck/settings.json` → `voice` |
 | Voice input environment | `~/.local/share/termdeck/voice-venv` |
 | Dropped/pasted images without a file | `~/.config/termdeck/drops/` (kept for 14 days) |

@@ -73,6 +73,6 @@ module.exports = function speech({ tmpDir, config = () => ({}) }) {
     });
   }
   function stop() { clearTimeout(idle); const p = proc; proc = null; try { p?.kill(); } catch {} }
-  return { say, stop, available, fishKey: fish.key, voices: fish.voices, sample: fish.sample, status: fish.status };
+  return { say, stop, available, fishKey: fish.key, check: fish.check, voices: fish.voices, sample: fish.sample, status: fish.status };
 };
 module.exports.speakable = speakable;

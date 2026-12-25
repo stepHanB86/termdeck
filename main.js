@@ -953,7 +953,9 @@ ipcMain.handle('img:thumb', (_e, p) => {
 });
 ipcMain.handle('out:thumb', (_e, id) => outs.thumb(String(id), small));
 ipcMain.handle('out:open', async (_e, id, folder) => { const x = outs.get(String(id)); if (!x) return { error: 'Das gibt es nicht mehr.' }; if (HIDDEN || SHOT) { console.log('OPEN', x.path || x.url); return { ok: true }; } const el = require('electron').shell; if (x.url) await el.openExternal(x.url); else if (folder) el.showItemInFolder(x.path); else { const e = await el.openPath(x.path); if (e) return { error: 'Die Datei ließ sich nicht öffnen.' }; } return { ok: true }; });
-const speech = require('./speech.js')({ tmpDir: path.join(TEAM_BASE, 'team'), config: () => settings().speech || {} });
+// Schlüssel für Fish Audio: in der Oberfläche eingetragen und verschlüsselt abgelegt oder aus einer eigenen Datei (speech.keyFile)
+let fishKey_ = null; const speechConf = () => { const c = settings().speech || {}; if (!c.sealed) return c; if (fishKey_?.pass !== c.sealed.pass) fishKey_ = { pass: c.sealed.pass, key: mail.unseal(c.sealed) }; return { ...c, key: fishKey_.key }; };
+const speech = require('./speech.js')({ tmpDir: path.join(TEAM_BASE, 'team'), config: speechConf });
 let zentrale = null;
 const share = require('./teilen.js')({ broadcast, ownPids: () => app.getAppMetrics().map((m) => m.pid) });
 ipcMain.handle('share:set', (_e, on) => (on ? share.start() : share.stop()));
@@ -963,7 +965,7 @@ const duck = (MAC ? require('./mac.js').leiser : require('./leiser.js'))({ file:
 ipcMain.handle('speech:duck', (_e, ms, hush) => (ms ? duck.on(ms, !!hush) : duck.off())); duck.heal(); app.on('will-quit', () => duck.stop());
 team = require('./team.js')({
   takeover, outs, idleSec, updated: () => fresh.ready(),
-  hearing: () => fs.existsSync(VOICE_PY), speaking: speech.available, codeDir: __dirname,
+  hearing: () => fs.existsSync(VOICE_PY), speaking: speech.available, fish: () => speech.status().ready, codeDir: __dirname,
   voices: speech.voices, brief: (r) => zentrale.brief(r),
   phone: () => phone, oc, which: whichBin, kidsOf: (ptyId) => { const p = ptys.get(ptyId); return p ? kidsOfPid(p.pid).length : 0; },
   codexModels: () => (whichBin('codex') ? agents.codexModels(CODEX_DIR) : []),
@@ -993,7 +995,14 @@ ipcMain.on('zentrale:cancel', () => zentrale.cancel());
 ipcMain.on('zentrale:clear', () => zentrale.clear());
 ipcMain.handle('speech:say', (_e, text, voice) => speech.say(text, voice));
 ipcMain.handle('speech:sample', (_e, id) => speech.sample(id));
-ipcMain.handle('speech:status', () => speech.status());
+ipcMain.handle('speech:status', () => ({ ...speech.status(), own: !!settings().speech?.sealed }));
+ipcMain.handle('speech:key', async (_e, k) => {
+  k = String(k || '').trim(); if (k && !/^[\w.-]{16,200}$/.test(k)) return { error: 'Das sieht nicht nach einem Schlüssel aus.' };
+  if (k) { const e = await speech.check(k); if (e) return { error: e }; }
+  let s = {}; try { s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') return { error: 'settings.json ist nicht lesbar.' }; } // nie eine beschädigte Datei überschreiben
+  s.speech = { ...s.speech }; if (k) s.speech.sealed = mail.seal(k); else delete s.speech.sealed;
+  try { fs.writeFileSync(SETTINGS_FILE + '.neu', JSON.stringify(s, null, 2), { mode: 0o600 }); fs.renameSync(SETTINGS_FILE + '.neu', SETTINGS_FILE); } catch (e) { return { error: e.message }; } return { ok: true };
+});
 ipcMain.handle('speech:available', () => speech.available());
 ipcMain.on('team:focus-window', (_e, id) => { const o = owners.get(id); const w = o && !o.isDestroyed() && BrowserWindow.fromWebContents(o); if (w) { w.show(); w.focus(); } });
 ipcMain.handle('team:pick-folder', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Projektordner auswählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; });

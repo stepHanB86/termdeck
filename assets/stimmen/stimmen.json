@@ -1,0 +1,748 @@
+[
+ {
+  "id": "helena",
+  "name": "Helena",
+  "sex": "w",
+  "note": "ruhig und souverän",
+  "file": "helena.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "marlene",
+  "name": "Marlene",
+  "sex": "w",
+  "note": "tief und gelassen",
+  "file": "marlene.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "judith",
+  "name": "Judith",
+  "sex": "w",
+  "note": "warm und geschäftlich",
+  "file": "judith.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "miriam",
+  "name": "Miriam",
+  "sex": "w",
+  "note": "freundlich und klar",
+  "file": "miriam.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "vera",
+  "name": "Vera",
+  "sex": "w",
+  "note": "präzise und wach",
+  "file": "vera.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "ines",
+  "name": "Ines",
+  "sex": "w",
+  "note": "sachlich und zügig",
+  "file": "ines.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "regine",
+  "name": "Regine",
+  "sex": "w",
+  "note": "bestimmt und elegant",
+  "file": "regine.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "astrid",
+  "name": "Astrid",
+  "sex": "w",
+  "note": "nüchtern und kräftig",
+  "file": "astrid.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "eckart",
+  "name": "Eckart",
+  "sex": "m",
+  "note": "tief und entspannt",
+  "file": "eckart.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "volker",
+  "name": "Volker",
+  "sex": "m",
+  "note": "souverän und warm",
+  "file": "volker.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "reinhard",
+  "name": "Reinhard",
+  "sex": "m",
+  "note": "ernst und tragend",
+  "file": "reinhard.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "ansgar",
+  "name": "Ansgar",
+  "sex": "m",
+  "note": "ruhig, erzählend",
+  "file": "ansgar.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "holger",
+  "name": "Holger",
+  "sex": "m",
+  "note": "rau und bodenständig",
+  "file": "holger.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "georg",
+  "name": "Georg",
+  "sex": "m",
+  "note": "knapp und trocken",
+  "file": "georg.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "martin",
+  "name": "Martin",
+  "sex": "m",
+  "note": "klar und genau",
+  "file": "martin.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "henrik",
+  "name": "Henrik",
+  "sex": "m",
+  "note": "locker und präzise",
+  "file": "henrik.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "albrecht",
+  "name": "Albrecht",
+  "sex": "m",
+  "note": "warme Radiostimme",
+  "file": "albrecht.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "lorenz",
+  "name": "Lorenz",
+  "sex": "m",
+  "note": "freundlich und hell",
+  "file": "lorenz.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "theodor",
+  "name": "Theodor",
+  "sex": "m",
+  "note": "tief und bedächtig",
+  "file": "theodor.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "ruprecht",
+  "name": "Ruprecht",
+  "sex": "m",
+  "note": "geduldig und weich",
+  "file": "ruprecht.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "franziska",
+  "name": "Franziska",
+  "sex": "w",
+  "note": "hell und zupackend",
+  "file": "franziska.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "katharina",
+  "name": "Katharina",
+  "sex": "w",
+  "note": "lebhaft und klar",
+  "file": "katharina.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "annette",
+  "name": "Annette",
+  "sex": "w",
+  "note": "samtig und ruhig",
+  "file": "annette.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "sabine",
+  "name": "Sabine",
+  "sex": "w",
+  "note": "sanft und zugewandt",
+  "file": "sabine.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "cornelia",
+  "name": "Cornelia",
+  "sex": "w",
+  "note": "pointiert und trocken",
+  "file": "cornelia.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "eleonore",
+  "name": "Eleonore",
+  "sex": "w",
+  "note": "weise und warm",
+  "file": "eleonore.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "dagmar",
+  "name": "Dagmar",
+  "sex": "w",
+  "note": "rauchig, weltgewandt",
+  "file": "dagmar.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "ulrike",
+  "name": "Ulrike",
+  "sex": "w",
+  "note": "warm und entspannt",
+  "file": "ulrike.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "friederike",
+  "name": "Friederike",
+  "sex": "w",
+  "note": "kühl und elegant",
+  "file": "friederike.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "valerie",
+  "name": "Valerie",
+  "sex": "w",
+  "note": "charmant und herzlich",
+  "file": "valerie.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "tobias",
+  "name": "Tobias",
+  "sex": "m",
+  "note": "hell und flink",
+  "file": "tobias.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "matthias",
+  "name": "Matthias",
+  "sex": "m",
+  "note": "sanft und beruhigend",
+  "file": "matthias.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "benedikt",
+  "name": "Benedikt",
+  "sex": "m",
+  "note": "leise und bedacht",
+  "file": "benedikt.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "hinnerk",
+  "name": "Hinnerk",
+  "sex": "m",
+  "note": "trocken und humorvoll",
+  "file": "hinnerk.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "hagen",
+  "name": "Hagen",
+  "sex": "m",
+  "note": "tief und lässig",
+  "file": "hagen.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "wolfram",
+  "name": "Wolfram",
+  "sex": "m",
+  "note": "rau, erzählend",
+  "file": "wolfram.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "ruediger",
+  "name": "Rüdiger",
+  "sex": "m",
+  "note": "warm und erfahren",
+  "file": "ruediger.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "sebastian",
+  "name": "Sebastian",
+  "sex": "m",
+  "note": "zügig und klar",
+  "file": "sebastian.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "leopold",
+  "name": "Leopold",
+  "sex": "m",
+  "note": "kultiviert und fein",
+  "file": "leopold.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "konstantin",
+  "name": "Konstantin",
+  "sex": "m",
+  "note": "elegant und klangvoll",
+  "file": "konstantin.wav",
+  "text": "Guten Morgen. Zwei Projekte sind fertig, und bei einem brauche ich kurz deine Entscheidung. Wollen wir das direkt durchgehen?"
+ },
+ {
+  "id": "uschi",
+  "name": "Uschi",
+  "sex": "w",
+  "note": "Ruhrpott, Herz am Kiosk",
+  "file": "uschi.wav",
+  "text": "Hömma, zwei Projekte sind fertich, dat hat richtich gut geklappt. Bei einem brauch ich deine Entscheidung, woll? Komm, dat kriegen wir hin.",
+  "group": "Dialekte",
+  "stil": "Ruhrdeutsch, herzlich und direkt: „dat“, „wat“, „hömma“, „woll“, „weisse“, „hasse“.",
+  "ok": [
+   "Jau, mach ich dir.",
+   "Geht klar, Schätzken."
+  ]
+ },
+ {
+  "id": "moni",
+  "name": "Moni",
+  "sex": "w",
+  "note": "Ruhrpott, jung und frech",
+  "file": "moni.wav",
+  "text": "Ey, hömma, zwei Projekte sind durch, läuft wie geschmiert. Bei einem musse mir ma eben sagen, wat du willst. Komm, wir gucken da ma drauf.",
+  "group": "Dialekte",
+  "stil": "Junges Ruhrdeutsch, frech und schnell: „ey“, „ma eben“, „wat“, „dat“, „musse“, „läuft“.",
+  "ok": [
+   "Jau, bin dran.",
+   "Läuft, mach ich ma eben."
+  ]
+ },
+ {
+  "id": "billa",
+  "name": "Billa",
+  "sex": "w",
+  "note": "Kölsch, rheinische Frohnatur",
+  "file": "billa.wav",
+  "text": "Leeve Jung, zwei Projekte sin fädisch, dat hät joot jeklapp. Bei einem bruch ich ens ding Entscheidung. Et hätt noch immer joot jejange.",
+  "group": "Dialekte",
+  "stil": "Leichtes Kölsch, fröhlich: „dat“, „wat“, „joot“, „ens“, „et hätt noch immer joot jejange“, g am Wortanfang gern als j.",
+  "ok": [
+   "Joot, maach ich.",
+   "Aber sischer dat."
+  ]
+ },
+ {
+  "id": "zenzi",
+  "name": "Zenzi",
+  "sex": "w",
+  "note": "Bairisch, resolut und warm",
+  "file": "zenzi.wav",
+  "text": "Griaß di, zwoa Projekte san fertig, des is sauber worn. Bei oam brauchat i no gschwind dei Entscheidung. Geh, des schau ma uns glei mitanand o.",
+  "group": "Dialekte",
+  "stil": "Bairisch, resolut und herzlich: „i“, „des“, „is“, „ned“, „a bisserl“, „passt scho“, „schau ma moi“.",
+  "ok": [
+   "Passt scho, mach i.",
+   "Freilich, i kümmer mi."
+  ]
+ },
+ {
+  "id": "heidrun",
+  "name": "Heidrun",
+  "sex": "w",
+  "note": "Sächsisch, gemütlich",
+  "file": "heidrun.wav",
+  "text": "Nu, zwee Brojegde sin ferdsch, das hat fein geglabbt. Bei een bräucht ich ma gurz deine Entscheidung. Gomm, das gugge mer uns glei zesamm an.",
+  "group": "Dialekte",
+  "stil": "Sächsisch, gemütlich: „nu“, „ooch“, „nich“, „gugge ma“, „ei verbibbsch“, weiche Konsonanten sparsam andeuten.",
+  "ok": [
+   "Nu, mach'sch.",
+   "Nu klar, das wird."
+  ]
+ },
+ {
+  "id": "kea",
+  "name": "Kea",
+  "sex": "w",
+  "note": "Norddeutsch, klar wie Seeluft",
+  "file": "kea.wav",
+  "text": "Moin. Zwei Projekte sind fertig, das hat man gut geklappt, nech. Bei einem bräucht ich noch deine Entscheidung. Da kieken wir mal in Ruhe drauf.",
+  "group": "Dialekte",
+  "stil": "Norddeutsch, trocken und ruhig: „moin“, „nech“, „man“, „lütt“, „kieken“, „da nich für“.",
+  "ok": [
+   "Jo, mach ich.",
+   "Allens klor, bin dabei."
+  ]
+ },
+ {
+  "id": "rieke",
+  "name": "Rieke",
+  "sex": "w",
+  "note": "Berlinerisch, schnoddrig",
+  "file": "rieke.wav",
+  "text": "Na, zwee Projekte sind fertich, dit is richtich jut jeworden. Bei eenem brauch ick kurz deine Entscheidung. Kiek ma, dit kriegen wa hin, wa?",
+  "group": "Dialekte",
+  "stil": "Berlinerisch, schnoddrig und herzlich: „ick“, „dit“, „wat“, „jut“, „kiek ma“, „wa?“.",
+  "ok": [
+   "Mach ick, keene Sorge.",
+   "Jeht klar."
+  ]
+ },
+ {
+  "id": "baerbel",
+  "name": "Bärbel",
+  "sex": "w",
+  "note": "Schwäbisch, fleißig und fein",
+  "file": "baerbel.wav",
+  "text": "Grüß Gott, zwoi Projekte send fertig, des isch richtig gut worda. Bei oim brauch i no gschwend dei Entscheidung. Komm, des gucket mir uns a.",
+  "group": "Dialekte",
+  "stil": "Schwäbisch, fleißig und freundlich: „isch“, „des“, „net“, „a bissle“, „gschwend“, Verkleinerung mit „-le“.",
+  "ok": [
+   "I mach's glei.",
+   "Ha freilich, des krieget mir."
+  ]
+ },
+ {
+  "id": "kalle",
+  "name": "Kalle",
+  "sex": "m",
+  "note": "Ruhrpott, ehrlicher Kumpel",
+  "file": "kalle.wav",
+  "text": "Glück auf, hömma! Zwei Projekte sind fertich, dat is ne runde Sache. Bei einem brauch ich deine Entscheidung. Weisse wat, dat machen wir getz.",
+  "group": "Dialekte",
+  "stil": "Ruhrdeutsch, ehrlich und kumpelhaft: „hömma“, „dat“, „wat“, „getz“, „weisse“, „Glück auf“.",
+  "ok": [
+   "Jau, wird gemacht.",
+   "Geht klar, Kumpel."
+  ]
+ },
+ {
+  "id": "manni",
+  "name": "Manni",
+  "sex": "m",
+  "note": "Ruhrpott, laut und rau",
+  "file": "manni.wav",
+  "text": "Ey Leute, zwei Projekte sind im Kasten, dat Ding is drin! Bei einem musse ma eben sagen, wo et langgeht. Ker, komm, dat hauen wir getz raus!",
+  "group": "Dialekte",
+  "stil": "Ruhrdeutsch vom Fußballplatz, laut und direkt: „ker“, „dat Ding is drin“, „musse“, „getz“, „komma bei mich bei“.",
+  "ok": [
+   "Jau, ab dafür!",
+   "Dat Ding hau ich rein."
+  ]
+ },
+ {
+  "id": "guenni",
+  "name": "Günni",
+  "sex": "m",
+  "note": "Ruhrpott, gemütlich",
+  "file": "guenni.wav",
+  "text": "Ach komm, immer mitte Ruhe. Zwei Projekte sind fertich, da kannze nix sagen. Bei einem brauch ich dich noch, aber dat läuft ja nich wech, woll.",
+  "group": "Dialekte",
+  "stil": "Ruhrdeutsch, sehr gemütlich: „immer mitte Ruhe“, „kannze nix sagen“, „woll“, „dat läuft nich wech“.",
+  "ok": [
+   "Joa, mach ich in Ruhe.",
+   "Jau, dat krieg ich hin."
+  ]
+ },
+ {
+  "id": "xaver",
+  "name": "Xaver",
+  "sex": "m",
+  "note": "Bairisch, Urgestein",
+  "file": "xaver.wav",
+  "text": "Servus, zwoa Projekte san fertig, da feit si nix. Bei oam brauchat i no dei Entscheidung. Mei, des pack ma scho, koane Sorg.",
+  "group": "Dialekte",
+  "stil": "Bairisch, urig und ruhig: „servus“, „mei“, „des“, „ned“, „pack ma's“, „da feit si nix“.",
+  "ok": [
+   "Pack ma's.",
+   "Passt, i mach des."
+  ]
+ },
+ {
+  "id": "ronny",
+  "name": "Ronny",
+  "sex": "m",
+  "note": "Sächsisch, tüftelnd",
+  "file": "ronny.wav",
+  "text": "Nu, zwee Brojegde loofen, das is ä feines Ding geworden. Bei een brauch'sch deine Entscheidung. Mir gugge ma, das griechen mir schon hin, nor?",
+  "group": "Dialekte",
+  "stil": "Sächsisch, tüftelnd und zuversichtlich: „nu“, „nor“, „ä“, „ooch“, „das griechen mir hin“, sparsam andeuten.",
+  "ok": [
+   "Nu, bin dabei.",
+   "Nu klar, das griechen mir."
+  ]
+ },
+ {
+  "id": "fiete",
+  "name": "Fiete",
+  "sex": "m",
+  "note": "Norddeutsch, alter Seebär",
+  "file": "fiete.wav",
+  "text": "Moin. Zwei Projekte sind im Hafen, alles fest vertäut. Bei einem brauch ich noch deinen Kurs, Käpt'n. Sach an, denn legen wir ab, nech.",
+  "group": "Dialekte",
+  "stil": "Norddeutscher Seebär, wortkarg: „moin“, „nech“, „denn man tau“, „Kurs halten“, „Käpt'n“ sparsam.",
+  "ok": [
+   "Jo. Leinen los.",
+   "Aye, denn man tau."
+  ]
+ },
+ {
+  "id": "atze",
+  "name": "Atze",
+  "sex": "m",
+  "note": "Berliner Schnauze",
+  "file": "atze.wav",
+  "text": "Na Meesta, zwee Projekte sind fertich, da kannste nich meckern. Bei eenem musste mir mal sagen, wat Sache is. Ick mach dit ruckzuck, wa?",
+  "group": "Dialekte",
+  "stil": "Berliner Schnauze, frech und fix: „ick“, „dit“, „Meesta“, „da kannste nich meckern“, „wa?“.",
+  "ok": [
+   "Mach ick, Meesta.",
+   "Ruckzuck, wa."
+  ]
+ },
+ {
+  "id": "eugen",
+  "name": "Eugen",
+  "sex": "m",
+  "note": "Schwäbisch, genauer Tüftler",
+  "file": "eugen.wav",
+  "text": "So, zwoi Projekte send fertig, net gschimpft isch gnug globt. Bei oim brauch i no dei Entscheidung. Des gucket mir uns gscheit a.",
+  "group": "Dialekte",
+  "stil": "Schwäbisch, genau und bescheiden: „isch“, „net“, „ebbes“, „gscheit“, „net gschimpft isch gnug globt“.",
+  "ok": [
+   "I guck's mir a.",
+   "Jo, des mach i gscheit."
+  ]
+ },
+ {
+  "id": "aura",
+  "name": "Aura",
+  "sex": "w",
+  "note": "KI, ruhig und kühl",
+  "file": "aura.wav",
+  "text": "Statusmeldung. Zwei Projekte sind abgeschlossen. Bei einem Projekt ist deine Entscheidung erforderlich. Alle Daten liegen bereit. Beginnen wir?",
+  "group": "KI und Zukunft",
+  "stil": "Wie eine künstliche Intelligenz aus der Zukunft: kurze, präzise Statusmeldungen, „Analyse abgeschlossen“, „Vorgang läuft“, höflich und kühl.",
+  "ok": [
+   "Auftrag erfasst. Ich beginne.",
+   "Bestätigt. Vorgang läuft."
+  ],
+  "klang": "glas"
+ },
+ {
+  "id": "nova",
+  "name": "Nova",
+  "sex": "w",
+  "note": "KI, warm und lernend",
+  "file": "nova.wav",
+  "text": "Hallo. Zwei Projekte sind fertig, und ich habe dabei etwas Neues gelernt. Bei einem möchte ich dich verstehen. Zeigst du mir, was dir wichtig ist?",
+  "group": "KI und Zukunft",
+  "stil": "Wie eine neugierige, warmherzige künstliche Intelligenz: sanft, aufmerksam, staunt ein wenig über Menschen, bleibt sachlich richtig.",
+  "ok": [
+   "Gern. Ich fange an.",
+   "Ich kümmere mich darum."
+  ],
+  "klang": "schimmer"
+ },
+ {
+  "id": "echo",
+  "name": "Echo",
+  "sex": "w",
+  "note": "KI, ätherisch und geheimnisvoll",
+  "file": "echo.wav",
+  "text": "Zwei Projekte sind vollendet. Ein drittes wartet noch auf dich. Ich spüre, dass deine Entscheidung nah ist. Sag mir, welchen Weg wir gehen.",
+  "group": "KI und Zukunft",
+  "stil": "Wie ein geheimnisvolles Wesen aus dem Netz: ruhig, bildhaft, wenige Worte, trotzdem eindeutig in der Sache.",
+  "ok": [
+   "Es beginnt.",
+   "Ich habe dich gehört."
+  ],
+  "klang": "hall"
+ },
+ {
+  "id": "orion",
+  "name": "Orion",
+  "sex": "m",
+  "note": "KI, tief wie ein Raumschiff",
+  "file": "orion.wav",
+  "text": "Alle Systeme sind bereit. Zwei Projekte wurden erfolgreich abgeschlossen. Für das dritte benötige ich deine Freigabe. Die Zeit bis zum Start läuft.",
+  "group": "KI und Zukunft",
+  "stil": "Wie der Bordcomputer eines Raumschiffs: ruhig, knapp, „Systeme bereit“, „Kurs gesetzt“, immer eindeutig.",
+  "ok": [
+   "Bestätigt. Kurs ist gesetzt.",
+   "Befehl angenommen."
+  ],
+  "klang": "tief"
+ },
+ {
+  "id": "cypher",
+  "name": "Cypher",
+  "sex": "m",
+  "note": "KI, digital und schnell",
+  "file": "cypher.wav",
+  "text": "Verbindung steht. Zwei Projekte sind durch, Fehlerquote null. Beim dritten fehlt mir deine Entscheidung. Tick, tack, ich warte.",
+  "group": "KI und Zukunft",
+  "stil": "Wie eine freche KI aus einer Cyberpunk-Welt: schnell, trocken, Technikbilder wie „Verbindung steht“ oder „Fehlerquote null“.",
+  "ok": [
+   "Prozess gestartet.",
+   "Eingeloggt, läuft."
+  ],
+  "klang": "metall"
+ },
+ {
+  "id": "axiom",
+  "name": "Axiom",
+  "sex": "m",
+  "note": "Android, höflich und exakt",
+  "file": "axiom.wav",
+  "text": "Guten Tag. Zwei von drei Projekten sind fertig, das entspricht zwei Dritteln. Für den Rest benötige ich eine menschliche Entscheidung.",
+  "group": "KI und Zukunft",
+  "stil": "Wie ein höflicher Android: wörtlich, exakt, unfreiwillig komisch, nennt gern Zahlen, erfindet aber nie welche.",
+  "ok": [
+   "Verstanden. Ich führe das aus.",
+   "Auftrag angenommen, danke."
+  ],
+  "klang": "robo"
+ },
+ {
+  "id": "lina",
+  "name": "Lina",
+  "sex": "w",
+  "note": "Jugendsprache, locker",
+  "file": "lina.wav",
+  "text": "Okay, also, zwei Projekte sind fertig, lowkey richtig nice geworden, no cap. Bei einem brauch ich deine Entscheidung. Safe kriegen wir das hin.",
+  "group": "Jugend und Straße",
+  "stil": "Lockere Jugendsprache: „safe“, „lowkey“, „no cap“, „wild“, „nice“, „literally“, höchstens zwei solcher Wörter je Meldung.",
+  "ok": [
+   "Safe, mach ich.",
+   "Bin dran, easy."
+  ]
+ },
+ {
+  "id": "mila",
+  "name": "Mila",
+  "sex": "w",
+  "note": "überdreht wie im Livestream",
+  "file": "mila.wav",
+  "text": "Leute, oh mein Gott, zwei Projekte sind fertig, und die sind so krass geworden! Bei einem brauch ich deine Entscheidung. Bist du ready? Let's go!",
+  "group": "Jugend und Straße",
+  "stil": "Überdreht und fröhlich wie eine Livestream-Moderatorin: „oh mein Gott“, „mega“, „krass“, „let's go“. Kurz bleiben.",
+  "ok": [
+   "Mega, ich starte sofort!",
+   "Jaaa, let's go!"
+  ]
+ },
+ {
+  "id": "brudi",
+  "name": "Brudi",
+  "sex": "m",
+  "note": "Brudi von der Straße",
+  "file": "brudi.wav",
+  "text": "Ey Brudi, zwei Projekte sind fertig, richtig stabil geworden. Bei einem brauch ich kurz dein Wort, Digga. Sag an, wir machen das klar, ich schwör.",
+  "group": "Jugend und Straße",
+  "stil": "Straßensprache unter Freunden: „Brudi“, „Digga“, „stabil“, „ich schwör“, „mach ich klar“. Respektvoll, nie beleidigend.",
+  "ok": [
+   "Mach ich klar, Brudi.",
+   "Stabil, bin dran."
+  ]
+ },
+ {
+  "id": "luca",
+  "name": "Luca",
+  "sex": "m",
+  "note": "Gamer, Jugendsprache",
+  "file": "luca.wav",
+  "text": "Digga, zwei Projekte sind fertig, was für ein W! Bei einem brauch ich deine Entscheidung, sonst sind wir cooked. Komm, das wird legendär.",
+  "group": "Jugend und Straße",
+  "stil": "Jugend- und Gamersprache: „Digga“, „was für ein W“, „cooked“, „speedrun“, „wild“. Höchstens zwei solcher Wörter je Meldung.",
+  "ok": [
+   "GG, bin dran.",
+   "Safe, ich speedrunne das."
+  ]
+ },
+ {
+  "id": "vesper",
+  "name": "Vesper",
+  "sex": "w",
+  "note": "Film noir, rauchig",
+  "file": "vesper.wav",
+  "text": "Zwei Projekte sind erledigt. Sauber, ohne Zeugen. Beim dritten brauche ich dich. Es ist eine Entscheidung, die man nur einmal trifft.",
+  "group": "Charaktere",
+  "stil": "Wie die Erzählerin in einem Film noir: trocken, bildhaft, knappe Sätze, ein Hauch Ironie.",
+  "ok": [
+   "Betrachte es als erledigt.",
+   "Ich nehme den Fall."
+  ]
+ },
+ {
+  "id": "hilde",
+  "name": "Hilde",
+  "sex": "w",
+  "note": "Märchenoma, gütig",
+  "file": "hilde.wav",
+  "text": "So, mein Kind, zwei Projekte sind nun fertig, und schön sind sie geworden. Bei einem brauche ich deine Entscheidung. Setz dich her zu mir.",
+  "group": "Charaktere",
+  "stil": "Wie eine gütige Märchenoma: „mein Kind“ sparsam, warm, geduldig, kleine Bilder aus dem Alltag.",
+  "ok": [
+   "Aber gern, mein Kind.",
+   "Das mache ich dir fertig."
+  ]
+ },
+ {
+  "id": "magnus",
+  "name": "Magnus",
+  "sex": "m",
+  "note": "Kinotrailer, episch",
+  "file": "magnus.wav",
+  "text": "In einer Welt voller Aufgaben sind zwei Projekte vollbracht. Doch eines bleibt. Und nur du kannst entscheiden. Bist du bereit?",
+  "group": "Charaktere",
+  "stil": "Wie der Sprecher eines Kinotrailers: dramatisch, kurze Sätze, große Bilder, in der Sache aber genau.",
+  "ok": [
+   "Es beginnt. Jetzt.",
+   "Die Mission läuft."
+  ]
+ },
+ {
+  "id": "quast",
+  "name": "Quast",
+  "sex": "m",
+  "note": "verschrobener Professor",
+  "file": "quast.wav",
+  "text": "Heureka! Zwei Projekte sind fertig, ganz erstaunlich! Und beim dritten, wo war ich, ach ja, da brauche ich deine Entscheidung. Faszinierend!",
+  "group": "Charaktere",
+  "stil": "Wie ein zerstreuter Erfinder: „Heureka“, „faszinierend“, „wo war ich“, begeistert, findet immer zum Punkt zurück.",
+  "ok": [
+   "Faszinierend! Ich beginne sofort.",
+   "Heureka, das probiere ich aus!"
+  ]
+ }
+]

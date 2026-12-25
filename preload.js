@@ -79,6 +79,7 @@ contextBridge.exposeInMainWorld('deck', {
   duck: (ms, hush) => ipcRenderer.invoke('speech:duck', ms, hush),
   say: (text, voice) => ipcRenderer.invoke('speech:say', text, voice),
   saySample: (id) => ipcRenderer.invoke('speech:sample', id),
+  sayKey: (k) => ipcRenderer.invoke('speech:key', k),
   sayStatus: () => ipcRenderer.invoke('speech:status'),
   imgThumb: (p) => ipcRenderer.invoke('img:thumb', p),
   clipFiles: () => ipcRenderer.invoke('clip:files'),
