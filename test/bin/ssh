@@ -41,6 +41,7 @@ rl.on('line', (l) => {
   if (p === '/calls/jobs') { const c = { id: 'anruf-' + (D.calls.length + 1), mode: b.mode, direction: 'outbound', status: b.mode === 'self' ? 'queued' : 'connected', task_status: 'prepared', contact: D.contacts.find((x) => x.id === b.contact_id)?.document || { name: b.direct_phone, phone: b.direct_phone }, instruction: b.instruction || '', result: b.mode === 'self' ? {} : { connected_at: at(0) }, duration: 0, created_at: at(0) }; D.calls.unshift(c); return yes(c); }
   if (p.endsWith('/stop')) { const c = D.calls.find((x) => x.id === k); c.status = 'completed'; return yes({ requested: true }); }
   if (p.endsWith('/request')) { D.calls.find((x) => x.id === k).task_status = b.done ? 'done' : 'open'; return yes({}); }
+  if (p === '/calls/contacts') { const c = { id: 'kontakt-frei' + D.contacts.length, revision: 1, document: b }; D.contacts.push(c); return yes(c); }
   if (p.startsWith('/calls/contacts/')) { const c = D.contacts.find((x) => x.id === k); c.document = b.contact; c.revision++; return yes(c); }
   if (p === '/calls/inbound') { D.inbound = { revision: b.revision + 1, settings: b.settings }; return yes(D.inbound); }
   if (p.startsWith('/calls/profiles/')) { D.profiles[0] = { id: k, revision: b.revision + 1, ...b.profile }; return yes(D.profiles[0]); }

@@ -124,6 +124,7 @@ def plan(p):
         steps = [('fragen', F if 'MEHR' in p else F[:1]), ('say', 'Alles notiert.')]; return
     if 'DATEIFRAGE' in p: steps = [('datei', ['Create file', 'neu.txt', ['1 Erste Zeile', '2 Zweite Zeile']]), ('say', 'Datei angelegt.')]; return
     if 'ERLAUBNIS' in p: steps = [('ask', 'Bash', dict(command='rm -r ./build', description='Alten Build-Ordner löschen')), ('say', 'Der Build-Ordner ist weg.')]
+    elif 'DAUERT' in p: steps = [tool('Read', dict(file_path='/x/plan.md'), 5), ('say', 'Erledigt: ' + p.strip())]
     elif 'LANGE' in p: steps = [tool('Read', dict(file_path='/x/plan.md'), 9), ('say', 'Lange Arbeit abgeschlossen.')]
     elif 'SERVER' in p: # abgelöst wie beim Original: eigene Sitzung, Elternprozess weg, Herkunft nur noch in der Umgebung
         import subprocess; port = p.split()[-1]

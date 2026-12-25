@@ -15,13 +15,17 @@ function score(q, name) {
 // („Nichts bestellen“) trifft das zu Unrecht: dort steht dasselbe in anderen Worten. Echte Bestellwünsche bleiben gesperrt.
 const fair = (t) => String(t || '').replace(/[^.!?\n]+/g, (s) => (/^\s*(?:bitte\s+)?(?:nichts|nie|niemals|keine?n?)\s/i.test(s) && !/(?<!\p{L})(aber|sondern|außer|nur|erst|ohne|bevor|bis)(?!\p{L})/iu.test(s) ? s.replace(/(?<!\p{L})bestellen(?!\p{L})/giu, 'in Auftrag geben').replace(/(?<!\p{L})bestellungen(?!\p{L})/giu, 'Aufträge').replace(/(?<!\p{L})kaufen(?!\p{L})/giu, 'erwerben') : s));
 const trade = (t) => /(?<!\p{L})(bestell|kauf)\p{L}*/iu.test(t), TRADE = 'Anrufe mit „bestellen“ oder „kaufen“ im Text nimmt der Telefonassistent nicht an. Er darf nichts bestellen und nichts kaufen. Geht es um etwas anderes, beschreibe es ohne diese Wörter.';
-module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, strict = () => false }) {
+module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, strict = () => false, sign = () => '', own = () => ({}) }) {
   const watch = new Map(), line = [], DRAFTS = path.join(dir, 'entwuerfe.json'); let timer = 0, last = null; let drafts = []; try { drafts = JSON.parse(fs.readFileSync(DRAFTS, 'utf8')); } catch {} const keep = () => { try { fs.writeFileSync(DRAFTS, JSON.stringify(drafts), { mode: 0o600 }); } catch {} };
   const get = async (p, q) => { const r = await ask('GET', p, null, q); if (r.error) throw new Error(r.status === 404 && /whatsapp\/chat/.test(p) ? 'Der TARVI-Server braucht für WhatsApp noch das Update.' : r.error); return r.body; }, post = async (p, b) => { const r = await ask('POST', p, b); if (r.error) throw Object.assign(new Error(r.error), { status: r.status }); return r.body; };
   for (const d of drafts) if (d.kind === 'call' && d.state === 'wartet') { d.goal = fair(d.goal); d.text = fair(d.text); }
   const say = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' oder ' + l.at(-1) : l[0]);
+  // Die Leitung selbst: Ihre Nummer trägt nur sie in TermDeck ein. Anrufe dorthin brauchen keine Freigabe
+  const mine = (phone) => { const n = digits(own().phone); return n.length >= 9 && digits(phone) === n; }, ME = /^(mich|mir|ich|leitung|die leitung|chef|chefin|boss|mich selbst)$/i;
+  const OWN = 'Du rufst deinen Auftraggeber selbst an. Frag nicht nach dem Einverständnis, diese Anrufe sind so eingerichtet. Sag in einem kurzen Satz, dass eine Zusammenfassung gespeichert wird, und richte dann direkt aus, worum es geht.\n\n', forMe = (phone, t) => (mine(phone) ? OWN + t : t);
+  const today = () => drafts.filter((d) => d.direct && Date.now() - d.at < 864e5).length, awakeNow = () => { const h = new Date(process.env.TERMDECK_JETZT || Date.now()).getHours(); return h >= 7 && h < 22; };
   async function find(name, wa) {
-    const q = String(name || '').trim(); if (!q) throw new Error('Wen meinst du?'); const O = await get('/calls/overview'), L = [];
+    let q = String(name || '').trim(); if (!q) throw new Error('Wen meinst du?'); if (ME.test(q)) { if (!own().phone) throw new Error('Deine eigene Nummer fehlt noch. Trage sie beim Stift über der Kugel ein.'); q = own().phone; } const O = await get('/calls/overview'), L = [];
     if (/^\+?[\d ()/-]{6,}$/.test(q)) { const c = O.contacts.find((x) => digits(x.document.phone) === digits(q)); if (c) return { id: c.id, name: c.document.name, phone: c.document.phone, sure: true }; if (wa) return { name: q, phone: q, sure: true }; throw new Error('Der Assistent ruft nur gespeicherte Kontakte an. Lege die Nummer zuerst als Kontakt an.'); }
     for (const c of O.contacts) { const d = c.document, s = Math.max(score(q, d.name), ...[...(d.aliases || []), d.relation].filter(Boolean).map((a) => (score(q, a) >= 80 ? 95 : 0)), d.company ? Math.min(70, score(q, d.company)) : 0); if (s) L.push({ s, id: c.id, name: d.name, phone: d.phone }); }
     if (wa) for (const c of (await get('/whatsapp/chats')).chats) { if (c.contact_id) continue; const s = score(q, c.name); if (s) L.push({ s, chat: c.id, name: c.name, phone: c.phone }); }
@@ -30,7 +34,7 @@ module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, str
   }
   async function call({ to, id, text, voice }) {
     const c = id ? { id, name: to } : await find(to), O = await get('/calls/overview'), V = await voices(), v = voice && V.map((x) => ({ x, s: score(voice, x.name) })).filter((y) => y.s >= 50).sort((a, b) => b.s - a.s)[0]?.x; if (!String(text || '').trim()) throw new Error(`Was soll ich mit ${c.name} klären?`);
-    const job = { c, body: { request_id: crypto.randomUUID(), mode: 'tarvi', contact_id: c.id, instruction: String(text).trim().slice(0, 2000), ...(v ? { voice: 'deck:' + v.id } : {}) } };
+    const job = { c, body: { request_id: crypto.randomUUID(), mode: 'tarvi', contact_id: c.id, instruction: forMe(c.phone, String(text).trim()).slice(0, 2000), ...(v ? { voice: 'deck:' + v.id } : {}) } };
     if (watch.size || O.calls.some((x) => LIVE.includes(x.status))) { line.push(job); look(); return { ok: true, queued: true, text: `Es läuft noch ein Gespräch. Danach ist ${c.name} dran.` }; } return begin(job);
   }
   // Eine Kennung je Versuch: Nach einer klaren Ablehnung wurde nicht gewählt, der nächste Klick braucht eine neue. Blieb die Antwort
@@ -48,8 +52,10 @@ module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, str
     for (const [k, w] of watch) { const c = O.calls.find((x) => x.id === k); if (!c) { if (Date.now() - w.at > 30e3) { watch.delete(k); finish(w.d, null, `Zum Anruf bei ${w.name} gibt es kein Ergebnis, der Eintrag ist nicht mehr da.`); } continue; } if (LIVE.includes(c.status)) continue; w.end ||= Date.now(); if (c.status === 'completed' && !c.result?.protocol && c.result?.protocol_state !== 'failed' && Date.now() - w.end < 45e3) continue; watch.delete(k); last = { k, name: w.name, text: outcome(c, w.name) }; finish(w.d, c, last.text); send({ a: 'call-done', k, name: w.name, text: last.text }); }
     if (!watch.size && line.length && !O.calls.some((x) => LIVE.includes(x.status))) { const j = line.shift(); try { await begin(j); } catch (e) { if (j.d) { j.d.state = 'wartet'; keep(); send({ a: 'draft', ...j.d }); } send({ a: 'call-done', name: j.c.name, text: `Der Anruf bei ${j.c.name} ließ sich nicht starten. ${e.message}` }); } }
   }
+  // Was über die Zentrale oder von einer Kraft geschrieben ist, trägt dieselbe Kennzeichnung wie in TARVI. Selbst Getipptes im Chat nicht
+  const marked = (t) => { const x = String(t).trim(), m = sign(); return !m || x.endsWith(m) ? x : `${x}\n\n${m}`; };
   async function wa({ to, id, chat, phone, text, draft }) {
-    if (!String(text || '').trim()) throw new Error('Was soll ich schreiben?'); const c = id || chat || phone ? { id, chat, phone, name: to } : await find(to, true), k = c.chat || (await post('/whatsapp/chat/start', c.id ? { contact_id: c.id } : { phone: c.phone })).id, { op } = await post('/whatsapp/chat/send', { chat: k, text: String(text).trim() });
+    if (!String(text || '').trim()) throw new Error('Was soll ich schreiben?'); const c = id || chat || phone ? { id, chat, phone, name: to } : await find(to, true), k = c.chat || (await post('/whatsapp/chat/start', c.id ? { contact_id: c.id } : { phone: c.phone })).id, { op } = await post('/whatsapp/chat/send', { chat: k, text: marked(text) });
     for (let i = 0; i < 16; i++) { await new Promise((r) => setTimeout(r, i < 4 ? 250 : 700)); const w = (await get('/whatsapp/chat', { chat: k, limit: 1 })).waiting.find((x) => x.id === op); if (!w) { if (draft) drop(draft); return { ok: true, text: `Die Nachricht an ${c.name} ist raus.` }; } if (['failed', 'unclear'].includes(w.status)) throw new Error(w.status === 'unclear' ? `Bei der Nachricht an ${c.name} ist unklar, ob sie ankam. Bitte am Handy nachsehen.` : `Die Nachricht an ${c.name} ging nicht raus. ${w.error || ''}`); }
     return { ok: true, text: `Die Nachricht an ${c.name} wartet noch auf die WhatsApp-Verbindung.` };
   }
@@ -62,24 +68,42 @@ module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, str
     return { ok: true, items, text: `${one ? '' : `${sum === 1 ? 'Eine neue Nachricht' : `${sum} neue Nachrichten`}${l.length > 1 ? ` in ${l.length} Chats` : ''}.\n`}${t}${l.length > max ? `\nDazu Neues in ${l.length - max} weiteren Chats.` : ''}` };
   }
   async function result({ to } = {}) { const O = await get('/calls/overview'), c = to ? await find(to) : null, j = O.calls.find((x) => !LIVE.includes(x.status) && (!c || x.contact_id === c.id || digits(x.contact.phone) === digits(c.phone))); if (!j) return { ok: true, text: c ? `Mit ${c.name} gibt es noch kein Gespräch.` : 'Es gibt noch keine Gespräche.' }; return { ok: true, id: j.id, text: outcome(j, j.inbound_request?.name || j.contact.name || j.contact.phone) }; }
+  const shown = (d) => (d.kind || !sign() ? d : { ...d, sign: sign() });
   const drop = (k) => { const d = drafts.find((x) => x.id === k); if (d?.kind === 'call') { if (d.state === 'wartet') { d.state = 'abgelehnt'; keep(); } } else { drafts = drafts.filter((x) => x.id !== k); keep(); } return { ok: true }; };
   // ---------- Anrufvorschläge: Eine Kraft schlägt vor, die Leitung gibt genau diesen einen Anruf frei, dann erst wählt der Assistent ----------
   const HOLD = 3 * 864e5, isOpen = (d) => !d.kind || (d.state === 'wartet' && Date.now() - d.at < HOLD);
-  // Wen darf eine Kraft vorschlagen? Bisher nur gespeicherte Kontakte. Sollen freie Nummern dazukommen, ist das die einzige Stelle zum Vorschlagen
-  // (go() vergleicht die Nummer vor dem Wählen noch einmal und braucht dann denselben Fall)
-  async function callee(q) { const c = await find(q); if (!c.id || !c.phone) throw new Error('Vorschlagen kannst du nur Anrufe bei gespeicherten Kontakten.'); if (!c.sure) throw Object.assign(new Error(`Meinst du ${c.name}? Nenne den Kontakt genau so, wie er gespeichert ist.`), { choose: [c.name] }); return c; }
+  // Wen darf eine Kraft vorschlagen? Gespeicherte Kontakte und Nummern, die ihr die Leitung nennt („Name, 0201 …“ oder nur die Nummer).
+  // Eine neue Nummer ist im Vorschlag gekennzeichnet; als Kontakt angelegt wird sie erst nach dem Ja (go)
+  const NUM = /^(.*?)[\s,;:(]*((?:\+|00?)[1-9][\d ()/.-]{4,24})$/s, BAD = /^(?:49)?(?:900|901|902|903|904|905|137|138|180|181|118|190|700|11\d|19222)/;
+  function fresh(q) {
+    const m = NUM.exec(String(q || '').trim()); if (!m) return null; const n = digits(m[2].replace(/\(0\)/, '')), name = m[1].replace(/[\s,;:(]+$/, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (BAD.test(n)) throw new Error('Sonder-, Auskunfts- und Notrufnummern ruft der Assistent nicht an.'); if (n.length < 9 || n.length > 15) throw new Error('Diese Telefonnummer ist nicht vollständig. Lass sie dir noch einmal nennen.');
+    if (strict() && !n.startsWith('49')) throw new Error('Der Assistent ruft nur deutsche Festnetz- und Handynummern an.'); return { name, phone: '+' + n };
+  }
+  async function callee(q) {
+    if (ME.test(String(q || '').trim()) && own().phone) q = `${own().name || 'Leitung'}, ${own().phone}`;
+    const f = fresh(q); if (f) { const x = (await get('/calls/overview')).contacts.find((y) => digits(y.document.phone) === digits(f.phone)); return x ? { id: x.id, name: x.document.name, phone: x.document.phone, sure: true } : { name: f.name || f.phone, phone: f.phone, sure: true, neu: true }; }
+    const c = await find(q); if (!c.id || !c.phone) throw new Error('Diese Nummer habe ich nicht verstanden. Nenne sie mit Vorwahl, zum Beispiel „Name, 0201 123456“.'); if (!c.sure) throw Object.assign(new Error(`Meinst du ${c.name}? Nenne den Kontakt genau so, wie er gespeichert ist.`), { choose: [c.name] }); return c;
+  }
   async function propose(who, q) {
     const goal = fair(q.ziel).trim().slice(0, 300), t = fair(q.text).trim().slice(0, 1600); if (!goal || !t) return { error: 'Es fehlt etwas. So geht es: anruf "NAME" "ZIEL" "WAS GEFRAGT ODER GESAGT WERDEN SOLL"' }; if (strict() && trade(`${goal} ${t}`)) return { error: TRADE }; const c = await callee(q.an);
-    if (drafts.filter((d) => d.kind === 'call' && isOpen(d)).length >= 10) return { error: 'Es liegen schon zehn Anrufvorschläge bei der Leitung. Warte, bis sie entschieden hat.' }; if (drafts.some((d) => d.kind === 'call' && isOpen(d) && d.cid === c.id)) return { error: `Für ${c.name} liegt schon ein Anrufvorschlag bei der Leitung.` };
-    const d = { id: crypto.randomUUID(), kind: 'call', state: 'wartet', to: c.name, cid: c.id, phone: c.phone, goal, text: t, by: who, key: q.key, at: Date.now() }; const old = drafts.filter((x) => x.kind === 'call' && !isOpen(x) && !['läuft', 'reihe', 'los'].includes(x.state)).slice(0, -30); drafts = [...drafts.filter((x) => !old.includes(x)), d]; keep(); send({ a: 'draft', ...d });
+    if (drafts.filter((d) => d.kind === 'call' && isOpen(d)).length >= 10) return { error: 'Es liegen schon zehn Anrufvorschläge bei der Leitung. Warte, bis sie entschieden hat.' }; if (drafts.some((d) => d.kind === 'call' && isOpen(d) && digits(d.phone) === digits(c.phone))) return { error: `Für ${c.name} liegt schon ein Anrufvorschlag bei der Leitung.` };
+    const d = { id: crypto.randomUUID(), kind: 'call', state: 'wartet', to: c.name, cid: c.id, phone: c.phone, neu: c.neu, goal, text: t, by: who, key: q.key, at: Date.now() }; const old = drafts.filter((x) => x.kind === 'call' && !isOpen(x) && !['läuft', 'reihe', 'los'].includes(x.state)).slice(0, -30); drafts = [...drafts.filter((x) => !old.includes(x)), d]; keep();
+    if (mine(d.phone) && awakeNow() && today() < 10) { // Anruf bei der Leitung selbst: wählt sofort
+      d.direct = true; let r; try { r = await go({ id: d.id }); } catch (e) { r = { error: e.message }; } if (r.error) { if (isOpen(d)) d.state = 'verfallen'; keep(); return { error: `Der Anruf ließ sich nicht starten. ${r.error}` }; }
+      send({ a: 'own-call', by: who, goal, queued: !!r.queued }); return { text: r.queued ? 'Es läuft noch ein Gespräch. Danach wird die Leitung sofort angerufen. Das Ergebnis bekommst du von selbst.' : 'Die Leitung wird jetzt angerufen, dafür war keine Freigabe nötig. Das Ergebnis bekommst du von selbst.' };
+    }
+    send({ a: 'draft', ...d });
     return { text: `Der Anruf bei ${c.name} liegt der Leitung zur Freigabe vor. Angerufen wird erst nach ihrem Ja. Das Ergebnis bekommst du danach von selbst.` };
   }
   async function go({ id, text }) {
     const d = drafts.find((x) => x.id === id && x.kind === 'call'); if (!d || !isOpen(d)) return { error: d ? { läuft: 'Dieser Anruf läuft schon.', reihe: 'Dieser Anruf ist schon vorgemerkt.', los: 'Dieser Anruf startet gerade.' }[d.state] || 'Dieser Vorschlag gilt nicht mehr.' : 'Diesen Vorschlag gibt es nicht mehr.' };
     d.state = 'los'; // gilt sofort: Ein zweiter Klick löst keinen zweiten Anruf aus
     try {
-      const O = await get('/calls/overview'), c = O.contacts.find((x) => x.id === d.cid); if (!c || digits(c.document.phone) !== digits(d.phone)) { d.state = 'verfallen'; keep(); return { error: `Der Kontakt ${d.to} wurde seitdem geändert. Lass den Anruf neu vorschlagen.` }; }
-      const t = fair(text).trim().slice(0, 1600) || d.text; if (strict() && trade(`${d.goal} ${t}`)) { d.state = 'wartet'; return { error: TRADE }; } d.text = t; const job = { c: { id: d.cid, name: d.to }, d, body: { request_id: d.id, mode: 'tarvi', contact_id: d.cid, instruction: `Ziel: ${d.goal}\n\n${t}` } };
+      const O = await get('/calls/overview'), c = O.contacts.find((x) => (d.neu ? digits(x.document.phone) === digits(d.phone) : x.id === d.cid)); if (d.neu ? false : !c || digits(c.document.phone) !== digits(d.phone)) { d.state = 'verfallen'; keep(); return { error: `Der Kontakt ${d.to} wurde seitdem geändert. Lass den Anruf neu vorschlagen.` }; }
+      const t = fair(text).trim().slice(0, 1600) || d.text; if (strict() && trade(`${d.goal} ${t}`)) { d.state = 'wartet'; return { error: TRADE }; } d.text = t;
+      if (d.neu) { d.cid = c ? c.id : (await post('/calls/contacts', { name: d.to === d.phone ? `Nummer ${d.phone}` : d.to, phone: d.phone })).id; delete d.neu; keep(); } // erst jetzt, nach dem Ja
+      const job = { c: { id: d.cid, name: d.to }, d, body: { request_id: d.id, mode: 'tarvi', contact_id: d.cid, instruction: forMe(d.phone, `Ziel: ${d.goal}\n\n${t}`) } };
       if (watch.size || line.length || O.calls.some((x) => LIVE.includes(x.status))) { d.state = 'reihe'; keep(); line.push(job); look(); return { ok: true, queued: true, text: `Es läuft noch ein Gespräch. Danach ist ${d.to} dran.` }; } return await begin(job);
     } catch (e) { d.state = 'wartet'; keep(); throw e; }
   }
@@ -90,13 +114,13 @@ module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, str
   }
   // Nach einem Neustart: laufende Anrufe weiter verfolgen. Vorgemerkte wählt nichts von selbst, sie warten wieder auf die Freigabe
   for (const d of drafts) if (d.kind === 'call') { if (d.state === 'läuft' && d.jid) watch.set(d.jid, { name: d.to, at: Date.now(), task: d.text, d }); else if (['reihe', 'los'].includes(d.state)) d.state = 'wartet'; } if (watch.size) setTimeout(look, 4000).unref?.();
-  const OPS = { find: (o) => find(o.to, o.wa).then((c) => ({ ok: true, ...c })), call, wa, read, result, 'call-go': go, drafts: () => ({ ok: true, list: drafts.filter(isOpen) }), drop: (o) => drop(o.id) };
+  const OPS = { find: (o) => find(o.to, o.wa).then((c) => ({ ok: true, ...c, ...(!o.wa && mine(c.phone) && awakeNow() ? { own: true } : {}), ...(o.wa && sign() ? { sign: sign() } : {}) })), call, wa, read, result, 'call-go': go, drafts: () => ({ ok: true, list: drafts.filter(isOpen).map(shown) }), drop: (o) => drop(o.id) };
   const run = async (o) => { try { return OPS[o?.do] ? await OPS[o.do](o) : { error: 'Unbekannter Auftrag.' }; } catch (e) { return { error: e.message, choose: e.choose }; } };
   // Für eine Telefonassistenz im Team: lesen, Nachrichten und Anrufe vorschlagen; gesendet und angerufen wird nur nach Freigabe
   async function agent(who, q) {
     try {
       if (q.cmd === 'whatsapp') { const r = await read({ to: q.text || '', max: 10 }); return { text: r.text }; } if (q.cmd === 'anrufe') { const O = await get('/calls/overview'); return { text: O.calls.filter((c) => !LIVE.includes(c.status)).slice(0, 20).map((c) => { const p = c.result?.protocol, d = new Date(c.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }); return `${d} | ${c.inbound_request?.name || c.contact.name || c.contact.phone} | ${c.direction === 'inbound' ? 'eingehend' : 'ausgehend'} | ${p?.ergebnis || c.result?.summary || c.inbound_request?.topic || c.status}${p?.offen?.length ? ` | offen: ${p.offen.join('; ')}` : ''}${p?.aufgaben?.length ? ` | Aufgaben: ${p.aufgaben.filter((x) => !x.erledigt).map((x) => [x.was, x.bis].filter(Boolean).join(' bis ')).join('; ')}` : ''}`; }).join('\n') || 'Noch keine Gespräche.' }; }
-      if (q.cmd === 'entwurf') { if (drafts.filter((d) => !d.kind).length >= 20) return { error: 'Es liegen schon 20 Entwürfe bei der Leitung.' }; const c = await find(q.an, true), t = String(q.text || '').trim().slice(0, 4000); if (!t) return { error: 'Der Entwurf ist leer.' }; const d = { id: crypto.randomUUID(), to: c.name, cid: c.id, chat: c.chat, phone: c.phone, text: t, by: who, at: Date.now() }; drafts.push(d); keep(); send({ a: 'draft', ...d }); return { text: `Der Entwurf an ${c.name} liegt bei der Leitung. Gesendet wird er erst nach ihrem Ja.` }; }
+      if (q.cmd === 'entwurf') { if (drafts.filter((d) => !d.kind).length >= 20) return { error: 'Es liegen schon 20 Entwürfe bei der Leitung.' }; const c = await find(q.an, true), t = String(q.text || '').trim().slice(0, 4000); if (!t) return { error: 'Der Entwurf ist leer.' }; const d = { id: crypto.randomUUID(), to: c.name, cid: c.id, chat: c.chat, phone: c.phone, text: t, by: who, at: Date.now() }; drafts.push(d); keep(); send({ a: 'draft', ...shown(d) }); return { text: `Der Entwurf an ${c.name} liegt bei der Leitung. Gesendet wird er erst nach ihrem Ja.` }; }
       if (q.cmd === 'anruf') return await propose(who, q);
       if (q.cmd === 'vorschlaege') return { text: drafts.filter((d) => d.kind === 'call' && (d.key === q.key || d.by === who)).slice(-15).reverse().map((d) => `${new Date(d.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} | ${d.to} | ${d.goal} | ${isOpen(d) ? 'wartet auf Freigabe' : { wartet: 'verfallen', läuft: 'Anruf läuft', reihe: 'freigegeben, wartet auf die Leitung', los: 'startet', fertig: `erledigt: ${d.result}` }[d.state] || d.state}`).join('\n') || 'Du hast noch keine Anrufe vorgeschlagen.' };
       return { error: 'Unbekannter Befehl.' };

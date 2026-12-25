@@ -8,8 +8,9 @@ const fs = require('fs'), path = require('path'), { PACKS } = require('./telefon
 const crypto = require('crypto'), os = require('os');
 const HOST = /^(?!-)[A-Za-z0-9._-]+(@[A-Za-z0-9][A-Za-z0-9.:_-]*)?$/, NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/, IDLE = 4 * 60e3;
 
-module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, send, safeStorage, notify, savePdf, voiceDir = process.env.TERMDECK_STIMMEN || path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen'), back, lib = path.join(process.env.XDG_DATA_HOME || path.join(require('os').homedir(), '.local/share'), 'termdeck', 'whatsapp') }) {
+module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, send, safeStorage, notify, savePdf, voiceDir = process.env.TERMDECK_STIMMEN || path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen'), back, lib = path.join(process.env.XDG_DATA_HOME || path.join(require('os').homedir(), '.local/share'), 'termdeck', 'whatsapp'), own = () => ({}) }) {
   const FILE = path.join(dir, 'telefon.json');
+  const SIGN = 'Gesendet von T·A·R·V·I.\nMehr Infos unter tarvi.de'; // wortgleich mit app/whatsapp/service.py in TARVI
   let cfg = null, p = null, ready = null, n = 0, open = new Map(), idle = 0, talk = '', off = false, tries = 0, busy = false;
   const safe = () => { try { return safeStorage.isEncryptionAvailable(); } catch { return false; } }, seal = (v) => (safe() ? { v: safeStorage.encryptString(v).toString('base64'), enc: 'safe' } : { v: Buffer.from(v).toString('base64'), enc: 'b64' }), unseal = (x) => { try { return !x?.v ? '' : x.enc === 'safe' ? safeStorage.decryptString(Buffer.from(x.v, 'base64')) : Buffer.from(x.v, 'base64').toString(); } catch { return ''; } };
   const server = (c) => { const r = { mode: 'server', ssh: String(c?.ssh || '').trim(), core: String(c?.core || 'jarvis-core').trim(), calls: String(c?.calls || 'tarvi-calls-worker').trim() }; return HOST.test(r.ssh) && NAME.test(r.core) && NAME.test(r.calls) ? r : null; };
@@ -101,7 +102,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
     else if (a?.d) { if ((p?.stdin.writableLength || 0) < 16000) put({ a: 'send', d: Buffer.from(a.d).toString('base64') }); }
     else if (a?.t) put({ a: 'send', t: a.t });
   });
-  const names = async () => { if (cfg?.mode === 'lokal') return fishKey() ? deckVoices() : []; await sync(); return V.state === 'da' && (cfg?.mode !== 'dienst' || far?.fish) ? V.list : []; }, orders = require('./telefon/auftrag.js')({ ask, send, voices: names, dir, back, strict: () => cfg?.mode === 'server' });
+  const names = async () => { if (cfg?.mode === 'lokal') return fishKey() ? deckVoices() : []; await sync(); return V.state === 'da' && (cfg?.mode !== 'dienst' || far?.fish) ? V.list : []; }, orders = require('./telefon/auftrag.js')({ ask, send, voices: names, dir, back, own, strict: () => cfg?.mode === 'server', sign: () => (cfg?.mode === 'server' ? SIGN : '') });
   ipcMain.handle('phone:do', async (_e, o) => (cfg ? orders.run(o) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet. Das geht oben unter „Telefon“.' }));
   return { ask, view, agent: (who, q) => (cfg ? orders.agent(who, q) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet.' }), brief: (t) => (cfg ? orders.brief(t) : Promise.resolve(null)), set: () => !!cfg, begin() { if (always()) start().catch(() => {}); }, stop() { off = true; return stop(); } };
 };

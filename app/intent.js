@@ -41,6 +41,14 @@ const TeamIntent = (() => {
   const YES = /^(ja|jo|jawohl|ja bitte|ja gerne|(ja )?(bitte )?macht? (das|es)( so)?( bitte)?|genau|okay|ok|machen wir|passt|einverstanden|los|bestaetigt|bestaetigen|ausfuehren|abschicken|senden|in ordnung|ja genau|ja passt|ja los)$/;
   const NO = /^(nein|nee|ne|nein danke|abbrechen|verwerfen|lass es|lieber nicht|doch nicht|stopp|stop|halt|vergiss es|nicht)$/;
 
+  // Liegt eine Nachricht zum Senden bereit, genügt jedes klare „Senden“, wie man es eben sagt: „Kannst du abschicken“, „Ja, schick
+  // sie ab“, „Nein, kannst du so senden“ (kein anderer Text gewünscht). Jedes Wort muss dazu passen, sonst ist es kein Ja
+  const SENDING = new Set('abschicken absenden senden schicken losschicken rausschicken verschicken send sende schick schicke raus los'.split(' ')), SENDFILL = new Set('ja jo jawohl nein nee ne passt klar okay ok gut gerne gern genau super prima alles bitte du kannst darfst sollst kann darf ich wir soll sie die das es den nachricht whatsapp whats app wurzelt text test testnachricht jetzt sofort gleich direkt so einfach ruhig mal doch schon ab raus los und dann an ihn ihr ihm mich selbst selber freigegeben bestaetigt in ordnung geht wie ist hab habe gesagt endlich nun'.split(' '));
+  function sendIt(text) {
+    const l = norm(text).split(' ').filter(Boolean); if (!l.length || l.length > 14 || !l.some((x) => SENDING.has(x)) || !l.every((x) => SENDING.has(x) || SENDFILL.has(x))) return false;
+    const no = l.some((x) => ['nein', 'nee', 'ne'].includes(x)); return !no || l.some((x) => ['kannst', 'darfst', 'kann', 'darf', 'sollst', 'passt', 'einfach', 'ruhig', 'so', 'ja'].includes(x));
+  }
+  const NODYES = /^(ja )?(klar|gern|gerne|passt so|passt schon|alles klar|sehr gut|perfekt|super|natuerlich|sicher|gut|von mir aus|mach mal|mach)( bitte)?$/;
   // „Ava, zeig mir die Aufgaben“: Die Anrede der Zentrale gehört nicht zum Befehl
   function unname(text, name) {
     const raw = String(text || '').trim(); if (!name) return raw;
@@ -51,7 +59,7 @@ const TeamIntent = (() => {
   function parse(text, { agents = [], depts = [], pending = false, name = '' } = {}) {
     const said = String(text || '').trim(), raw = agents.some((a) => norm(a.name) === norm(said.split(/[\s,.:;!?]+/)[0])) ? said : unname(said, name), n = norm(raw);
     if (!n) return null;
-    if (pending) { if (YES.test(n)) return { kind: 'yes' }; if (NO.test(n)) return { kind: 'no' }; }
+    if (pending) { if (YES.test(n) || NODYES.test(n) || (pending === 'wa' && sendIt(raw))) return { kind: 'yes' }; if (NO.test(n)) return { kind: 'no' }; }
     { const q = /^(?:du heißt|du heisst|ich nenne dich|nenn dich|dein name ist|dein neuer name ist|du bist)(?:\s+(?:jetzt|ab jetzt|ab sofort|künftig|von jetzt an|nun))*\s+([\p{L}-]{2,20})\s*[.!]?$/iu.exec(raw); if (q && (!/^du bist/i.test(raw) || /jetzt|sofort|künftig|nun/i.test(raw))) return { kind: 'name', name: q[1][0].toUpperCase() + q[1].slice(1) }; }
     if (/^(sei )?(still|leise|ruhe|stumm)( bitte)?$/.test(n)) return { kind: 'quiet' };
     if (/^(bitte )?(mach(e)? |nimm )?(das |es |den auftrag |die letzte aktion )?(wieder )?(rueckgaengig|zurueck)( machen| nehmen)?( bitte)?$/.test(n)) return { kind: 'undo' };
@@ -208,6 +216,6 @@ const TeamIntent = (() => {
     let who = null; const rest = []; for (const x of w) { const n = norm(x), a = FILL.has(n) || GO.has(n) ? null : findAgent(x, agents); if (a && !who) who = a; else rest.push(n); } if (!rest.some((x) => GO.has(x)) || !rest.every((x) => GO.has(x) || FILL.has(x) || ALLOW.has(x) || NUM[1].includes(x))) return null;
     if (who) { const x = l.find((y) => y.key === who.key); return x ? { key: x.key, n: 1, label: x.options[0].label } : null; } return l.length === 1 ? { key: l[0].key, n: 1, label: l[0].options[0].label } : { say: `Wen meinst du, ${l.map((x) => x.name).join(' oder ')}?` };
   }
-  return { goOn, hint, plea, order, risky, harmless, mend, sound, grant, question, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
+  return { goOn, hint, plea, order, risky, harmless, mend, sound, grant, sendIt, question, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
 })();
 if (typeof module !== 'undefined') module.exports = TeamIntent;

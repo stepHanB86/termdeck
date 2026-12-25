@@ -982,7 +982,7 @@ team = require('./team.js')({
     try { const n = new Notification({ title, body: String(body || '').slice(0, 180), icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); n.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('team:open', key); }); n.show(); } catch {}
   },
 });
-zentrale = require('./zentrale.js')({ oc, dir: path.join(TEAM_BASE, 'team'), which: whichBin, briefing: team.briefing, broadcast, model: () => team.zentraleModel(), name: () => team.zentraleName(), tone: () => team.zentraleTone() });
+zentrale = require('./zentrale.js')({ oc, dir: path.join(TEAM_BASE, 'team'), which: whichBin, briefing: team.briefing, broadcast, model: () => team.zentraleModel(), name: () => team.zentraleName(), lead: () => team.leadName(), tone: () => team.zentraleTone() });
 // Vorgelesene Nachrichten stammen von anderen. Stehen sie im Zusammenhang, wartet jeder Schritt auf ein Ja, und danach beginnt ein frisches Gespräch ohne sie
 ipcMain.handle('zentrale:ask', async (_e, text, me, files, hint) => {
   const b = await phone.brief(String(text || '')).catch(() => null), q = raeume?.brief(String(text || '')), r = await zentrale.ask(text, me, files, [hint, b?.text, q?.text].filter(Boolean).join('\n')); if (b?.foreign || q?.foreign) { zentrale.stop(); r.foreign = true; } return r;
@@ -999,7 +999,7 @@ ipcMain.on('team:focus-window', (_e, id) => { const o = owners.get(id); const w 
 ipcMain.handle('team:pick-folder', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Projektordner auswählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; });
 
 ipcMain.on('open:link', (_e, u) => { if (!/^(https?:\/\/|mailto:)[^\s]+$/i.test(String(u))) return; if (HIDDEN) console.log('LINK', u); else require('electron').shell.openExternal(u); });
-const phone = require('./telefon.js')({ ipcMain, session, back: (r) => team.callBack(r), fishKey: () => { try { return speech.fishKey() || ''; } catch { return ''; } }, dir: TEAM_BASE, send: (m) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('phone:audio', m); }, safeStorage, savePdf: async (md, name) => {
+const phone = require('./telefon.js')({ ipcMain, session, back: (r) => team.callBack(r), own: () => ({ phone: team.leadPhone(), name: team.leadName() }), fishKey: () => { try { return speech.fishKey() || ''; } catch { return ''; } }, dir: TEAM_BASE, send: (m) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('phone:audio', m); }, safeStorage, savePdf: async (md, name) => {
   const buf = await require('./pdf.js').protocolPdf(md, { fallbackTitle: name, kicker: 'Gesprächsprotokoll' }); let f = path.join(app.getPath('downloads'), name + '.pdf');
   if (HIDDEN) f = path.join(TEAM_BASE, name + '.pdf'); else { const r = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow() || undefined, { defaultPath: f, filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled || !r.filePath) return { canceled: true }; f = r.filePath; }
   fs.writeFileSync(f, buf); return { ok: true, file: path.basename(f) };

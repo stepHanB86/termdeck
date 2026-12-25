@@ -274,3 +274,5 @@ body.team-mode #flashes { bottom: 108px; }
 #team .sk { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 2px 14px; padding-bottom: 6px; } #team .sk label { margin: 0; }
 #team .steps:is(.draft, .offen) .step p { margin: 4px 0 6px; overflow-wrap: anywhere; }
 #team .need pre.txt { font: 400 14px/1.5 var(--u-font); }
+#team .steps .wa-sign { display: block; margin: 5px 2px 2px; font-size: 12.5px; line-height: 1.45; color: var(--dim, light-dark(#5c667a, #9aa6bd)); }
+#team .steps.draft .step p.neu { padding: 7px 10px; border-radius: 9px; font-size: 13px; color: light-dark(#7a4a00, #ffd08a); background: light-dark(#fff2da, #3a2d17); }

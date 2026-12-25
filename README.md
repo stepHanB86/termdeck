@@ -153,13 +153,15 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
   - **Through your TARVI server:** line and pairing stay there; termdeck uses your existing SSH access.
   Every call gets a written record (result, agreements, open points, tasks) you can edit, copy or save as PDF. The voice is chosen per
   call. WhatsApp shows your chats with replies, reactions, emoji, files and voice messages.
+  A prepared WhatsApp goes out when you say “yes” or “send”, no click needed.
   Say it in your own words: “Call Alex and ask whether tonight works, otherwise tomorrow”, “Do I have new WhatsApp messages?”, “Reply
   that Friday is fine”. The lead agent finds the contact, asks once, and reports back when the call is done. Several calls run one after
   the other. An agent you allow to can read messages and call records in a sandbox and prepare replies; sending stays with you.
   Outgoing calls and messages start only after your click or your yes, or by an auto reply rule you set up. No recordings are kept.
 - **Characters:** every agent has its own way of speaking. Pick one or describe your own in the edit dialog. It colours the tone,
   never the work.
-- **Who is being addressed:** everything spoken to you starts with “Hey Boss”. What agents say to each other does not.
+- **Who is being addressed:** a conversation starts with “Hey Boss”, and so does everyone new who speaks to you. Within a conversation the greeting
+  is left out. Change it, or leave it empty, with the pencil above the orb; enter your name there too, so that everyone knows it. What agents say to each other does not.
 - **Sub-agents at a glance:** the top left shows how many agents are working and how many sub-agents they use right now. Click
   either number to see who uses which.
 - **Several projects per agent:** an agent can look after any number of projects. Tick them on the card, or say “Mia also looks after project B”.
@@ -234,7 +236,10 @@ Fragt ein Agent etwas, steht die Frage vollständig oben rechts und im Gespräch
 - Assign skills under *Edit → Fachanleitungen*. To add your own, put a folder with a `SKILL.md` into `skills/`.
 - Email agents are prepared. Connect a mailbox and their morning round starts by itself. They can only read.
 - An agent with access to phone and WhatsApp can **propose a call**. You see who, why and the exact text, and only your click
-  starts this one call. The transcript goes back to the agent.
+  starts this one call. The transcript goes back to the agent. It can call saved contacts and numbers you gave it yourself; a new
+  number is marked and saved as a contact only after your yes. Special and emergency numbers are blocked.
+- **Calls to yourself** need no approval once you enter your own number (pen icon above the orb): an agent with phone access can
+  ring you when work is done, 7 am to 10 pm, at most ten times a day. Works as a step in workflows, too.
 
 ### Session restore
 termdeck saves the layout, the working directory of every tile and the Claude Code session running in it.

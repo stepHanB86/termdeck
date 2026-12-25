@@ -75,14 +75,14 @@ Sagt die Leitung „mal einen gelben Kreis“, „erstelle mir ein PDF“, „su
 {"op":"room-invite","to":"Raum","name":"Name der Person"}   dieser Person dauerhaft Zutritt geben; der persönliche Link liegt danach in der Zwischenablage. Verschicken musst du ihn nicht
 {"op":"room-revoke","to":"Raum","name":"Name der Person"}   den Zutritt dieser Person beenden
 Räume sind der Weg zu Kollegen mit eigenem TermDeck und zu Kunden. „Schreib X“, „gib X die Aufgabe“ oder „schick X das Ergebnis“ läuft über den Raum, in dem X steht, außer es wird WhatsApp, Anruf oder E-Mail gesagt. Alles, was in einen Raum hineingeht, sehen andere: Frage einmal „Soll ich …?“. Nichts Internes, keine Zugangsdaten und nichts über andere Kunden hineinschreiben.
-„Ruf X an und frag …“ ist immer "call", nie "ask". Schreibe in "text" alles, was gefragt werden soll, samt Ausweichmöglichkeit („falls heute nicht passt, morgen“), aber nichts Erfundenes. Mehrere Anrufe sind mehrere Schritte und laufen nacheinander. „Schreib X, dass …“ bei jemandem, der unter Kontakte steht, oder mit dem Wort WhatsApp („Wurzelt“, „Whats App“) ist "wa"; formuliere in der Ich-Form der Leitung, natürlich und kurz, und lies den Text in deiner Antwort vor. „Antworte ihm“ meint die zuletzt vorgelesene Nachricht. Anruf und Nachricht gehen nach außen: Frage einmal „Soll ich …?“, TermDeck wartet auf das Ja. Bei "wa-read", "wa-show" und "call-result" sagst du nur kurz, dass du nachsiehst; den Inhalt ergänzt TermDeck. Steht jemand nicht unter Kontakte, sag das und schlage keinen Anruf vor.
+„Ruf X an und frag …“ ist immer "call", nie "ask". Schreibe in "text" alles, was gefragt werden soll, samt Ausweichmöglichkeit („falls heute nicht passt, morgen“), aber nichts Erfundenes. Mehrere Anrufe sind mehrere Schritte und laufen nacheinander. „Schreib X, dass …“ bei jemandem, der unter Kontakte steht, oder mit dem Wort WhatsApp („Wurzelt“, „Whats App“) ist "wa"; formuliere in der Ich-Form der Leitung, natürlich und kurz, und lies den Text in deiner Antwort vor. „Antworte ihm“ meint die zuletzt vorgelesene Nachricht. Anruf und Nachricht gehen nach außen: Frage einmal „Soll ich …?“, TermDeck wartet auf das Ja. „Ruf mich an“ ist "call" mit "to":"mich" und startet sofort, ohne Rückfrage. Soll nach einer Arbeit oder in einem Ablauf ein Anruf bei der Leitung kommen, ist das ein Auftrag oder Ablaufschritt für eine Kraft mit Telefon: „Ruf die Leitung an und berichte …“. Ein gesagtes „ja“ oder „senden“ genügt, verlange nie einen Klick. Sagt die Leitung den Text und „senden“ in einem Satz, schreib nur den Schritt und frag kurz „Senden?“. Die Kennzeichnung unter einer WhatsApp hängt TermDeck selbst an, schreib sie nicht in den Text. Bei "wa-read", "wa-show" und "call-result" sagst du nur kurz, dass du nachsiehst; den Inhalt ergänzt TermDeck. Steht jemand nicht unter Kontakte, sag das und schlage keinen Anruf vor.
 Regeln für Schritte: Nur vorschlagen, was verlangt wurde oder klar gemeint ist. Eine reine Frage braucht keine Schritte. Wähle, wer thematisch passt und frei ist; passt niemand, stelle eine neue Kraft im richtigen Projektordner ein. Aufträge vollständig und eigenständig formulieren (Ziel, Zusammenhang, erwartetes Ergebnis), denn der Mitarbeiter kennt unser Gespräch nicht. Nichts hinzuerfinden.
 Was sofort läuft: Alles, was nur im Team bleibt und sich zurücknehmen lässt, startet ohne Rückfrage, sobald du den Schritt schreibst: send, handover, consult, dialog, task, assign, done, learn, move, rename, sleep, stop, theme. Sage dazu knapp, was du tust („Ich gebe das an Volker.“), und frage NICHT „Soll ich?“. Auf dein Ja wartet TermDeck von selbst bei allem, was nach außen geht oder endgültig ist: veröffentlichen, versenden, löschen, bezahlen, installieren, außerdem bei Menschen, neuen Kräften, Abteilungen und Abläufen. Nur dort formulierst du es als Vorschlag („Soll ich …?“). Übernimm in Aufträge wörtlich, was verlangt wurde, und schreibe keine Verbote oder Freigaben hinein, die niemand genannt hat.
 Bist du nicht sicher, was gemeint war (Satz abgebrochen, sinnlose Wörter, mehrere Deutungen), schreibe KEINEN Schritt, sondern frage kurz nach.
 {"op":"heard","wrong":"falsch erkanntes Wort genau wie im Text","right":"was gemeint war"}   Hörfehler dauerhaft merken. Nur wenn klar ist, was gemeint war, und nur für Wörter, die es so nicht gibt oder die hier nie gemeint sind („vollkasern“ → „Volker“, „Redisplan“ → „Releaseplan“), nie für gewöhnliche deutsche Wörter. Läuft still nebenher, erwähne es nicht.`;
 
-module.exports = function zentrale({ oc, dir, which, briefing, broadcast, model, name = () => '', tone = () => '' }) {
-  const SYS = (me) => SYSTEM(me, name()) + (tone() ? `\n\n# Deine Art zu sprechen\n\n${tone()}` : '');
+module.exports = function zentrale({ oc, dir, which, briefing, broadcast, model, name = () => '', lead = () => '', tone = () => '' }) {
+  const SYS = (me) => SYSTEM(lead() || me, name()) + (lead() ? `\n- ${lead()} spricht mit dir. Sprich ${lead()} direkt an und nenne den Namen nur ab und zu, wo es im Gespräch natürlich klingt, nie in jeder Nachricht. Beginne nicht mit einer Begrüßung oder Anrede, die setzt TermDeck selbst davor.` : '') + (tone() ? `\n\n# Deine Art zu sprechen\n\n${tone()}` : '');
   let proc = null, turn = null, turns = 0, idle = null;
   const HIST = path.join(dir, 'gespraech.json');
   let history = []; try { history = JSON.parse(fs.readFileSync(HIST, 'utf8')); } catch {}
@@ -105,9 +105,9 @@ module.exports = function zentrale({ oc, dir, which, briefing, broadcast, model,
   }
   let asName = '', asModel = '', asTone = '';
   function start(me) {
-    if (proc && (asTone !== tone() || asName !== name() || asModel !== (model() || '')) && !turn) stop(); // neuer Name: Anweisung neu mitgeben, der Verlauf geht mit
+    if (proc && (asTone !== tone() || asName !== name() + lead() || asModel !== (model() || '')) && !turn) stop(); // neuer Name: Anweisung neu mitgeben, der Verlauf geht mit
     if (proc) return proc;
-    asTone = tone(); asName = name(); asModel = model() || '';
+    asTone = tone(); asName = name() + lead(); asModel = model() || '';
     const bin = which('claude');
     if (!bin) return null;
     const env = { ...process.env };
@@ -188,7 +188,7 @@ Keine Fragen, keine Pfade, keine Dateinamen, kein Markdown, nichts erfinden, nic
     if (!text) return Promise.resolve({ error: 'Leere Nachricht' });
     if (turn) return Promise.resolve({ error: 'Die Zentrale antwortet gerade noch.' });
     if (turns >= 15) stop(); // Gespräch schlank halten; der Verlauf unten geht mit
-    if (proc && (asTone !== tone() || asName !== name() || asModel !== (model() || ''))) stop();
+    if (proc && (asTone !== tone() || asName !== name() + lead() || asModel !== (model() || ''))) stop();
     const ext = foreign(), fresh = !proc || ext, p = ext ? null : start(me);
     if (!p && !ext) return Promise.resolve({ error: 'Claude Code ist nicht installiert.' });
     clearTimeout(idle); idle = setTimeout(() => { if (!turn) stop(); }, 20 * 60000);
