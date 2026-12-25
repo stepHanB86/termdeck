@@ -35,8 +35,8 @@ const Raum = (() => {
   }
   // ---------- Verbindung ----------
   // room: { base, id, secret, host?, mid?, token? } – mid und token kommen beim Eintreten und gelten für immer
-  function client(room, { onState = () => {}, onEvent = () => {}, onFlash = () => {}, onLink = () => {}, me = { name: 'Gast', kind: 'gast' } } = {}) {
-    let K, z = blank(), live = {}, info = {}, stop = false, going = false, ctl = null, up = false, tries = 0, chain = Promise.resolve(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  function client(room, { onState = () => {}, onEvent = () => {}, onFlash = () => {}, onLink = () => {}, onAll = null, since = 0, me = { name: 'Gast', kind: 'gast' } } = {}) {
+    let K, z = { ...blank(), seq: since }, live = {}, info = {}, stop = false, going = false, ctl = null, up = false, tries = 0, chain = Promise.resolve(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const head = (x = {}) => ({ authorization: `Raum ${K.auth}`, ...(room.host ? { 'x-host': room.host } : {}), ...(room.token ? { 'x-member': room.token } : {}), ...x });
     async function api(p, o = {}) {
       K ||= await keys(room.secret, room.id); let r; const body = o.raw ?? (o.body === undefined ? undefined : JSON.stringify(o.body));
@@ -50,7 +50,7 @@ const Raum = (() => {
     }
     // Ereignisse strikt nacheinander entschlüsseln und einspielen
     const take = (m) => { chain = chain.then(async () => {
-      if (m.k === 'e') { if (m.seq <= z.seq) return; let d = null; try { d = await K.unpack(m.d); } catch {} const e = { ...m, d }; fold(z, e); if (up) onEvent(e, z); pub(); }
+      if (m.k === 'e') { if (m.seq <= z.seq) return; let d = null; try { d = await K.unpack(m.d); } catch {} const e = { ...m, d }; fold(z, e); onAll?.(e); if (up) onEvent(e, z); pub(); }
       else if (m.k === 'x') { let d; try { d = await K.unpack(m.d); } catch { return; } onFlash({ from: m.from, d }); }
       else if (m.k === 'da') { const p = {}; for (const x of m.people) { let n = {}; try { n = await K.unpack(x.name); } catch {} p[x.mid] = { ...x, name: S(n.name, 80) || 'Gast', org: S(n.org, 80) }; } live = p; info = { ...info, ...m.room, state: p[room.mid]?.state || info.state }; pub(); }
       else if (m.k === 'bereit') { up = true; tries = 0; onLink(true); pub(); }

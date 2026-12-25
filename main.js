@@ -954,7 +954,7 @@ ipcMain.handle('img:thumb', (_e, p) => {
 ipcMain.handle('out:thumb', (_e, id) => outs.thumb(String(id), small));
 ipcMain.handle('out:open', async (_e, id, folder) => { const x = outs.get(String(id)); if (!x) return { error: 'Das gibt es nicht mehr.' }; if (HIDDEN || SHOT) { console.log('OPEN', x.path || x.url); return { ok: true }; } const el = require('electron').shell; if (x.url) await el.openExternal(x.url); else if (folder) el.showItemInFolder(x.path); else { const e = await el.openPath(x.path); if (e) return { error: 'Die Datei ließ sich nicht öffnen.' }; } return { ok: true }; });
 // Schlüssel für Fish Audio: in der Oberfläche eingetragen und verschlüsselt abgelegt oder aus einer eigenen Datei (speech.keyFile)
-let fishKey_ = null; const speechConf = () => { const c = settings().speech || {}; if (!c.sealed) return c; if (fishKey_?.pass !== c.sealed.pass) fishKey_ = { pass: c.sealed.pass, key: mail.unseal(c.sealed) }; return { ...c, key: fishKey_.key }; };
+let fishKey_ = null; const speechConf = () => { const c = settings().speech || {}; if (!c.sealed) return c; if (fishKey_?.pass !== c.sealed.pass || (!fishKey_.key && Date.now() - fishKey_.at > 30000)) fishKey_ = { pass: c.sealed.pass, key: mail.unseal(c.sealed), at: Date.now() }; return { ...c, key: fishKey_.key }; };
 const speech = require('./speech.js')({ tmpDir: path.join(TEAM_BASE, 'team'), config: speechConf });
 let zentrale = null;
 const share = require('./teilen.js')({ broadcast, ownPids: () => app.getAppMetrics().map((m) => m.pid) });
@@ -995,7 +995,7 @@ ipcMain.on('zentrale:cancel', () => zentrale.cancel());
 ipcMain.on('zentrale:clear', () => zentrale.clear());
 ipcMain.handle('speech:say', (_e, text, voice) => speech.say(text, voice));
 ipcMain.handle('speech:sample', (_e, id) => speech.sample(id));
-ipcMain.handle('speech:status', () => ({ ...speech.status(), own: !!settings().speech?.sealed }));
+ipcMain.handle('speech:status', () => { const own = !!settings().speech?.sealed, s = speech.status(); return { ...s, own, lost: own && !s.key }; });
 ipcMain.handle('speech:key', async (_e, k) => {
   k = String(k || '').trim(); if (k && !/^[\w.-]{16,200}$/.test(k)) return { error: 'Das sieht nicht nach einem Schlüssel aus.' };
   if (k) { const e = await speech.check(k); if (e) return { error: e }; }

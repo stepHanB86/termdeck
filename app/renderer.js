@@ -921,6 +921,7 @@ setInterval(renderLimits, 30000); // Countdown weiterzählen
 if (!SINGLE) deck.getLimits().then((l) => { limitsData = l; renderLimits(); });
 
 document.getElementById('btn-help').onclick = (e) => { e.stopPropagation(); document.getElementById('help').classList.toggle('open'); };
+document.getElementById('btn-tour').onclick = () => { document.getElementById('help').classList.remove('open'); window.teamUi.tour(); };
 window.addEventListener('mousedown', (e) => { if (!e.target.closest('#help, #btn-help')) document.getElementById('help').classList.remove('open'); });
 
 document.getElementById('btn-take').onclick = openTakeover;

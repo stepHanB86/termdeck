@@ -228,6 +228,21 @@ Click a department's name to change its name, colour, folders, keywords and proj
 
 Fragt ein Agent etwas, steht die Frage vollständig oben rechts und im Gespräch: Auswahl, Mehrfachauswahl, eigene Worte, mehrere Fragen nacheinander mit Zurück und Zusammenfassung. Erlaubnisse zeigen, was genau passieren soll (Befehl, Dateiname, Inhalt). Alles geht per Klick oder Sprache. TermDeck liest die Frage vom Bildschirm des Terminals (`app/dialog.js`), denn Claude Code schreibt sie erst nach der Antwort ins Protokoll. Vor jedem Tastendruck wird geprüft, dass dort noch dieselbe Frage steht.
 
+### A short, hands-on introduction
+The first start opens with six short steps in which you try things yourself: give an order, drag one agent onto another,
+allow a message. The last step shows what is already set up on your computer (AI, voice input, voices) and lets you fix the
+rest. You can skip it, and replay it any time from the help menu.
+
+### Connect with someone else's TermDeck
+Choose **Verbinden** in the team view, or **Anderes TermDeck** when hiring. One side creates an invitation code, the other
+pastes it, and the first side confirms the request. Each person then appears as a member of the other's team.
+- Orders, questions and results travel directly between the two apps, with files. If the other side is offline, everything
+  arrives at its next start.
+- Results of your agents leave only after you have read them, unless you switch that off for a person. Texts that look like
+  passwords, patient or bank data are always held back until you confirm them.
+- Whatever arrives lands on your task list. No agent starts on it by itself, and nobody can see your agents, chats or files.
+- Messages are end-to-end encrypted and pass through a room server (see *Rooms*). Only the inviting side needs one.
+
 ### A team that is ready on first start
 - The first start offers a complete team: **Private**, **Media**, **your own company** and **your job**, 22 agents in all.
   Pick a model, press *Loslegen*, done. Every name, task and department can be changed later.
@@ -525,6 +540,8 @@ muster.js          departments and agents for the first start and as templates
 agents.js          start and resume commands per provider
 opencode.js        OpenCode connection (local models and other providers)
 wissen.js          company and department knowledge
+app/start.js       introduction on first start
+verbund.js         connection to other people's TermDecks
 speech.js          speech output (Piper, Fish Audio)
 fish.js            Fish Audio client
 app/team.js        team view

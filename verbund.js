@@ -1,0 +1,76 @@
+// termdeck – Verbindung mit dem TermDeck eines anderen Menschen: Er steht als Mitglied im Team, Aufträge, Rückfragen und Ergebnisse gehen direkt hin und her.
+// Beide Seiten treffen sich in einem eigenen, Ende-zu-Ende verschlüsselten Raum auf dem Raum-Server. Wer den Code hat, muss trotzdem erst angenommen werden.
+// Was ankommt, startet nie von selbst Arbeit, und niemand sieht Agenten, Gespräche oder Dateien der anderen Seite.
+const fs = require('fs'), path = require('path'), R = require('./raum/web/core.js');
+const BIG = 200e3, FILE = 90e6, HEAD = 'termdeck:';
+const code = (r) => HEAD + Buffer.from(JSON.stringify([r.base, r.id, r.secret])).toString('base64url');
+function parse(t) {
+  const m = /termdeck:([\w-]{40,400})/.exec(String(t || '')); if (!m) return null; let a; try { a = JSON.parse(Buffer.from(m[1], 'base64url').toString()); } catch { return null; }
+  return Array.isArray(a) && /^https:\/\/[\w.-]+(:\d+)?$|^http:\/\/127\.0\.0\.1:\d+$/.test(a[0]) && /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(a[1]) && /^[\w-]{22}$/.test(a[2]) ? { base: a[0], id: a[1], secret: a[2] } : null;
+}
+module.exports = function verbund({ dir, box, S, uid, clip, safeText, take, onBound, onGone, say, changed }) {
+  const F = path.join(dir, 'verbund.json'), run = new Map(); let l = []; try { l = JSON.parse(fs.readFileSync(F, 'utf8')); } catch {}
+  const save = () => { fs.writeFileSync(F + '.t', JSON.stringify(l, null, 1), { mode: 0o600 }); fs.renameSync(F + '.t', F); };
+  const server = () => { try { const c = JSON.parse(fs.readFileSync(path.join(box, 'zugang.json'), 'utf8')); return c.base && c.key ? c : null; } catch { return null; } };
+  const byId = (id) => l.find((x) => x.id === id), of = (key) => l.find((x) => x.key === key && !x.gone), clean = (n) => clip(safeText(n).replace(/\s+/g, ' ').trim(), 40);
+  let t = 0; const push = () => { clearTimeout(t); t = setTimeout(changed, 60); };
+  function end(x, why) { if (x.gone) return; x.gone = why; save(); run.get(x.id)?.stop(); run.delete(x.id); onGone(x, why); push(); }
+  function connect(x) {
+    if (run.has(x.id) || x.gone) return run.get(x.id); let chain = Promise.resolve(), asked = '', told = '', kept = '';
+    const c = R.client(x.room, { me: { name: x.me || S.settings.me || 'TermDeck', kind: 'deck' }, since: x.seq || 0,
+      onState: (s) => {
+        if (x.room.token && kept !== x.room.token) { kept = x.room.token; save(); }
+        if (s.info.state === 'raus' || s.info.state === 'weg') return end(x, x.key ? 'Die Verbindung wurde beendet.' : 'Die Anfrage wurde nicht angenommen oder ist abgelaufen.');
+        const p = Object.values(s.live);
+        if (x.host) {
+          for (const y of p) if (y.state === 'wartet' && y.mid !== s.me) { if (x.peer) { c.host('kick', { mid: y.mid }).catch(() => {}); continue; } if (asked !== y.mid) { asked = y.mid; say({ ask: x.id, mid: y.mid, name: y.name, text: `${y.name} möchte sich mit deinem TermDeck verbinden.` }); } }
+          if (x.peer && s.up && p.length && !s.live[x.peer]) return end(x, `${x.name} hat die Verbindung beendet.`);
+        } else if (s.info.state === 'da' && !x.key) { const h = p.find((y) => y.host); if (h) { x.peer = h.mid; x.name = clean(h.name); onBound(x); save(); } }
+        const on = `${s.up}|${p.map((y) => y.mid + y.state + y.on)}`; if (on !== told) { told = on; push(); }
+      },
+      onAll: (e) => { chain = chain.then(async () => {
+        if (e.seq <= (x.seq || 0)) return; const mine = e.from === c.state().me || e.from === x.room.mid, d = e.d;
+        if (!mine && d?.t === 'deck' && x.key && (!x.peer || e.from === x.peer)) {
+          if (d.k === 'da') take(x, { got: String(d.id || '') });
+          else if (d.k === 'hand') { let b = d.body; if (d.file) for (let i = 0; ; i++) try { b = JSON.parse(Buffer.from(await c.download(d.file)).toString('utf8')); break; } catch (err) { if (!err.net || i > 4 || run.get(x.id) !== c) { b = null; break; } await new Promise((ok) => setTimeout(ok, 2000)); } if (b && await take(x, { body: b, load: (f) => c.download(f) })) c.send({ t: 'deck', k: 'da', id: String(b.id || '').slice(0, 40) }).catch(() => {}); }
+        }
+        x.seq = e.seq; save();
+      }).catch((err) => { console.error('verbund', err.message); x.seq = e.seq; save(); }); } });
+    run.set(x.id, c); c.start(); return c;
+  }
+  const ops = {
+    'link-new': async ({ dept, key, me }) => {
+      const s = server(); if (!s) return { error: 'Einladen kann, wer einen Raum-Server eingetragen hat (unter „Räume“). Lass dir sonst einen Code von der anderen Seite geben.' };
+      let room; try { room = await R.create(s.base, s.key, { title: 'TermDeck-Verbindung', lobby: true }); } catch (e) { return { error: e.message }; }
+      const x = { id: uid(), host: true, room, me, dept, want: key || null, key: null, seq: 0, at: Date.now() }; l.push(x); save(); connect(x); push(); return { ok: true, id: x.id, code: code(room) };
+    },
+    'link-code': ({ id }) => { const x = byId(id); return x?.host && !x.key && !x.gone ? { ok: true, id, code: code(x.room) } : { error: 'Diese Einladung gilt nicht mehr.' }; },
+    'link-join': async ({ code: t, dept, key, me }) => {
+      const room = parse(t); if (!room) return { error: 'Das ist kein vollständiger Verbindungs-Code.' }; const old = l.find((x) => x.room.id === room.id && !x.gone);
+      if (old) return { error: old.host ? 'Das ist deine eigene Einladung. Schick sie der anderen Person.' : old.key ? `Mit ${old.name} bist du schon verbunden.` : 'Diese Anfrage läuft schon. Die andere Person muss sie noch annehmen.' };
+      try { await R.client({ ...room }).api(''); } catch (e) { return { error: e.net ? 'Der Server hinter diesem Code ist gerade nicht erreichbar.' : 'Diese Einladung gilt nicht mehr. Bitte um einen neuen Code.' }; }
+      l = l.filter((x) => x.room.id !== room.id); const x = { id: uid(), room, me, dept, want: key || null, key: null, seq: 0, at: Date.now() }; l.push(x); save(); connect(x); push(); return { ok: true, id: x.id };
+    },
+    'link-admit': async ({ id, mid, no }) => {
+      const x = byId(id), c = run.get(id), p = c?.state().live[mid]; if (!x?.host || !c || x.gone) return { error: 'Diese Einladung gilt nicht mehr.' }; if (x.peer) return { error: `Hier bist du schon mit ${x.name} verbunden.` }; if (!p) return { error: 'Die Anfrage ist nicht mehr da.' };
+      try { await c.host(no ? 'kick' : 'admit', { mid, fest: true }); } catch (e) { return { error: e.message }; } if (no) return { ok: true };
+      x.peer = mid; x.name = clean(p.name); onBound(x); save(); push(); return { ok: true, name: x.name, key: x.key };
+    },
+    'link-end': async ({ id }) => {
+      const x = byId(id); if (!x) return { ok: true }; const c = run.get(id); x.gone ||= 'Von dir beendet.'; l = l.filter((y) => y !== x); save(); run.delete(id);
+      if (c) { await (x.host ? c.api('', { method: 'DELETE' }) : c.leave()).catch(() => {}); c.stop(); } if (x.key) onGone(x, ''); push(); return { ok: true };
+    },
+  };
+  return { ops, parse, of, byKey: (key) => { const x = of(key); if (!x) return null; const c = run.get(x.id), s = c?.state(); return { id: x.id, on: !!s?.live[x.peer]?.on, up: !!s?.up }; },
+    // Große Übergaben und Dateien liegen verschlüsselt auf dem Server, die Nachricht nennt nur, wo
+    async send(key, body, files = []) {
+      const x = of(key), c = x && run.get(x.id); if (!c) return { error: 'Die Verbindung zu diesem TermDeck besteht nicht mehr.' };
+      try { const up = []; for (const f of files) { const n = path.basename(f), st = fs.statSync(f); if (!st.isFile()) return { error: `„${n}“ ist keine Datei.` }; if (st.size > FILE) return { error: `„${n}“ ist größer als 90 MB.` }; up.push(await c.upload(n, '', await fs.promises.readFile(f))); }
+        if (up.length) body = { ...body, results: body.results.map((r, i) => (i ? r : { ...r, files: up })) }; const raw = Buffer.from(JSON.stringify(body));
+        await c.send(raw.length > BIG ? { t: 'deck', k: 'hand', file: await c.upload('uebergabe', 'application/json', raw) } : { t: 'deck', k: 'hand', body }); return { ok: true };
+      } catch (e) { return { error: e.net ? 'Gerade keine Verbindung. Es ist nichts verschickt.' : e.code === 507 ? 'Der Speicher dieser Verbindung ist voll. Trennt und verbindet euch neu.' : String(e.message || e) }; }
+    },
+    view: () => l.map((x) => { const s = run.get(x.id)?.state(), w = x.host && !x.peer && s ? Object.values(s.live).find((p) => p.state === 'wartet') : null; return { id: x.id, host: !!x.host, key: x.key, name: x.name || '', at: x.at, gone: x.gone || '', up: !!s?.up, on: !!(x.peer && s?.live[x.peer]?.on), ask: w ? { mid: w.mid, name: w.name } : null }; }),
+    can: () => !!server(), start: () => { for (const x of l) connect(x); }, stop: () => { for (const c of run.values()) c.stop(); } };
+};
+module.exports.parse = parse; module.exports.code = code;

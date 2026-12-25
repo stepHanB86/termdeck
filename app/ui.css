@@ -79,7 +79,7 @@ kbd { font: 600 11.5px var(--u-font); padding: 2px 6px; border-radius: 6px; bord
 .tlog, .sd-body:not(.sa-body) { mask-image: linear-gradient(#0000, #000 var(--f-top), #000 calc(100% - var(--f-end)), #0000); animation: u-in .24s ease-out, u-fade linear both; animation-timeline: auto, scroll(self); } @keyframes u-fade { 0% { --f-top: 0px; --f-end: 26px; } 6%, 94% { --f-top: 26px; --f-end: 26px; } 100% { --f-top: 26px; --f-end: 0px; } }
 
 /* ---------- Gespräch mit einer Kraft ---------- */
-.sd-head { padding: 14px 14px 10px; gap: 12px; } #team#team .sd-head .sd-ava { width: 52px; height: 52px; } .sd-head .sd-ava .face { width: 36px; } #team .sd-head .nm { font-size: 19px; } #team#team .sd-head .sd-act { flex: none; }
+.sd-head { padding: 14px 14px 10px; gap: 12px; } #team#team .sd-head .sd-ava { width: 52px; height: 52px; } #team .sd-head .sd-ava .ring { width: 100%; height: 100%; } .sd-head .sd-ava .face { width: 36px; } #team .sd-head .nm { font-size: 19px; } #team#team .sd-head .sd-act { flex: none; }
 .sa-tabs { padding-top: 0; } #team#team .sa-tabs [data-t] { margin: 0; border: 0; }
 .sa-top { padding: 12px 18px; } .sa-top h2 { font: 620 15.5px/1.35 var(--u-font); margin: 0; } .sa-top .meta { margin: 3px 0 0; font-size: 13px; } .sa-top .h-bar { margin-top: 12px; }
 #team#team .tlog { padding: 18px 18px 22px; font: 14.5px/1.6 var(--u-font); color: var(--u-ink); } #team .tlog .quiet { font: inherit; color: var(--u-dim); }
@@ -276,3 +276,8 @@ body.team-mode #flashes { bottom: 108px; }
 #team .need pre.txt { font: 400 14px/1.5 var(--u-font); }
 #team .steps .wa-sign { display: block; margin: 5px 2px 2px; font-size: 12.5px; line-height: 1.45; color: var(--dim, light-dark(#5c667a, #9aa6bd)); }
 #team .steps.draft .step p.neu { padding: 7px 10px; border-radius: 9px; font-size: 13px; color: light-dark(#7a4a00, #ffd08a); background: light-dark(#fff2da, #3a2d17); }
+/* Verbundene TermDecks */
+#team .tl-n { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 5px; border-radius: 9px; font: 650 11px/1 var(--u-font); font-style: normal; background: light-dark(#23262c, #e6eaf0); color: light-dark(#fff, #16191e); }
+#team .cx .seg, #team .cx .cx-l { margin-bottom: 14px; } #team .cx .ln { flex-wrap: wrap; } #team .cx .ln > div { flex: 1 1 200px; min-width: 0; } #team .cx textarea[name=code] { font: 12.5px/1.5 ui-monospace, monospace; word-break: break-all; }
+#team .cx-s { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font: 500 13px var(--u-font); color: var(--u-dim); } #team .cx-s i { width: 8px; height: 8px; border-radius: 50%; background: var(--u-line); } #team .cx-s.on i { background: #5fc98a; }
+#team .cx-f .fc { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 4px 3px 10px; border-radius: 9px; border: 1px solid var(--u-line); font: 13px var(--u-font); overflow-wrap: anywhere; }

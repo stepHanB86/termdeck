@@ -22,7 +22,7 @@ async function repo(cwd) {
 }
 const gitNote = (r) => (!r ? '' : [r.ahead < 0 ? `Der Branch ${r.branch} ist noch nicht hochgeladen.` : r.ahead ? `Im Branch ${r.branch} ${r.ahead === 1 ? 'ist 1 Commit' : `sind ${r.ahead} Commits`} noch nicht hochgeladen.` : '', r.dirty ? `${r.dirty === 1 ? '1 Datei ist' : `${r.dirty} Dateien sind`} geändert, aber nicht eingecheckt.` : ''].filter(Boolean).join(' '));
 
-module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byName, work, openItems, humanAnswer, people, meetingTasks, mail, openUrl, reveal, save, publish, log }) {
+module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byName, work, openItems, humanAnswer, people, meetingTasks, mail, deck, openUrl, reveal, save, publish, log }) {
   const human = (key) => S.people[key]?.human && S.people[key], OUT = path.join(dir, 'uebergaben');
   const clean = (s, n) => safeText(s).replaceAll(os.homedir(), '~').trim().slice(0, n);
   const first = (n) => String(n || '').trim().split(/\s+/)[0].toLowerCase();
@@ -38,7 +38,7 @@ module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byNam
     }
     for (const t of mine(key)) {
       const h = t.hand || {}; (h.thread || []).forEach((y, i) => { if (y.me && !y.out) out.push({ k: `f:${t.id}:${i}`, kind: 'frage', id: t.id, i, title: t.title, text: y.text }); });
-      if (t.status === 'done' && !h.back) out.push({ k: `a:${t.id}`, kind: h.no ? 'nein' : 'fertig', id: t.id, title: t.title, text: h.no || t.result || 'Erledigt.' });
+      if ((t.status === 'done' || (t.status === 'review' && deck(key))) && !h.back) out.push({ k: `a:${t.id}`, kind: h.no ? 'nein' : 'fertig', id: t.id, title: t.title, text: h.no || t.full || t.result || 'Erledigt.' });
     }
     return out;
   }
@@ -59,14 +59,19 @@ module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byNam
   }
 
   function read(file) {
+    if (file && typeof file === 'object') return check(file);
     const f = String(file || ''); if (!f.toLowerCase().endsWith(EXT)) return { error: 'Das ist keine Übergabe-Datei.' };
     let j; try { if (fs.statSync(f).size > MAX) return { error: 'Diese Übergabe-Datei ist zu groß.' }; j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return { error: 'Diese Übergabe-Datei lässt sich nicht lesen.' }; }
+    return check(j);
+  }
+  function check(j) {
     if (j?.format !== FORMAT) return { error: 'Das ist keine Übergabe-Datei.' }; if (j.v !== 1) return { error: 'Diese Übergabe-Datei stammt aus einer neueren TermDeck-Fassung.' };
     const id = (x) => (/^[\w-]{4,40}$/.test(x) ? x : null), arr = (x) => (Array.isArray(x) ? x : []).slice(0, 200).filter((y) => y && typeof y === 'object' && id(y.id)), s = (x, n) => safeText(typeof x === 'string' ? x : '').trim().slice(0, n);
     return { ok: true, from: { name: s(j.from?.name, 24) || 'Unbekannt', mail: s(j.from?.mail, 120) }, at: Number.isFinite(j.at) ? j.at : 0,
       points: arr(j.points).map((x) => ({ id: x.id, text: s(x.text, 12000), state: s(x.state, 12000), project: s(x.project, 120), branch: s(x.branch, 200), source: s(x.source, 300) })).filter((x) => x.text),
       answers: arr(j.answers).map((x) => ({ id: x.id, qid: id(x.qid), kind: ['fertig', 'nein', 'frage'].includes(x.kind) ? x.kind : 'fertig', text: s(x.text, 16000) })).filter((x) => x.text && (x.kind !== 'frage' || x.qid)),
-      replies: arr(j.replies).map((x) => ({ id: x.id, qid: id(x.qid), text: s(x.text, 8000) })).filter((x) => x.text && x.qid) };
+      replies: arr(j.replies).map((x) => ({ id: x.id, qid: id(x.qid), text: s(x.text, 8000) })).filter((x) => x.text && x.qid),
+      results: arr(j.results).map((x) => ({ id: x.id, title: s(x.title, 300) || 'Ergebnis', text: s(x.text, 20000), by: s(x.by, 40), project: s(x.project, 120), files: (Array.isArray(x.files) ? x.files : []).slice(0, 20).filter((f) => /^[\w-]{12,40}$/.test(f?.id)).map((f) => ({ id: f.id, name: s(f.name, 160) || 'Datei', size: +f.size || 0 })) })).filter((x) => x.text || x.files.length) };
   }
   const known = (key, id) => !!human(key)?.human.seen?.includes(id);
 
@@ -89,7 +94,7 @@ module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byNam
     'hand-list': async ({ key }) => {
       const p = human(key); if (!p) return { error: 'Diese Person gibt es nicht mehr.' }; const l = rows(key), seen = new Map();
       for (const x of l) if (x.cwd && !seen.has(x.cwd)) seen.set(x.cwd, await repo(x.cwd));
-      return { ok: true, name: p.name, to: p.human.mail || '', mail: !!mail()?.configured(), me: mail()?.sender().name || '', rows: l.map(({ cwd, ...x }) => { const r = cwd && seen.get(cwd); return { ...x, git: r && r.branch === x.branch ? gitNote(r) : '', risk: risks(`${x.text}\n${x.state || ''}`) }; }) };
+      return { ok: true, name: p.name, to: p.human.mail || '', mail: !!mail()?.configured(), me: mail()?.sender().name || '', deck: deck(key), rows: l.map(({ cwd, ...x }) => { const r = cwd && seen.get(cwd); return { ...x, git: r && r.branch === x.branch ? gitNote(r) : '', risk: risks(`${x.text}\n${x.state || ''}`) }; }) };
     },
     // how: mail = über das eingerichtete Konto; file = Datei ablegen und das eigene Mailprogramm mit fertigem Text öffnen
     'hand-send': async ({ key, rows: want, note, me, how, checked }) => {
@@ -97,7 +102,7 @@ module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byNam
       const w = new Map((Array.isArray(want) ? want : []).map((x) => [x.k, x])), l = rows(key).filter((x) => w.has(x.k)).map((x) => ({ ...x, text: clean(w.get(x.k).text ?? x.text, 12000), state: clean(w.get(x.k).state ?? x.state, 12000) }));
       if (!l.length) return { error: 'Es ist nichts zum Abschicken ausgewählt.' }; if (l.some((x) => !x.text)) return { error: 'Ein Punkt hat keinen Text.' };
       note = clean(note, 3000); const bad = [...new Set([note, ...l.flatMap((x) => [x.text, x.state])].flatMap(risks))]; if (bad.length && !checked) return { ok: false, risk: bad };
-      if (how === 'mail' && !p.human.mail) return { error: `Für ${p.name} ist keine E-Mail-Adresse hinterlegt.` }; if (how === 'mail' && !mail()?.configured()) return { error: 'Der E-Mail-Versand ist noch nicht eingerichtet.' };
+      if (how === 'deck' && !deck(key)) return { error: `Die Verbindung zu ${p.name} besteht nicht mehr.` }; if (how === 'mail' && !p.human.mail) return { error: `Für ${p.name} ist keine E-Mail-Adresse hinterlegt.` }; if (how === 'mail' && !mail()?.configured()) return { error: 'Der E-Mail-Versand ist noch nicht eingerichtet.' };
       const at = Date.now(), qid = (x) => `${x.id}-${x.i}`, body = { format: FORMAT, v: 1, id: uid(), at, from: { name: me, mail: mail()?.sender().from || '' },
         points: l.filter((x) => x.kind === 'punkt').map(({ id, text, state, project, branch, source }) => ({ id, text, state, project, branch, source })),
         answers: l.filter((x) => ['fertig', 'nein', 'frage'].includes(x.kind)).map((x) => ({ id: S.tasks.find((t) => t.id === x.id).source.rid, kind: x.kind, text: x.text, ...(x.kind === 'frage' ? { qid: qid(x) } : {}) })),
@@ -105,13 +110,14 @@ module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byNam
       const m = letter(p, l, me, note), d = new Date(at), two = (n) => String(n).padStart(2, '0'), name = `Uebergabe ${me.replace(/[^\p{L}\d-]+/gu, '_')} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}${EXT}`, data = JSON.stringify(body, null, 1);
       if (Buffer.byteLength(data) > MAX) return { error: 'Das ist zu viel für eine Übergabe. Bitte auf zwei verteilen.' };
       const subject = `Übergabe von ${me}: ${[body.points.length && `${body.points.length} ${body.points.length === 1 ? 'offener Punkt' : 'offene Punkte'}`, body.answers.length + body.replies.length && `${body.answers.length + body.replies.length} ${body.answers.length + body.replies.length === 1 ? 'Rückmeldung' : 'Rückmeldungen'}`].filter(Boolean).join(', ')}`;
-      let file = ''; if (how === 'mail') { const r = await mail().send({ to: p.human.mail, subject, ...m, fromName: me, attachments: [{ filename: name, content: data, contentType: 'application/octet-stream' }] }); if (!r.ok) return { error: r.error }; }
+      let file = ''; if (how === 'deck') { const r = await deck.send(key, { ...body, note, from: { name: me } }); if (!r.ok) return { error: r.error }; }
+      else if (how === 'mail') { const r = await mail().send({ to: p.human.mail, subject, ...m, fromName: me, attachments: [{ filename: name, content: data, contentType: 'application/octet-stream' }] }); if (!r.ok) return { error: r.error }; }
       else { fs.mkdirSync(OUT, { recursive: true, mode: 0o700 }); file = path.join(OUT, name); fs.writeFileSync(file, data, { mode: 0o600 }); reveal(file); openUrl(`mailto:${encodeURIComponent(p.human.mail || '').replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(m.text.slice(0, 6000))}`); }
-      const sent = { how: how === 'mail' ? 'E-Mail' : 'Datei', at };
+      const sent = { how: how === 'deck' ? 'TermDeck' : how === 'mail' ? 'E-Mail' : 'Datei', at, ...(how === 'deck' ? { pack: body.id } : {}) };
       for (const x of l) {
         if (x.kind === 'punkt') { const it = p.human.items.find((y) => y.id === x.id); if (it) { Object.assign(it, { text: x.text, material: x.state, sent }); delete it.fail; } }
         else if (x.kind === 'auskunft') { const y = p.human.items.find((z) => z.id === x.id)?.thread[x.i]; if (y) y.out = at; }
-        else { const t = S.tasks.find((y) => y.id === x.id); if (t) { t.hand ||= {}; if (x.kind === 'frage') t.hand.thread[x.i].out = at; else t.hand.back = at; } }
+        else { const t = S.tasks.find((y) => y.id === x.id); if (t) { t.hand ||= {}; if (x.kind === 'frage') t.hand.thread[x.i].out = at; else { t.hand.back = at; if (t.status === 'review') Object.assign(t, { status: 'done', doneAt: at }); } } }
       }
       people(); log('sent', `Übergabe an ${p.name}: ${l.length} ${l.length === 1 ? 'Punkt' : 'Punkte'}`, key); save(); publish(true); return { ok: true, n: l.length, file, how: sent.how };
     },
@@ -133,9 +139,16 @@ module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byNam
       for (const x of j.replies) { const t = mine(key).find((y) => y.source.rid === x.id); if (!t || t.hand?.thread?.some((y) => y.qid === x.qid)) continue; ((t.hand ||= {}).thread ||= []).push({ me: false, t: Date.now(), text: x.text, qid: x.qid }); t.note = `${t.note || ''}\n\nAntwort von ${p.name}: ${x.text}`.trim().slice(-20000); n.replies++; }
       p.human.seen = seen.slice(-2000); people(); log('task', `Übergabe von ${p.name} übernommen: ${n.points} Punkte, ${n.answers + n.replies} Rückmeldungen`, key); save(); publish(true); return { ok: true, ...n };
     },
+    // Fertiges Ergebnis einer Kraft (oder eigener Text) samt Dateien an ein verbundenes TermDeck
+    'share-send': async ({ key, title, text, by, project, files, me, checked }) => {
+      const p = human(key); if (!p || !deck(key)) return { error: 'Diese Person ist nicht über TermDeck verbunden.' }; text = clean(text, 20000); title = clip(clean(title, 300) || text.split('\n')[0], 200); files = (Array.isArray(files) ? files : []).slice(0, 20).map(String);
+      if (!text && !files.length) return { error: 'Es fehlt ein Text oder eine Datei.' }; const bad = risks(`${title}\n${text}`); if (bad.length && !checked) return { ok: false, risk: bad };
+      const r = await deck.send(key, { format: FORMAT, v: 1, id: uid(), at: Date.now(), from: { name: clip(safeText(me), 24).trim() || 'TermDeck' }, results: [{ id: uid(), title, text, by: clip(safeText(by), 40), project: clip(safeText(project), 120) }] }, files); if (!r.ok) return r;
+      log('sent', `Ergebnis an ${p.name}: ${clip(title, 100)}`, key); save(); publish(true); return { ok: true, name: p.name };
+    },
     // Rückfrage oder Absage zu einem übernommenen Punkt; geht mit der nächsten Übergabe zurück
     'hand-ask': ({ id, text, no }) => { const t = S.tasks.find((x) => x.id === id && x.source?.hand); text = clean(text, 8000); if (!t || !human(t.source.hand)) return { error: 'Dieser Punkt gehört zu keiner Übergabe.' }; if (!text) return { error: 'Der Text ist leer.' }; t.hand ||= {}; if (no) { t.hand.no = text; Object.assign(t, { status: 'done', doneAt: Date.now() }); } else (t.hand.thread ||= []).push({ me: true, t: Date.now(), text }); save(); publish(true); return { ok: true }; },
   };
-  return { ops, waiting: (key) => rows(key).length, inbox: (key) => mine(key).filter((t) => t.status !== 'done').map((t) => ({ id: t.id, title: t.title, status: t.status, who: S.people[t.assignee]?.name || '', thread: t.hand?.thread || [] })) };
+  return { ops, rows, waiting: (key) => rows(key).length, inbox: (key) => mine(key).filter((t) => t.status !== 'done').map((t) => ({ id: t.id, title: t.title, status: t.status, who: S.people[t.assignee]?.name || '', thread: t.hand?.thread || [] })) };
 };
 module.exports.risks = risks; module.exports.gitNote = gitNote;

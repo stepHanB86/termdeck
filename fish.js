@@ -74,6 +74,6 @@ module.exports = function fish({ dir, config, usageFile }) {
     } catch { why = 'nicht erreichbar'; return null; }
   }
   const hear = (id) => { const v = find(id), w = sample(id); return v?.klang && w ? klang(w, v.klang) : w; };
-  return { say, ready, check, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), error: why, bytes: usage().bytes }) };
+  return { say, ready, check, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), key: !!key(), error: why, bytes: usage().bytes }) };
 };
 module.exports.pack = pack; module.exports.level = level;
