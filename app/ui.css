@@ -272,5 +272,5 @@ body.team-mode #flashes { bottom: 108px; }
 #team .wk-l small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: var(--u-dim); }
 #team .sk-f { border: 1px solid var(--u-edge); border-radius: 12px; padding: 0 14px; margin: 0 0 14px; } #team .sk-f summary { cursor: pointer; padding: 12px 0; font-weight: 600; } #team .sk-f summary span { font-weight: 400; color: var(--u-dim); margin-left: 6px; }
 #team .sk { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 2px 14px; padding-bottom: 6px; } #team .sk label { margin: 0; }
-#team .steps.draft .step p { margin: 4px 0 6px; overflow-wrap: anywhere; }
+#team .steps:is(.draft, .offen) .step p { margin: 4px 0 6px; overflow-wrap: anywhere; }
 #team .need pre.txt { font: 400 14px/1.5 var(--u-font); }

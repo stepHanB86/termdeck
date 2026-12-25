@@ -101,7 +101,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
     else if (a?.d) { if ((p?.stdin.writableLength || 0) < 16000) put({ a: 'send', d: Buffer.from(a.d).toString('base64') }); }
     else if (a?.t) put({ a: 'send', t: a.t });
   });
-  const names = async () => { if (cfg?.mode === 'lokal') return fishKey() ? deckVoices() : []; await sync(); return V.state === 'da' && (cfg?.mode !== 'dienst' || far?.fish) ? V.list : []; }, orders = require('./telefon/auftrag.js')({ ask, send, voices: names, dir, back });
+  const names = async () => { if (cfg?.mode === 'lokal') return fishKey() ? deckVoices() : []; await sync(); return V.state === 'da' && (cfg?.mode !== 'dienst' || far?.fish) ? V.list : []; }, orders = require('./telefon/auftrag.js')({ ask, send, voices: names, dir, back, strict: () => cfg?.mode === 'server' });
   ipcMain.handle('phone:do', async (_e, o) => (cfg ? orders.run(o) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet. Das geht oben unter „Telefon“.' }));
   return { ask, view, agent: (who, q) => (cfg ? orders.agent(who, q) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet.' }), brief: (t) => (cfg ? orders.brief(t) : Promise.resolve(null)), set: () => !!cfg, begin() { if (always()) start().catch(() => {}); }, stop() { off = true; return stop(); } };
 };

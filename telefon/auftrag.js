@@ -11,9 +11,14 @@ function score(q, name) {
   if (a === b) return 100; const A = a.split(' '), B = b.split(' ');
   const all = (f) => A.every((x) => B.some((y) => f(x, y))); return all((x, y) => x === y) ? 80 : all((x, y) => x.length > 2 && y.startsWith(x)) ? 60 : all((x, y) => x === y || (x.length > 3 && off(x, y) <= (x.length > 6 ? 2 : 1))) ? 50 : 0;
 }
-module.exports = function auftrag({ ask, send, voices, dir, back = () => {} }) {
+// Der Server lehnt Aufträge mit „bestell…“ und „kauf…“ ab, weil der Assistent nichts bestellen oder kaufen darf. Ein reines Verbot
+// („Nichts bestellen“) trifft das zu Unrecht: dort steht dasselbe in anderen Worten. Echte Bestellwünsche bleiben gesperrt.
+const fair = (t) => String(t || '').replace(/[^.!?\n]+/g, (s) => (/^\s*(?:bitte\s+)?(?:nichts|nie|niemals|keine?n?)\s/i.test(s) && !/(?<!\p{L})(aber|sondern|außer|nur|erst|ohne|bevor|bis)(?!\p{L})/iu.test(s) ? s.replace(/(?<!\p{L})bestellen(?!\p{L})/giu, 'in Auftrag geben').replace(/(?<!\p{L})bestellungen(?!\p{L})/giu, 'Aufträge').replace(/(?<!\p{L})kaufen(?!\p{L})/giu, 'erwerben') : s));
+const trade = (t) => /(?<!\p{L})(bestell|kauf)\p{L}*/iu.test(t), TRADE = 'Anrufe mit „bestellen“ oder „kaufen“ im Text nimmt der Telefonassistent nicht an. Er darf nichts bestellen und nichts kaufen. Geht es um etwas anderes, beschreibe es ohne diese Wörter.';
+module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, strict = () => false }) {
   const watch = new Map(), line = [], DRAFTS = path.join(dir, 'entwuerfe.json'); let timer = 0, last = null; let drafts = []; try { drafts = JSON.parse(fs.readFileSync(DRAFTS, 'utf8')); } catch {} const keep = () => { try { fs.writeFileSync(DRAFTS, JSON.stringify(drafts), { mode: 0o600 }); } catch {} };
-  const get = async (p, q) => { const r = await ask('GET', p, null, q); if (r.error) throw new Error(r.status === 404 && /whatsapp\/chat/.test(p) ? 'Der TARVI-Server braucht für WhatsApp noch das Update.' : r.error); return r.body; }, post = async (p, b) => { const r = await ask('POST', p, b); if (r.error) throw new Error(r.error); return r.body; };
+  const get = async (p, q) => { const r = await ask('GET', p, null, q); if (r.error) throw new Error(r.status === 404 && /whatsapp\/chat/.test(p) ? 'Der TARVI-Server braucht für WhatsApp noch das Update.' : r.error); return r.body; }, post = async (p, b) => { const r = await ask('POST', p, b); if (r.error) throw Object.assign(new Error(r.error), { status: r.status }); return r.body; };
+  for (const d of drafts) if (d.kind === 'call' && d.state === 'wartet') { d.goal = fair(d.goal); d.text = fair(d.text); }
   const say = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' oder ' + l.at(-1) : l[0]);
   async function find(name, wa) {
     const q = String(name || '').trim(); if (!q) throw new Error('Wen meinst du?'); const O = await get('/calls/overview'), L = [];
@@ -28,7 +33,14 @@ module.exports = function auftrag({ ask, send, voices, dir, back = () => {} }) {
     const job = { c, body: { request_id: crypto.randomUUID(), mode: 'tarvi', contact_id: c.id, instruction: String(text).trim().slice(0, 2000), ...(v ? { voice: 'deck:' + v.id } : {}) } };
     if (watch.size || O.calls.some((x) => LIVE.includes(x.status))) { line.push(job); look(); return { ok: true, queued: true, text: `Es läuft noch ein Gespräch. Danach ist ${c.name} dran.` }; } return begin(job);
   }
-  async function begin(job) { const j = await post('/calls/jobs', job.body); if (job.d) { Object.assign(job.d, { state: 'läuft', jid: j.id }); keep(); } watch.set(j.id, { name: job.c.name, at: Date.now(), task: job.body.instruction, d: job.d }); look(); return { ok: true, id: j.id, text: `Ich rufe ${job.c.name} an und melde mich mit dem Ergebnis.` }; }
+  // Eine Kennung je Versuch: Nach einer klaren Ablehnung wurde nicht gewählt, der nächste Klick braucht eine neue. Blieb die Antwort
+  // aus, gilt dieselbe weiter, damit nie zweimal angerufen wird. 410 heißt: Diese Kennung ist verbraucht, gewählt wurde damit nichts.
+  async function place({ d, body }) {
+    if (!d) return post('/calls/jobs', body); const since = d.tried || Date.now(); d.tried = Date.now();
+    const go = async () => { try { return await post('/calls/jobs', { ...body, request_id: d.req || d.id }); } catch (e) { if ((e.status >= 400 && e.status < 500) || e.status === 503) d.req = crypto.randomUUID(); throw e; } };
+    try { return await go(); } catch (e) { if (e.status !== 410) throw e; const O = await get('/calls/overview'); if (O.calls.some((c) => c.direction !== 'inbound' && c.contact_id === d.cid && Date.parse(c.created_at) >= Math.max(d.at, since - 60000))) throw new Error(`Bei ${d.to} wurde inzwischen schon angerufen. Sieh in der Anrufliste nach.`); return go(); }
+  }
+  async function begin(job) { const j = await place(job); if (job.d) { Object.assign(job.d, { state: 'läuft', jid: j.id }); keep(); } watch.set(j.id, { name: job.c.name, at: Date.now(), task: job.body.instruction, d: job.d }); look(); return { ok: true, id: j.id, text: `Ich rufe ${job.c.name} an und melde mich mit dem Ergebnis.` }; }
   function look() { if (timer) return; timer = setTimeout(async () => { timer = 0; try { await round(); } catch {} if (watch.size || line.length) look(); }, process.env.TERMDECK_HIDDEN ? 300 : 3000); timer.unref?.(); }
   const outcome = (c, n) => { const p = c.result?.protocol; return { 'no-answer': `${n} hat nicht abgenommen.`, busy: `Bei ${n} war besetzt.`, canceled: `Der Anruf bei ${n} wurde abgebrochen.`, failed: `Der Anruf bei ${n} kam nicht zustande.` }[c.status] || `Ich habe mit ${n} gesprochen. ${p?.ergebnis || c.result?.summary || 'Zum Inhalt liegt noch keine Zusammenfassung vor.'}${p?.offen?.length ? ` Offen ist noch: ${p.offen.slice(0, 2).join('; ')}.` : ''}`; };
   async function round() {
@@ -57,7 +69,7 @@ module.exports = function auftrag({ ask, send, voices, dir, back = () => {} }) {
   // (go() vergleicht die Nummer vor dem Wählen noch einmal und braucht dann denselben Fall)
   async function callee(q) { const c = await find(q); if (!c.id || !c.phone) throw new Error('Vorschlagen kannst du nur Anrufe bei gespeicherten Kontakten.'); if (!c.sure) throw Object.assign(new Error(`Meinst du ${c.name}? Nenne den Kontakt genau so, wie er gespeichert ist.`), { choose: [c.name] }); return c; }
   async function propose(who, q) {
-    const goal = String(q.ziel || '').trim().slice(0, 300), t = String(q.text || '').trim().slice(0, 1600); if (!goal || !t) return { error: 'Es fehlt etwas. So geht es: anruf "NAME" "ZIEL" "WAS GEFRAGT ODER GESAGT WERDEN SOLL"' }; const c = await callee(q.an);
+    const goal = fair(q.ziel).trim().slice(0, 300), t = fair(q.text).trim().slice(0, 1600); if (!goal || !t) return { error: 'Es fehlt etwas. So geht es: anruf "NAME" "ZIEL" "WAS GEFRAGT ODER GESAGT WERDEN SOLL"' }; if (strict() && trade(`${goal} ${t}`)) return { error: TRADE }; const c = await callee(q.an);
     if (drafts.filter((d) => d.kind === 'call' && isOpen(d)).length >= 10) return { error: 'Es liegen schon zehn Anrufvorschläge bei der Leitung. Warte, bis sie entschieden hat.' }; if (drafts.some((d) => d.kind === 'call' && isOpen(d) && d.cid === c.id)) return { error: `Für ${c.name} liegt schon ein Anrufvorschlag bei der Leitung.` };
     const d = { id: crypto.randomUUID(), kind: 'call', state: 'wartet', to: c.name, cid: c.id, phone: c.phone, goal, text: t, by: who, key: q.key, at: Date.now() }; const old = drafts.filter((x) => x.kind === 'call' && !isOpen(x) && !['läuft', 'reihe', 'los'].includes(x.state)).slice(0, -30); drafts = [...drafts.filter((x) => !old.includes(x)), d]; keep(); send({ a: 'draft', ...d });
     return { text: `Der Anruf bei ${c.name} liegt der Leitung zur Freigabe vor. Angerufen wird erst nach ihrem Ja. Das Ergebnis bekommst du danach von selbst.` };
@@ -67,7 +79,7 @@ module.exports = function auftrag({ ask, send, voices, dir, back = () => {} }) {
     d.state = 'los'; // gilt sofort: Ein zweiter Klick löst keinen zweiten Anruf aus
     try {
       const O = await get('/calls/overview'), c = O.contacts.find((x) => x.id === d.cid); if (!c || digits(c.document.phone) !== digits(d.phone)) { d.state = 'verfallen'; keep(); return { error: `Der Kontakt ${d.to} wurde seitdem geändert. Lass den Anruf neu vorschlagen.` }; }
-      const t = String(text || '').trim().slice(0, 1600) || d.text; d.text = t; const job = { c: { id: d.cid, name: d.to }, d, body: { request_id: d.id, mode: 'tarvi', contact_id: d.cid, instruction: `Ziel: ${d.goal}\n\n${t}` } };
+      const t = fair(text).trim().slice(0, 1600) || d.text; if (strict() && trade(`${d.goal} ${t}`)) { d.state = 'wartet'; return { error: TRADE }; } d.text = t; const job = { c: { id: d.cid, name: d.to }, d, body: { request_id: d.id, mode: 'tarvi', contact_id: d.cid, instruction: `Ziel: ${d.goal}\n\n${t}` } };
       if (watch.size || line.length || O.calls.some((x) => LIVE.includes(x.status))) { d.state = 'reihe'; keep(); line.push(job); look(); return { ok: true, queued: true, text: `Es läuft noch ein Gespräch. Danach ist ${d.to} dran.` }; } return await begin(job);
     } catch (e) { d.state = 'wartet'; keep(); throw e; }
   }

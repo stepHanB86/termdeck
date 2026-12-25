@@ -158,6 +158,9 @@ async def main(host):
                 status, body = await ask(app, method, path, m.get("q"), m.get("b"))
                 put({"id": m["id"], "error": message(status, body), "status": status} if status >= 400 else {"id": m["id"], "body": body})
             except Exception as e:
+                code = getattr(e, "status_code", None)      # fachliche Ablehnung der Freigabeprüfung: Grund und Status weitergeben
+                if isinstance(code, int) and getattr(e, "detail", None):
+                    put({"id": m.get("id"), "error": str(e.detail)[:400], "status": code}); return
                 put({"id": m.get("id"), "error": f"Der Server konnte die Anfrage nicht ausführen ({type(e).__name__})."})
     reader = asyncio.StreamReader(limit=2 ** 25)
     await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
