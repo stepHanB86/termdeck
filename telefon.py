@@ -12,7 +12,7 @@ ROUTES = [(m, re.compile(p)) for m, p in (
     ("PUT", rf"/calls/(contacts|profiles)/{K}"), ("DELETE", rf"/calls/(contacts|profiles)/{K}"), ("PUT", r"/calls/(inbound|preferences)"),
     ("POST", rf"/calls/jobs/{K}/(stop|decision|message|request|protocol)"), ("PUT", rf"/calls/jobs/{K}/protocol"), ("DELETE", rf"/calls/jobs/{K}"),
     ("GET", r"/calls/voices"), ("PUT", r"/calls/voices"), ("POST", r"/calls/voices"),
-    ("GET", r"/whatsapp/(chats|chats/pictures|chat|chat/media)"), ("POST", r"/whatsapp/chat/(send|start|react|edit|delete|forward|typing|open|read|flags|star)"), ("POST", rf"/whatsapp/ops/{K}/drop"),
+    ("GET", r"/whatsapp/(chats|chats/pictures|chat|chat/media)"), ("POST", r"/whatsapp/chat/(send|start|react|edit|delete|forward|typing|open|read|flags|star|history)"), ("POST", rf"/whatsapp/ops/{K}/drop"),
     ("GET", r"/whatsapp/(status|inbox|rules|callbacks)"), ("POST", r"/whatsapp/(prepare|link|rules|inbox/read|inbox/reply)"),
     ("POST", rf"/whatsapp/drafts/{K}/send"), ("POST", rf"/whatsapp/messages/{K}/(approve|discard)"),
     ("POST", rf"/whatsapp/rules/{K}/disable"), ("POST", rf"/whatsapp/callbacks/{K}/cancel"))]
