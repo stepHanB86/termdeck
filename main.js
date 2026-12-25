@@ -1,10 +1,19 @@
 // termdeck – Hauptprozess: Fenster, PTYs, Sitzung speichern
-const { app, BrowserWindow, ipcMain, clipboard, Menu, session, safeStorage, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, Menu, session, safeStorage, dialog, Notification, protocol, WebContentsView, desktopCapturer } = require('electron');
+protocol.registerSchemesAsPrivileged([require('./raeume.js').SCHEME]); // Räume laufen unter einer eigenen Herkunft
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const pty = require('node-pty');
+const proz = require('./proz.js'), MAC = proz.MAC;
+
+// Nur ein TermDeck je Benutzerordner: Zwei gleichzeitig überschreiben sich den Stand, jedes kennt nur seine eigenen Kräfte, und beide sprechen.
+// Ein zweiter Start holt das laufende Fenster nach vorn. Beendet sich das laufende gerade, startet es danach neu.
+if (MAC) require('./mac.js').paths(); // vor allem anderen: hier hängen alle Programme dran, die TermDeck startet
+if (!app.requestSingleInstanceLock()) { console.log('TermDeck läuft schon'); app.exit(0); return; }
+let quitting = false; app.on('before-quit', () => { quitting = true; });
+app.on('second-instance', () => { if (quitting) return void app.relaunch(); if (process.env.TERMDECK_HIDDEN || !win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
 
 const SESSION_FILE = process.env.TERMDECK_SESSION || path.join(app.getPath('userData'), 'session.json');
 const ptys = new Map(); // id -> pty
@@ -13,13 +22,14 @@ const inTransit = new Map(); // id -> { data: [], payload } während des Umzugs
 let nextId = 1;
 let win = null;
 let meetings = null; // siehe meeting.js
+let team = null; // siehe team.js
 const allWins = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
-const broadcast = (ch, ...args) => { for (const w of allWins()) w.webContents.send(ch, ...args); };
+const broadcast = (ch, ...args) => { if (ch === 'meetings:changed') setTimeout(() => raeume?.onMeeting(args[0]), 0); for (const w of allWins()) w.webContents.send(ch, ...args); };
 
 function cwdOf(id) {
   const p = ptys.get(id);
   if (!p) return null;
-  try { return fs.readlinkSync(`/proc/${p.pid}/cwd`); } catch { return null; }
+  return proz.cwd(p.pid);
 }
 
 // Testmodus: Audiodatei statt Mikrofon (TERMDECK_FAKE_AUDIO=/pfad.wav)
@@ -29,6 +39,8 @@ if (process.env.TERMDECK_FAKE_AUDIO) {
 }
 // Testmodus: TERMDECK_SHOT=/pfad.png → unsichtbar starten, Screenshot, beenden
 const SHOT = process.env.TERMDECK_SHOT;
+// Testmodus: TERMDECK_HIDDEN=1 → Fenster bleibt unsichtbar, Bedienung nur über --remote-debugging-port
+const HIDDEN = !!process.env.TERMDECK_HIDDEN;
 
 // Fensterzustand (Größe, Position, maximiert/Vollbild) vom letzten Mal wiederherstellen.
 // Erster Start: maximiert, kein Vollbild. Vollbild nur, wenn du es zuletzt anhattest (F11).
@@ -57,11 +69,12 @@ function saveWindowState(w) {
 }
 
 function createWindow() {
-  const ws = SHOT ? { bounds: null } : loadWindowState();
+  const ws = SHOT || HIDDEN ? { bounds: null } : loadWindowState();
   win = new BrowserWindow({
     show: false,
+    ...(HIDDEN ? { paintWhenInitiallyHidden: true } : {}),
     width: +process.env.TERMDECK_W || 1600,
-    height: 900,
+    height: +process.env.TERMDECK_H || 900,
     ...(ws.bounds || {}),
     backgroundColor: '#14141c',
     title: 'termdeck',
@@ -72,16 +85,17 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      ...(HIDDEN ? { backgroundThrottling: false } : {}),
     },
   });
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate(require('./mac.js').menu()) : null);
   win.loadFile(path.join(__dirname, 'app', 'index.html'), SHOT ? { query: { shot: '1' } } : undefined);
   if (!SHOT) {
     if (ws.bounds) normalBounds = ws.bounds;
     trackNormalBounds(win);
     if (ws.maximized) win.maximize();
     if (ws.fullscreen) win.setFullScreen(true);
-    win.show();
+    if (!HIDDEN) win.show();
     win.on('close', () => saveWindowState(win));
   }
   win.on('closed', () => { win = null; for (const w of allWins()) w.close(); });
@@ -105,7 +119,7 @@ ipcMain.handle('pty:create', (_e, { cols, rows, cwd }) => {
   const id = nextId++;
   const shell = process.env.SHELL || '/bin/bash';
   let dir = cwd && fs.existsSync(cwd) ? cwd : os.homedir();
-  const p = pty.spawn(shell, [], {
+  const p = pty.spawn(shell, MAC && /\/(zsh|bash)$/.test(shell) ? ['-l'] : [], { // auf dem Mac richtet erst die Anmelde-Shell den Suchpfad ein
     name: 'xterm-256color',
     cols: cols || 80,
     rows: rows || 24,
@@ -186,14 +200,22 @@ ipcMain.on('pty:write', (_e, id, data) => ptys.get(id)?.write(data));
 ipcMain.on('pty:resize', (_e, id, cols, rows) => {
   try { ptys.get(id)?.resize(Math.max(cols, 2), Math.max(rows, 1)); } catch {}
 });
+// OpenCode bleibt ohne Terminal manchmal hängen, wenn sein Hintergrunddienst schon weg ist. Der Verlauf liegt im Dienst, das Fenster darf hart enden.
+function reap(p, now) {
+  let pid; try { pid = findProc(p.pid, procTable(), 'opencode'); } catch {} if (!pid) return;
+  const born = () => proz.born(pid), b = born();
+  const end = () => { if (b && born() === b) try { process.kill(pid, 'SIGKILL'); } catch {} };
+  if (now) end(); else setTimeout(end, 4000);
+}
 ipcMain.on('pty:kill', (_e, id) => {
   const p = ptys.get(id);
-  if (p) { try { p.kill(); } catch {} ptys.delete(id); }
+  if (p) { reap(p); try { p.kill(); } catch {} ptys.delete(id); }
 });
 ipcMain.handle('pty:cwd', (_e, id) => cwdOf(id));
 
-ipcMain.on('clip:write', (_e, text, type) => clipboard.writeText(text, type || 'clipboard'));
-ipcMain.handle('clip:read', (_e, type) => clipboard.readText(type || 'clipboard'));
+let testClip = ''; // Tests fassen die echte Zwischenablage nicht an
+ipcMain.on('clip:write', (_e, text, type) => { if (HIDDEN) testClip = text; else clipboard.writeText(text, type || 'clipboard'); });
+ipcMain.handle('clip:read', (_e, type) => (HIDDEN ? testClip : clipboard.readText(type || 'clipboard')));
 
 // ---------- Dateien/Bilder ins Terminal ziehen ----------
 // Dateien ohne eigenen Pfad (Bilder aus dem Browser, Zwischenablage) landen hier und werden als Pfad eingefügt.
@@ -226,7 +248,14 @@ ipcMain.handle('drop:url', async (_e, url) => {
     return writeDrop(decodeURIComponent(new URL(url).pathname.split('/').pop() || 'bild'), buf, ext);
   } catch { return null; }
 });
+// Im Dateimanager kopierte Dateien (Strg+C) als Pfade
+ipcMain.handle('clip:files', () => {
+  const out = new Set(); if (HIDDEN) return [];
+  for (const f of ['x-special/gnome-copied-files', 'text/uri-list']) { try { for (const l of clipboard.readBuffer(f).toString('utf8').split(/\r?\n/)) if (l.startsWith('file://')) out.add(require('url').fileURLToPath(l.trim())); } catch {} }
+  return [...out].filter((p) => fs.existsSync(p)).slice(0, 20);
+});
 ipcMain.handle('clip:image', () => {
+  if (HIDDEN) return null;
   const img = clipboard.readImage();
   return img.isEmpty() ? null : writeDrop('zwischenablage', img.toPNG(), 'png');
 });
@@ -245,6 +274,11 @@ function withCwds(node, t = procTable()) {
     const cpid = p && findClaude(p.pid, t);
     const sess = cpid && readSess(cpid);
     if (sess && transcriptPath(sess)) { out.claude = sess.sessionId; out.cwd = sess.cwd || out.cwd; }
+    const xpid = p && !cpid && findCodex(p.pid, t), xf = xpid && codexFileFor(xpid);
+    const op = p && !cpid && !xpid && findProc(p.pid, t, 'opencode'), oid = op && openSession(op), prog = p && team?.progOf(node.ptyId);
+    if (oid) out.codex = `${agents.q(oc.bin() || 'opencode')} -s ${oid}`;
+    else if (prog && kidsOfPid(p.pid).length) out.prog = { token: prog.token, cmd: prog.cmd };
+    if (xf) out.codex = agents.resumeCmd({ kind: 'codex', id: agents.sessionId(xf), args: argsOf(xpid), model: readCodex(xf).model });
     return out;
   }
   return { ...node, a: withCwds(node.a, t), b: withCwds(node.b, t) };
@@ -256,8 +290,16 @@ ipcMain.on('session:save', (_e, state) => {
   } catch (err) { console.error('session save failed', err); }
 });
 ipcMain.handle('session:load', () => {
-  try { return JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')); } catch { return null; }
+  try {
+    const s = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')); // Wer E-Mails oder Nachrichten liest, geht gleich abgeschottet wieder auf, sonst bliebe das Postfach gesperrt
+    (function walk(n) { if (!n) return; if (n.type !== 'leaf') { walk(n.a); walk(n.b); return; } try { const c = n.claude && team?.restoreCmd(n.claude, n.cwd); if (c) n.start = ' ' + c; } catch (e) { console.error('restore', e); } })(s.tree);
+    return s;
+  } catch { return null; }
 });
+
+const whichBin = (cmd) => { for (const d of [...(process.env.PATH || '').split(':'), path.join(os.homedir(), '.local', 'bin'), path.join(os.homedir(), '.npm-global', 'bin'), path.join(os.homedir(), '.opencode', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']) { const f = path.join(d, cmd); try { fs.accessSync(f, fs.constants.X_OK); return f; } catch {} } return null; };
+const agents = require('./agents.js');
+const oc = require('./opencode.js')({ which: whichBin });
 
 // ---------- KI-Status: Claude-Code-Sitzungen in den Terminals erkennen ----------
 const CLAUDE_DIR = process.env.TERMDECK_CLAUDE_DIR || path.join(os.homedir(), '.claude');
@@ -266,16 +308,10 @@ const transcripts = new Map(); // Datei -> { offset, rest, model, ctx, out }
 function procTable() {
   const kids = new Map(); // ppid -> [pid]
   const comm = new Map();
-  for (const d of fs.readdirSync('/proc')) {
-    if (!/^\d+$/.test(d)) continue;
-    try {
-      const stat = fs.readFileSync(`/proc/${d}/stat`, 'utf8');
-      const r = stat.lastIndexOf(')');
-      const ppid = +stat.slice(r + 2).split(' ')[1];
-      comm.set(+d, stat.slice(stat.indexOf('(') + 1, r));
-      if (!kids.has(ppid)) kids.set(ppid, []);
-      kids.get(ppid).push(+d);
-    } catch {}
+  for (const p of proz.list()) {
+    comm.set(p.pid, p.comm);
+    if (!kids.has(p.ppid)) kids.set(p.ppid, []);
+    kids.get(p.ppid).push(p.pid);
   }
   return { kids, comm };
 }
@@ -337,20 +373,27 @@ function readUsage(file) {
 }
 
 function pollAi() {
-  if (!allWins().length || !ptys.size) return;
+  if (!allWins().length) return;
   let t;
   try { t = procTable(); } catch { return; }
   const result = {};
   const seen = { claude: [], codex: [], cwds: [] }; // für das Meeting-Protokoll
+  const crew = []; // für die Team-Ansicht
   for (const [id, p] of ptys) {
     seen.cwds.push(cwdOf(id));
     const cpid = findClaude(p.pid, t);
     if (!cpid) {
       const x = findCodex(p.pid, t);
-      if (x) { result[id] = codexInfo(x); seen.codex.push(codexFileFor(x)); }
+      if (x) { result[id] = codexInfo(x); seen.codex.push(codexFileFor(x)); crew.push({ ptyId: id, pid: x, agent: 'codex', file: codexFileFor(x), raw: result[id].status }); continue; }
+      const o = findProc(p.pid, t, 'opencode'), sid = o && openSession(o);
+      if (o) { const s = sid ? oc.tail(sid) : null; result[id] = { pid: o, agent: 'opencode', status: s?.raw === 'idle' || !s ? 'idle' : 'busy', model: s?.model, ctx: s?.ctx || 0, name: s?.title }; if (sid) crew.push({ ptyId: id, pid: o, agent: 'opencode', id: sid }); continue; }
+      // Eigenes Programm, das über die Team-Ansicht gestartet wurde
+      const prog = team?.progOf(id), kid = prog && kidsOfPid(p.pid)[0];
+      if (prog && kid) { const s = team.progState(id); result[id] = { pid: kid, agent: prog.name.toLowerCase(), status: s === 'idle' ? 'idle' : 'busy', model: prog.name, ctx: 0 }; crew.push({ ptyId: id, pid: kid, agent: 'prog', token: prog.token, name: prog.name }); }
       continue;
     }
     const info = { pid: cpid, agent: 'claude' };
+    crew.push({ ptyId: id, pid: cpid, agent: 'claude' });
     try {
       const sess = JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, 'sessions', `${cpid}.json`), 'utf8'));
       info.status = sess.status;
@@ -365,7 +408,9 @@ function pollAi() {
     result[id] = info;
   }
   broadcast('ai:status', result);
+  oc.poll([...new Set(crew.filter((c) => c.agent === 'opencode').map((c) => c.id))]);
   meetings?.noteActivity(seen);
+  team?.setSources([...crew, ...outsideClaudes(t, crew)]);
 }
 setInterval(pollAi, 2000);
 
@@ -374,6 +419,17 @@ const CODEX_DIR = process.env.TERMDECK_CODEX_DIR || path.join(os.homedir(), '.co
 const codexFiles = new Map(); // codex-pid -> rollout-Datei
 const codexState = new Map(); // Datei -> Zustand
 
+// Sitzung eines laufenden OpenCode: aus dem Startbefehl, sonst die zuletzt benutzte im selben Ordner
+const openIds = new Map(); // pid -> { id, at }
+function openSession(pid) {
+  const a = argsOf(pid), i = a.findIndex((x) => x === '-s' || x === '--session'), id = i >= 0 ? a[i + 1] : null;
+  if (/^ses_\w+$/.test(id || '')) return id;
+  const k = openIds.get(pid) || { id: null, at: 0 }; openIds.set(pid, k);
+  if (!k.id && Date.now() - k.at > 4000) { k.at = Date.now(); const st = proz.startMs(pid); oc.newest(procCwd(pid), st).then((x) => { k.id = x; }); }
+  return k.id;
+}
+function findProc(rootPid, t, name) { const s = [rootPid]; while (s.length) { const p = s.pop(); if (t.comm.get(p) === name) return p; s.push(...(t.kids.get(p) || [])); } return null; }
+
 function findCodex(rootPid, t) {
   const stack = [rootPid];
   while (stack.length) {
@@ -381,7 +437,7 @@ function findCodex(rootPid, t) {
     const c = t.comm.get(p);
     if (c === 'codex') return p;
     if (c === 'node' || c === 'MainThread') {
-      try { if (/[/\\]codex(\.js)?(\0|$)/.test(fs.readFileSync(`/proc/${p}/cmdline`, 'utf8'))) return p; } catch {}
+      if (/[/\\]codex(\.js)?(\0|$)/.test(proz.raw(p))) return p;
     }
     stack.push(...(t.kids.get(p) || []));
   }
@@ -399,15 +455,32 @@ function recentRollouts(days = 2) {
     .filter(Boolean).sort((a, b) => b.m - a.m);
 }
 // Zuordnung über Ordner + Startzeit (Codex läuft u. U. über einen gemeinsamen Hintergrunddienst)
+const kidsOfPid = proz.kids;
 function codexFileFor(pid) {
+  // Am sichersten: die Datei, die der Prozess selbst offen hat (nach /new ist es eine andere)
+  for (const p of [pid, ...kidsOfPid(pid)]) {
+    const open = [...new Set(proz.files(p).map(([, f]) => f).filter((f) => f.startsWith(CODEX_DIR) && /rollout-.*\.jsonl$/.test(f)))].filter((f) => !rolloutMeta(f)?.sub);
+    if (open.length) { const f = open.sort().at(-1); codexFiles.set(pid, f); return f; }
+  }
   const known = codexFiles.get(pid);
   if (known) return known;
+  const args = argsOf(pid), id = args.includes('resume') && args.find((a) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(a));
+  if (id) { const f = findRollout(id); if (f) { codexFiles.set(pid, f); return f; } }
+  const taken = new Set([...codexFiles].filter(([p]) => p !== pid && alive(p)).map(([, f]) => f)); // zwei Sitzungen im selben Ordner nicht verwechseln
   const cwd = procCwd(pid);
-  let started = 0; try { started = fs.statSync(`/proc/${pid}`).ctimeMs - 5000; } catch {}
-  const hit = recentRollouts().find((r) => r.m >= started && rolloutMeta(r.f)?.cwd === cwd);
+  const started = Math.max(0, proz.startMs(pid) - 5000);
+  const hit = recentRollouts().find((r) => r.m >= started && !taken.has(r.f) && !rolloutMeta(r.f)?.sub && rolloutMeta(r.f)?.cwd === cwd);
   if (hit) codexFiles.set(pid, hit.f);
   return hit?.f || null;
 }
+
+// Sitzungen liegen nach Datum sortiert; das Datum steckt vorn in der Kennung (UUIDv7)
+function findRollout(id) {
+  const ms = parseInt(id.replace(/-/g, '').slice(0, 12), 16);
+  for (const o of [0, -1, 1]) { const d = new Date(ms + o * 864e5), dir = path.join(CODEX_DIR, 'sessions', String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')); try { const f = fs.readdirSync(dir).find((x) => x.endsWith(id + '.jsonl')); if (f) return path.join(dir, f); } catch {} }
+  return null;
+}
+const argsOf = (pid) => { const l = proz.raw(pid).split('\0'); l.pop(); return l.slice(/(^|\/)node$/.test(l[0] || '') ? 2 : 1); };
 
 function readCodex(file) {
   let st = codexState.get(file);
@@ -434,13 +507,14 @@ function readCodex(file) {
   }
   return st;
 }
+const movedSince = (f, pid) => { try { return fs.statSync(f).mtimeMs >= proz.startMs(pid); } catch { return true; } };
 function codexInfo(pid) {
   const f = codexFileFor(pid);
   const info = { pid, agent: 'codex', status: 'idle' };
   if (f) {
     const u = readCodex(f);
     const acc = u.account && store.accounts[`codex:${u.account}`];
-    Object.assign(info, { model: u.model, ctx: u.ctx, ctxMax: u.ctxMax, out: u.out, status: u.status,
+    Object.assign(info, { model: u.model, ctx: u.ctx, ctxMax: u.ctxMax, out: u.out, status: u.status === 'busy' && !movedSince(f, pid) ? 'idle' : u.status, // beim Beenden mitten in der Arbeit fehlt der Abschluss im Protokoll
       account: acc ? acc.label || acc.email || 'Konto ' + acc.id.slice(0, 8) : null });
   }
   return info;
@@ -478,7 +552,7 @@ function rolloutMeta(f) {
     const fd = fs.openSync(f, 'r'); const b = Buffer.alloc(16384); const n = fs.readSync(fd, b, 0, b.length, 0); fs.closeSync(fd);
     const first = b.toString('utf8', 0, n).split('\n')[0];
     const pick = (k) => (first.match(new RegExp(`"${k}":"([^"]*)"`)) || [])[1];
-    m = { cwd: pick('cwd'), account: pick('creator_account_id'), user: pick('creator_user_id') };
+    m = { sub: /"source":\{"subagent"/.test(first), cwd: pick('cwd'), account: pick('creator_account_id'), user: pick('creator_user_id') };
   } catch {}
   rolloutMetaCache.set(f, m);
   return m;
@@ -618,15 +692,27 @@ ipcMain.handle('accounts:rename', (_e, key, label) => {
 });
 
 // ---------- Übernahme: Sitzungen aus anderen Terminal-Fenstern holen ----------
-const TERM_APPS = /^(gnome-terminal-|ptyxis|kgx|tilix|terminator|konsole|xfce4-terminal|kitty|alacritty|xterm|wezterm|foot)/;
+const TERM_APPS = /^(Terminal$|iTerm2|ghostty|gnome-terminal-|ptyxis|kgx|tilix|terminator|konsole|xfce4-terminal|kitty|alacritty|xterm|wezterm|foot)/;
 const SHELLS = new Set(['bash', 'zsh', 'fish', 'sh', 'dash']);
 const pending = new Map(); // claude-pid -> { cancelled }
 
-const alive = (pid) => fs.existsSync(`/proc/${pid}`);
+// Claude-Sitzungen, die außerhalb von termdeck laufen (nur zur Ansicht in der Team-Ansicht)
+function outsideClaudes(t, crew) {
+  const own = new Set(crew.map((c) => c.pid)), out = [];
+  let files = []; try { files = fs.readdirSync(path.join(CLAUDE_DIR, 'sessions')); } catch {}
+  for (const f of files) {
+    const pid = +(/^(\d+)\.json$/.exec(f) || [])[1];
+    if (!pid || own.has(pid) || t.comm.get(pid) !== 'claude') continue;
+    const s = readSess(pid);
+    if (s?.kind === 'interactive' && transcriptPath(s)) out.push({ ptyId: null, pid, agent: 'claude' });
+  }
+  return out;
+}
+
+const alive = proz.alive;
 function readSess(pid) { try { return JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, 'sessions', `${pid}.json`), 'utf8')); } catch { return null; } }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const procCwd = (pid) => { try { return fs.readlinkSync(`/proc/${pid}/cwd`); } catch { return null; } };
-const ppidOf = (pid) => { try { const s = fs.readFileSync(`/proc/${pid}/stat`, 'utf8'); return +s.slice(s.lastIndexOf(')') + 2).split(' ')[1]; } catch { return 0; } };
+const procCwd = proz.cwd, ppidOf = proz.ppid;
 
 function ownPids(t) {
   const own = new Set();
@@ -673,7 +759,8 @@ ipcMain.handle('takeover:list', () => {
 });
 
 // Claude beenden (wartet optional, bis die Sitzung bereit ist), alten Tab schließen, Startbefehl liefern
-ipcMain.handle('takeover:claude', async (_e, { pid, wait }) => {
+ipcMain.handle('takeover:claude', (_e, o) => takeover(o));
+async function takeover({ pid, wait }) {
   let s = readSess(pid);
   if (!s || !alive(pid)) return { error: 'Sitzung läuft nicht mehr' };
   if (wait && s.status !== 'idle') {
@@ -686,8 +773,7 @@ ipcMain.handle('takeover:claude', async (_e, { pid, wait }) => {
     s = readSess(pid) || s;
   }
   // ursprüngliche Startoptionen übernehmen (ohne resume/continue)
-  let args = [];
-  try { args = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean).slice(1); } catch {}
+  const args = proz.raw(pid).split('\0').filter(Boolean).slice(1);
   const keep = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -706,7 +792,7 @@ ipcMain.handle('takeover:claude', async (_e, { pid, wait }) => {
   const q = (x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `'${x.replace(/'/g, `'\\''`)}'`);
   const resume = transcriptPath(s) ? ['--resume', s.sessionId] : []; // leere Sitzung: neu starten
   return { cwd: s.cwd, cmd: ['claude', ...keep.map(q), ...resume].join(' ') };
-});
+}
 ipcMain.on('takeover:cancel', (_e, pid) => { const j = pending.get(pid); if (j) j.cancelled = true; });
 
 // Shell übernehmen: nur wenn darin nichts läuft → alten Tab schließen
@@ -723,6 +809,7 @@ ipcMain.handle('takeover:shell', (_e, { pid, close }) => {
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 function settings() { try { return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { return {}; } }
 const VOICE_PY = process.env.TERMDECK_VOICE_PY || path.join(os.homedir(), '.local', 'share', 'termdeck', 'voice-venv', 'bin', 'python');
+const NO_VOICE = 'Die Spracheingabe ist noch nicht eingerichtet. Unter „Team“, „Anschlüsse“ geht das mit einem Klick';
 let voice = null; // { proc, ready, waiting: Map, readyWaiters: [] }
 let voiceSeq = 1;
 function startVoice() {
@@ -748,10 +835,11 @@ function startVoice() {
     }
   });
   proc.stderr.on('data', () => {}); // Warnungen der Bibliotheken ignorieren
+  proc.stdin.on('error', () => {}); proc.on('error', () => {}); // bricht die Erkennung mitten in der Übergabe ab, meldet „exit“ das; ohne dies hielte ein Fehlerfenster ganz TermDeck an
   proc.on('exit', () => {
     const v = voice; voice = null;
     v?.readyWaiters.splice(0).forEach((f) => f());
-    for (const f of v?.waiting.values() || []) f({ error: 'Spracherkennung beendet' });
+    for (const f of v?.waiting.values() || []) f({ error: 'Spracherkennung beendet', lost: true });
   });
   return voice;
 }
@@ -759,12 +847,16 @@ const voiceReady = (v) => (v.ready || v.error ? Promise.resolve() : new Promise(
 // Beim Start der Aufnahme schon laden, damit das Modell bereit ist, wenn man aufhört zu sprechen
 ipcMain.handle('voice:prepare', () => {
   const v = startVoice();
-  return v ? { ok: true } : { ok: false, error: 'Spracheingabe ist nicht eingerichtet – im termdeck-Ordner ./install-voice.sh ausführen' };
+  return v ? { ok: true } : { ok: false, error: NO_VOICE };
 });
 // Erkennt Float32-Samples (16 kHz, mono). Diktat hat Vorrang: Meeting-Stücke schickt meeting.js einzeln nacheinander.
-async function transcribe(samples) {
+async function transcribe(samples, words) {
+  const r = await transcribeOnce(samples, words); if (!r.lost) return r;
+  return transcribeOnce(samples, words); // der Sprachprozess ist mittendrin ausgefallen: neu starten und dieselbe Aufnahme noch einmal
+}
+async function transcribeOnce(samples, words) {
   const v = startVoice();
-  if (!v) return { error: 'Spracheingabe ist nicht eingerichtet – ./install-voice.sh ausführen' };
+  if (!v) return { error: NO_VOICE };
   await voiceReady(v);
   if (!v.ready) return { error: 'Sprachmodell konnte nicht geladen werden: ' + (v.error || 'unbekannt') };
   const id = voiceSeq++;
@@ -772,10 +864,10 @@ async function transcribe(samples) {
   const audio = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).toString('base64');
   return new Promise((resolve) => {
     v.waiting.set(id, resolve);
-    v.proc.stdin.write(JSON.stringify({ id, audio, language: cfg.language === undefined ? 'de' : cfg.language }) + '\n');
+    v.proc.stdin.write(JSON.stringify({ id, audio, language: cfg.language === undefined ? 'de' : cfg.language, words }) + '\n');
   });
 }
-ipcMain.handle('voice:transcribe', (_e, samples) => transcribe(samples));
+ipcMain.handle('voice:transcribe', (_e, samples, words) => transcribe(samples, typeof words === 'string' ? words.slice(0, 600) : undefined));
 
 // ---------- Meetings aufnehmen & protokollieren ----------
 const mail = require('./mail.js')({ ipcMain, baseDir: process.env.TERMDECK_MEETINGS_BASE || app.getPath('userData'), safeStorage });
@@ -792,6 +884,7 @@ meetings = require('./meeting.js')({
 });
 // Gesprächsmodus: zusätzlich zum Mikrofon das mitschneiden, was aus dem Lautsprecher/Headset kommt
 // (Monitor des Standard-Ausgabegeräts über PipeWire) – so wird auch dein Gesprächspartner im Meeting erkannt.
+const ton = require('./ton.js');
 let loop = null; // { proc, chunks: [Buffer], wc, last, sum, n }
 function stopLoop() {
   const l = loop; loop = null;
@@ -804,15 +897,14 @@ ipcMain.handle('voice:loop-start', (e) => {
   let proc;
   try {
     // --raw: ohne AU-Dateikopf (dessen Längenfeld 0xFFFFFFFF wäre als Float NaN und verdirbt die Erkennung)
-    proc = spawn('pw-record', ['--raw', '-P', '{ stream.capture.sink=true node.name=termdeck-meeting media.name=\"termdeck meeting mode\" }',
-      '--rate', '16000', '--channels', '1', '--format', 'f32', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    proc = ton.record(true, '{ stream.capture.sink=true node.name=termdeck-meeting media.name="termdeck meeting mode" }');
   } catch (err) { return { ok: false, error: String(err.message || err) }; }
   const l = loop = { proc, chunks: [], wc: e.sender, last: 0, peak: 0, rest: Buffer.alloc(0) };
   return new Promise((resolve) => {
     let done = false;
     const finish = (r) => { if (!done) { done = true; resolve(r); } };
-    proc.on('error', () => { if (loop === l) loop = null; finish({ ok: false, error: 'Gesprächsmodus braucht pw-record (PipeWire)' }); });
-    proc.on('exit', () => { if (loop === l) loop = null; finish({ ok: false, error: 'Systemton konnte nicht mitgeschnitten werden' }); });
+    proc.on('error', () => { if (loop === l) loop = null; finish({ ok: false, error: `Gesprächsmodus: ${ton.MISSING}` }); });
+    proc.on('exit', () => { if (loop === l) loop = null; finish({ ok: false, error: proc.why.trim() || 'Systemton konnte nicht mitgeschnitten werden' }); });
     proc.stdout.on('data', (d) => {
       finish({ ok: true });
       l.chunks.push(d);
@@ -827,18 +919,115 @@ ipcMain.handle('voice:loop-start', (e) => {
 });
 ipcMain.handle('voice:loop-stop', () => stopLoop());
 
-app.on('will-quit', () => { meetings?.shutdown(); try { voice?.proc.kill(); } catch {} stopLoop(); });
+// ---------- Team-Ansicht: Agenten als Mitarbeiter, Zentrale, Sprachausgabe ----------
+// Bildschirminhalt eines Terminals beim Fenster erfragen, dem es gehört (Dashboard oder gelöstes Fenster)
+let screenSeq = 1;
+const screenWait = new Map();
+function screenOf(id) {
+  const o = owners.get(id);
+  if (!o || o.isDestroyed()) return Promise.resolve(null);
+  const n = screenSeq++;
+  return new Promise((resolve) => {
+    const tm = setTimeout(() => { screenWait.delete(n); resolve(null); }, 1500);
+    screenWait.set(n, (r) => { clearTimeout(tm); resolve(r); });
+    o.send('screen:get', n, id);
+  });
+}
+ipcMain.on('screen:reply', (_e, n, r) => { const f = screenWait.get(n); screenWait.delete(n); f?.(r); });
+const TEAM_BASE = process.env.TERMDECK_MEETINGS_BASE || app.getPath('userData');
+const fresh = require('./neu.js')(process.env.TERMDECK_CODE || __dirname), IDLE = process.env.TERMDECK_IDLE_FILE;
+setInterval(() => { const was = fresh.ready(); if (fresh.check() !== was) team?.touch(); }, HIDDEN ? 1500 : 15000);
+// Neu starten, auf Wunsch der Leitung. Sitzungen und Fenster kommen danach von selbst zurück
+ipcMain.handle('app:restart', () => { if (HIDDEN || SHOT) { console.log('NEUSTART'); return true; } app.relaunch(); app.quit(); return true; });
+const idleSec = () => { try { return IDLE ? +fs.readFileSync(IDLE, 'utf8') || 0 : HIDDEN ? 0 : require('electron').powerMonitor.getSystemIdleTime(); } catch { return 0; } };
+const outs = require('./ergebnisse.js')({ dir: path.join(TEAM_BASE, 'team') });
+const small = (f) => { const { nativeImage } = require('electron'); let i = nativeImage.createFromPath(f); if (i.isEmpty()) return null; const { width: w, height: h } = i.getSize(), k = Math.min(1, 320 / Math.max(w, h)); if (k < 1) i = i.resize({ width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)), quality: 'good' }); return 'data:image/jpeg;base64,' + i.toJPEG(82).toString('base64'); };
+// Kleine Vorschau eines angehängten Bildes; Formate, die Electron nicht verkleinern kann, zeigt das Fenster selbst
+const PICS = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', webp: 'webp', gif: 'gif', avif: 'avif', bmp: 'bmp', svg: 'svg+xml' };
+ipcMain.handle('img:thumb', (_e, p) => {
+  try {
+    const f = String(p), type = PICS[path.extname(f).slice(1).toLowerCase()], st = type && path.isAbsolute(f) && fs.statSync(f); if (!st || !st.isFile() || st.size > 60e6) return null;
+    const i = require('electron').nativeImage.createFromPath(f); if (i.isEmpty()) return st.size < 6e6 && !['png', 'jpeg'].includes(type) ? `data:image/${type};base64,${fs.readFileSync(f).toString('base64')}` : null;
+    const { width: w, height: h } = i.getSize(), k = Math.min(1, 320 / Math.max(w, h)); return (k < 1 ? i.resize({ width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)), quality: 'good' }) : i).toDataURL();
+  } catch { return null; }
+});
+ipcMain.handle('out:thumb', (_e, id) => outs.thumb(String(id), small));
+ipcMain.handle('out:open', async (_e, id, folder) => { const x = outs.get(String(id)); if (!x) return { error: 'Das gibt es nicht mehr.' }; if (HIDDEN || SHOT) { console.log('OPEN', x.path || x.url); return { ok: true }; } const el = require('electron').shell; if (x.url) await el.openExternal(x.url); else if (folder) el.showItemInFolder(x.path); else { const e = await el.openPath(x.path); if (e) return { error: 'Die Datei ließ sich nicht öffnen.' }; } return { ok: true }; });
+const speech = require('./speech.js')({ tmpDir: path.join(TEAM_BASE, 'team'), config: () => settings().speech || {} });
+let zentrale = null;
+const share = require('./teilen.js')({ broadcast, ownPids: () => app.getAppMetrics().map((m) => m.pid) });
+ipcMain.handle('share:set', (_e, on) => (on ? share.start() : share.stop()));
+app.on('will-quit', () => share.stop());
+// Spricht ein Agent, wird anderer Ton leiser
+const duck = (MAC ? require('./mac.js').leiser : require('./leiser.js'))({ file: path.join(TEAM_BASE, 'team', 'leiser.json'), ownPids: () => [process.pid, ...app.getAppMetrics().map((m) => m.pid)], enabled: () => team?.ducking() !== false, soft: () => team?.hushing() });
+ipcMain.handle('speech:duck', (_e, ms, hush) => (ms ? duck.on(ms, !!hush) : duck.off())); duck.heal(); app.on('will-quit', () => duck.stop());
+team = require('./team.js')({
+  takeover, outs, idleSec, updated: () => fresh.ready(),
+  hearing: () => fs.existsSync(VOICE_PY), speaking: speech.available, codeDir: __dirname,
+  voices: speech.voices, brief: (r) => zentrale.brief(r),
+  phone: () => phone, oc, which: whichBin, kidsOf: (ptyId) => { const p = ptys.get(ptyId); return p ? kidsOfPid(p.pid).length : 0; },
+  codexModels: () => (whichBin('codex') ? agents.codexModels(CODEX_DIR) : []),
+  // Schlafen: womit die Sitzung später weitergeht, ob im Terminal noch etwas anderes läuft, und Terminal schließen
+  claudeFile: (cwd, id) => path.join(CLAUDE_DIR, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`),
+  argsOf, resumeCmd: (a) => a.kind === 'prog' ? null : a.kind === 'opencode' ? `${agents.q(oc.bin() || 'opencode')} -s ${a.key.slice(9)}` : agents.resumeCmd({ kind: a.kind, id: a.kind === 'claude' ? a.key : agents.sessionId(a.file), args: argsOf(a.pid), model: a.model }),
+  otherWork: (ptyId, pid) => { const p = ptys.get(ptyId); if (!p) return false; const own = new Set([pid]); for (let x = ppidOf(pid); x > 1 && x !== p.pid; x = ppidOf(x)) own.add(x); return kidsOfPid(p.pid).some((k) => !own.has(k)); },
+  inMain: (ptyId) => !!win && !win.isDestroyed() && owners.get(ptyId) === win.webContents,
+  closePty: (ptyId) => { const p = ptys.get(ptyId); if (p) { reap(p); try { p.kill(); } catch {} } },
+  memory: (pid) => { let kb = 0; for (const p of [pid, ...kidsOfPid(pid)]) kb += proz.kb(p); return Math.round(kb / 1024); },
+  openUrl: (u) => { if (HIDDEN || SHOT) console.log('OPEN', u); else require('electron').shell.openExternal(u); }, reveal: (f) => { if (HIDDEN || SHOT) console.log('REVEAL', f); else require('electron').shell.showItemInFolder(f); }, docker: !HIDDEN, mail: () => mail, seal: (p) => mail.seal(p), unseal: (c) => mail.unseal(c), zdefault: () => settings().team?.model || 'claude-sonnet-5-6',
+  ipcMain, baseDir: TEAM_BASE, claudeDir: CLAUDE_DIR, broadcast: (ch, ...a) => { broadcast(ch, ...a); if (ch === 'team:event') raeume?.onTeam(a[0]); }, ptys, owners, screenOf, transcriptPath, readSess, meetingsDir: path.join(TEAM_BASE, 'meetings'),
+  // Hinweis auf dem Schreibtisch nur, wenn termdeck gerade nicht im Vordergrund ist
+  notify: (title, body, key) => {
+    if (SHOT || HIDDEN || allWins().some((w) => w.isFocused())) return;
+    try { const n = new Notification({ title, body: String(body || '').slice(0, 180), icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); n.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('team:open', key); }); n.show(); } catch {}
+  },
+});
+zentrale = require('./zentrale.js')({ oc, dir: path.join(TEAM_BASE, 'team'), which: whichBin, briefing: team.briefing, broadcast, model: () => team.zentraleModel(), name: () => team.zentraleName(), tone: () => team.zentraleTone() });
+// Vorgelesene Nachrichten stammen von anderen. Stehen sie im Zusammenhang, wartet jeder Schritt auf ein Ja, und danach beginnt ein frisches Gespräch ohne sie
+ipcMain.handle('zentrale:ask', async (_e, text, me, files, hint) => {
+  const b = await phone.brief(String(text || '')).catch(() => null), q = raeume?.brief(String(text || '')), r = await zentrale.ask(text, me, files, [hint, b?.text, q?.text].filter(Boolean).join('\n')); if (b?.foreign || q?.foreign) { zentrale.stop(); r.foreign = true; } return r;
+});
+ipcMain.handle('zentrale:history', () => zentrale.history());
+ipcMain.on('zentrale:warm', (_e, me) => zentrale.warm(me));
+ipcMain.on('zentrale:cancel', () => zentrale.cancel());
+ipcMain.on('zentrale:clear', () => zentrale.clear());
+ipcMain.handle('speech:say', (_e, text, voice) => speech.say(text, voice));
+ipcMain.handle('speech:sample', (_e, id) => speech.sample(id));
+ipcMain.handle('speech:status', () => speech.status());
+ipcMain.handle('speech:available', () => speech.available());
+ipcMain.on('team:focus-window', (_e, id) => { const o = owners.get(id); const w = o && !o.isDestroyed() && BrowserWindow.fromWebContents(o); if (w) { w.show(); w.focus(); } });
+ipcMain.handle('team:pick-folder', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Projektordner auswählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; });
+
+ipcMain.on('open:link', (_e, u) => { if (!/^(https?:\/\/|mailto:)[^\s]+$/i.test(String(u))) return; if (HIDDEN) console.log('LINK', u); else require('electron').shell.openExternal(u); });
+const phone = require('./telefon.js')({ ipcMain, session, back: (r) => team.callBack(r), fishKey: () => { try { return speech.fishKey() || ''; } catch { return ''; } }, dir: TEAM_BASE, send: (m) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('phone:audio', m); }, safeStorage, savePdf: async (md, name) => {
+  const buf = await require('./pdf.js').protocolPdf(md, { fallbackTitle: name, kicker: 'Gesprächsprotokoll' }); let f = path.join(app.getPath('downloads'), name + '.pdf');
+  if (HIDDEN) f = path.join(TEAM_BASE, name + '.pdf'); else { const r = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow() || undefined, { defaultPath: f, filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled || !r.filePath) return { canceled: true }; f = r.filePath; }
+  fs.writeFileSync(f, buf); return { ok: true, file: path.basename(f) };
+}, notify: (m) => { if (HIDDEN) return; const x = new Notification({ title: `Anruf von ${m.name}`, body: m.auto ? 'Der Assistent nimmt gleich an. Unter „Telefon“ kannst du selbst annehmen.' : 'Unter „Telefon“ kannst du annehmen.' }); x.on('click', () => { const w = BrowserWindow.getAllWindows()[0]; w?.show(); w?.focus(); w?.webContents.send('phone:audio', { a: 'show' }); }); x.show(); }, ...(process.env.TERMDECK_WA_LIB ? { lib: process.env.TERMDECK_WA_LIB } : {}) });
+
+app.on('will-quit', () => { phone.stop(); for (const p of ptys.values()) reap(p, true); team?.shutdown(); zentrale.stop(); speech.stop(); meetings?.shutdown(); try { voice?.proc.kill(); } catch {} stopLoop(); });
 
 app.whenReady().then(() => {
+  phone.begin();
   // Mikrofon nur für termdeck selbst freigeben
-  const allow = (perm, url) => (perm === 'media' || perm === 'audioCapture') && String(url || '').startsWith('file://');
+  const allow = (perm, url) => (perm === 'media' || perm === 'audioCapture' || perm === 'speaker-selection') && String(url || '').startsWith('file://');
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(allow(perm, details?.requestingUrl || wc.getURL())));
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => allow(perm, origin || wc?.getURL()));
 });
+// Rechtsklick auf markierten Text und in Eingabefeldern (Terminals haben ihre eigene Belegung)
+app.on('web-contents-created', (_e, wc) => wc.on('context-menu', (_ev, p) => {
+  const t = p.isEditable ? [{ role: 'cut', label: 'Ausschneiden', enabled: !!p.selectionText }, { role: 'copy', label: 'Kopieren', enabled: !!p.selectionText }, { role: 'paste', label: 'Einfügen' }, { type: 'separator' }, { role: 'selectAll', label: 'Alles markieren' }] : p.selectionText.trim() ? [{ role: 'copy', label: 'Kopieren' }] : null;
+  if (t && !HIDDEN) Menu.buildFromTemplate(t).popup({ window: BrowserWindow.fromWebContents(wc) });
+}));
 app.whenReady().then(createWindow);
+// Räume mit Kollegen und Kunden
+let raeume = null;
+app.whenReady().then(() => { raeume = require('./raeume.js')({ ipcMain, session, WebContentsView, desktopCapturer, clipboard, shell: HIDDEN ? { openExternal: (u) => console.log('OPEN', u) } : require('electron').shell, dir: TEAM_BASE, getWin: () => win, broadcast, team: () => team, meetings, hidden: HIDDEN, notify: (title, body, id) => {
+  if (HIDDEN || SHOT || (win && !win.isDestroyed() && win.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('raum:event', { kind: 'open', id }); }); x.show(); } }); });
+app.on('will-quit', () => raeume?.stop());
 // Abmelden/Herunterfahren (SIGTERM) oder Strg+C: regulär beenden, damit Fensterzustand und laufende Meetings gesichert werden
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => app.quit());
 app.on('window-all-closed', () => {
-  for (const p of ptys.values()) { try { p.kill(); } catch {} }
+  for (const p of ptys.values()) { reap(p, true); try { p.kill(); } catch {} }
   app.quit();
 });

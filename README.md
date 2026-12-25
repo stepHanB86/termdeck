@@ -58,6 +58,150 @@ Tiles running an AI agent show a badge in the title bar:
   types `/model <id>` into that session. For Codex it opens Codex's own `/model` picker.
 - The top bar sums it up: number of agents, how many are working, total context.
 
+### Team view: lead your agents like a company
+Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent becomes a member of staff in a department.
+
+- **Org chart:** departments, their staff, what each one is doing right now, the plan and its progress, and
+  sub-agents below the agent that started them. Whoever needs an answer is listed at the top.
+- **Delegate:** write to one agent, hire a new one with a task, or drag a task from the list onto a card.
+- **Hand over:** drag one card onto another. The result goes along. If the first agent is still working, the
+  hand-over waits and runs by itself when the result is there.
+- **Colleagues talk:** both sides of a hand-over speak one short sentence. If the receiver is missing something, it asks
+  the sender, whose real session answers. After two questions it comes to you instead.
+- **Step in:** answer questions with one click, stop an agent, or open its terminal on top of the chart.
+  termdeck never types into an open dialog or over a half-written line. The order waits instead.
+- **Zentrale:** a coordinator you can talk to. It knows the reports of all departments, your tasks and the open
+  points from your meeting minutes. It suggests steps and carries them out only after you confirm.
+- **Servers and commands:** see which servers each agent started (test server, database, test browser), their address,
+  whether they are reachable from the network, and how long they have been running. Open or stop them with a click.
+  Servers whose agent is gone are listed as left over.
+- **Background work stays visible:** an agent whose command or sub-agent is still running keeps a moving border, a dotted
+  line and a row per command with its running time.
+- **Voice:** click the sphere, press `Ctrl+Shift+Space` in the team view, or say it. Speech recognition runs locally. Speech
+  output is local with Piper (`./install-speech.sh`) or uses Fish Audio if you set `speech.keyFile` in `settings.json`.
+  Departments, agents and the Zentrale each get a voice. A voice can be shared; the list shows who already uses it, and
+  automatic picks prefer unused ones.
+- **Conversation mode:** a second channel listens to the system sound, so the Zentrale hears the other person in a call.
+  Only your own microphone can confirm or command.
+- **A name for the Zentrale:** click the name above the sphere or say "Du heißt jetzt Aurora". It then answers to that name.
+- **Spoken reports:** a finished agent sums up its work in a few sentences. The speaker icon plays it again.
+- **Files and clipboard:** attach or paste files and copy any transcript.
+- **A calm control center:** the core is a glass sphere that always shows whether it is listening, speaking or off.
+  Inside the sphere, soft veils of color drift slowly. Light runs along the lines to every agent that is working. It falls back to plain CSS without WebGL.
+- **Make agents your own:** the pencil on a card (or a right click) changes name, voice, colour, robot face, symbol or
+  picture, department and responsibility. Pictures are stored locally in `team/bilder`.
+- **Arrange everything by hand:** drag a department by its header to the left, right, up or down, with all its agents.
+  Drop a card between two others to sort it or to place it in another department. The order survives a restart.
+- **Recurring jobs and workflows:** “Mia should check the website every hour. If something is broken, Jonas fixes it.”
+  Runs at fixed times or intervals, when files appear in a folder, when someone finishes, or by hand. Each step gets the
+  result of the previous one, steps can have a condition, and a run with nothing to do ends silently. Workflows run while
+  termdeck is open. One missed start is made up for within twelve hours.
+- **People on the team:** add real people with their email address or phone number. They get jobs like agents do, and
+  their answers feed the next step. An optional answer page (off by default, plain HTTP, meant for your own network or
+  VPN) lets them open their jobs by a private link and enter results and files.
+- **Waiting for you, top right:** permission requests, questions and answers that end in a question from any agent show
+  up there with the command and matching buttons. Or say “Mia may do that”, “decline”, “option two”. A bare “yes” only
+  counts if exactly one agent is waiting, and an answer never applies to a question that changed in the meantime.
+- **Music steps back:** while an agent speaks (and almost to silence while you speak), audio from other programs is lowered smoothly and comes back afterwards
+  (PipeWire). Volume sliders stay untouched, calls are left alone; switch it off under *Stimmen*.
+- **Nobody stalls unnoticed:** an agent that needs something from you (even without a question mark), was cut off, ran into
+  a usage limit, never received its job or went silent for 15 minutes shows up at the top right with a button. Or say
+  “Mia should carry on”. After a usage limit it can continue by itself.
+- **Short acknowledgement:** when an agent picks up a job, it says so in one short sentence.
+- **The card shows the latest job** as a short headline, below it the result or the current step, real progress read from
+  running commands (“37 of 130, about 8 min left”) and previews of delivered images, PDFs and pages.
+- **Fewer confirmations:** harmless requests to the Zentrale start right away and can be undone. Publishing, deleting,
+  sending to people and spending money still ask first.
+- **Misheard names** are matched by sound and learned; the list is under *Wissen*.
+- **While you were away** and **new version ready** (with a restart button that knows who is still working) appear top right.
+- **First start:** one page. Connect an AI (Claude, OpenAI or open and local models through OpenCode), keep the suggested
+  team of four departments (private life, media, your own company, your job) with 22 agents, and start. Nobody runs until
+  they get their first job.
+- **Templates:** *Vorlagen* offers eleven ready-made departments (the four above, office, software, websites, marketing, video,
+  law, learning) with agents that have a fixed responsibility and, if you like, a routine such as “go through the mail at
+  8 am”. Names and responsibilities can be edited before you create them; your own departments can be saved as templates.
+  On the very first start the selection opens by itself.
+- **A mailbox that cannot be read is a problem, never “nothing to do”:** termdeck itself checks whether every mailbox was
+  really read during a flow. If not, the flow ends as failed and shows up top right with *look again*. A mail reader that
+  runs without its sandbox is restarted automatically before it gets its next job.
+- **Mail readers are locked in:** an agent that may read mail gets nothing but a terminal inside Claude Code's sandbox (needs `bubblewrap` and `socat` on Linux): its own folder, its own mail tool, no internet, no other tools. You choose the mailboxes one by one. termdeck checks which process is calling, so another agent cannot use that tool.
+- **Mailbox, read only:** connect IMAP mailboxes under *Anschlüsse*, assign each to a department and decide per agent who may read. An agent only
+  reaches the mailboxes of its own department. Agents can list,
+  search and read mail and save attachments; they cannot send, delete or mark anything. The password is stored encrypted with
+  the system keyring and never reaches an agent, and agents with mail access have no web tools. Needs Python 3.
+- **Always reachable:** an agent running in another terminal is brought in with its full history on its first job, once it is idle.
+  If a session ends or its terminal does not come back after a restart, the agent stays on call. TermDeck runs only once; a
+  second start brings the open window to the front.
+- **Thrown jobs:** a job flies as a ball from the orb to the agent, a handover from agent to agent; the lines stay.
+- **Two themes:** a dark graphite one and a light one with its own materials. Switch at the top left of the team view or by voice (“switch to the light design”); terminals stay dark.
+- **Readable chat:** steps are summed up in plain words (“Read 3 files and ran a command”), code blocks are folded and paths become file names. *Technical details* in the chat's menu brings everything back.
+- **Folders you have not trusted yet** never block an agent: it starts without them and the chat offers a button. You confirm in Claude Code itself, once.
+- **The Zentrale works by itself:** ask for a drawing, a PDF, a file or anything else a coding agent can do. It starts right away in its own Claude Code session (folder `Zentrale`) and reports back. Permission prompts of Claude Code still come to you.
+- **Areas:** departments hold areas (German: „Bereich“), and areas can hold further areas, up to four levels. The same name may exist in several departments. When you add one, names used elsewhere and the projects of the department are offered as one-click suggestions; a project brings its folder along. Each area has its own frame and collapses to faces. Working agents are on top as full cards, free ones are slim rows, and only the path to a working agent lights up.
+- **For all departments:** agents and people can also belong to no department and work for everyone, for example a lawyer. They sit in their own row below the center. Drag a card there, use the “+”, or say “make Mia available to all departments”; dragging it onto a department moves it back. They know the essentials of every department, and mailboxes only when shared or released individually.
+- **Portrait templates:** put images (up to 500 KB) into `~/.config/termdeck/team/vorlagen/` and pick one under *Bild* when editing an agent. The file name becomes the title.
+- **Agents talk to each other:** “Mia and Jonas should discuss how we test” starts a real conversation with alternating turns (up to 8 by default), each from the agent's own session. Out loud they only say the essentials, at most two short sentences per turn, in plain language you can follow by ear. All details still travel between them as text and unfold under each turn. You can read along in the chat and end it at any time; afterwards the first agent sums up or carries on with its task.
+- **Responsibilities at a glance:** every card shows what the agent is for (a few words next to the name), all of its projects, and
+  the current or last task. Click the projects on a card to change them. **Projects** in the top left lists every project with the
+  people who look after it, so you can assign or remove them in one place.
+- **Phone and WhatsApp:** the third view connects your own phone system and your own phone. Two ways, same interface:
+  - **On this computer:** termdeck registers like a regular IP phone (SIP/UDP, G.711) at a FRITZ!Box, a PBX or a SIP provider and
+    links to WhatsApp as a companion device via QR code. Talk yourself, or let the assistant call and answer (needs your own OpenAI
+    API key). It runs while termdeck is open. Passwords go into the system keyring. The WhatsApp module (Baileys, unofficial) is only
+    downloaded when you click install.
+  - **On a server at home:** the same service in its own container (`telefon/server`), running around the clock even when termdeck is closed. termdeck reaches it over SSH, no open port. Credentials you enter go to that service only. Contacts and call profiles move over from a TARVI server. Setup: `telefon/server/LIESMICH.md`.
+  - **Through your TARVI server:** line and pairing stay there; termdeck uses your existing SSH access.
+  Every call gets a written record (result, agreements, open points, tasks) you can edit, copy or save as PDF. The voice is chosen per
+  call. WhatsApp shows your chats with replies, reactions, emoji, files and voice messages.
+  Say it in your own words: “Call Alex and ask whether tonight works, otherwise tomorrow”, “Do I have new WhatsApp messages?”, “Reply
+  that Friday is fine”. The lead agent finds the contact, asks once, and reports back when the call is done. Several calls run one after
+  the other. An agent you allow to can read messages and call records in a sandbox and prepare replies; sending stays with you.
+  Outgoing calls and messages start only after your click or your yes, or by an auto reply rule you set up. No recordings are kept.
+- **Characters:** every agent has its own way of speaking. Pick one or describe your own in the edit dialog. It colours the tone,
+  never the work.
+- **Who is being addressed:** everything spoken to you starts with “Hey Boss”. What agents say to each other does not.
+- **Sub-agents at a glance:** the top left shows how many agents are working and how many sub-agents they use right now. Click
+  either number to see who uses which.
+- **Several projects per agent:** an agent can look after any number of projects. Tick them on the card, or say “Mia also looks after project B”.
+  The session stays in its main project and gets access to the other folders (`--add-dir`), its conversation is kept.
+- **Hand work over to a colleague:** collect open points for a person while you work (“that's an open point for Alex”),
+  from an agent's report or from meeting protocols where that person is named. You review and edit everything, then it goes
+  out as one email with a `.termdeck` file attached. Dropped into the colleague's TermDeck, the points land on their task
+  list; no agent starts by itself. Results and questions come back the same way. No server and no shared account needed.
+- **Ask the team through the Zentrale:** “Ask Mia whether there is a shortcut for that.” The question goes out at once, and
+  the answer comes back into your conversation, spoken and in writing. Several finished agents speak one after another.
+- **Meetings:** in conversation mode two switches (both off at every start) let the other participants hear your agents and
+  give them jobs. TermDeck mixes your microphone and the voices into a virtual microphone (PipeWire) and routes the
+  meeting app to it. Only agents involved in the meeting speak then. Stopping agents, opening pages and similar steps
+  still need you.
+- **Agents ask each other:** an agent can ask a colleague or a department and continues with the answer.
+- **Choose the model per agent and for the Zentrale:** within one provider the session continues, a change of provider
+  starts a new session with a summary of the history.
+- **Control the computer:** “Play … on Spotify”, “open … on YouTube”, pause, volume, start programs. Song searches go to
+  iTunes, ListenBrainz and YouTube.
+- **Hide the chat:** press `C` or the arrow in the side panel. Replies then appear above the input line.
+- **Stop anything, at once:** every busy card has a stop button, single background commands too. “Stop everything”
+  (button or voice) interrupts all agents, ends their background commands and holds back new jobs until you say “continue”.
+- **Every step on record:** the history tab lists what each agent did and when (jobs, commands, edits, results), filterable
+  by agent. Click a step to see the exact command, its output or the diff.
+- **Departments and staff by voice:** “Add a department Sales”, “add an agent Otto to the Sales department”, “create an
+  agent for every project”. Combined requests go through the control center, which proposes the steps first.
+- **Agents on call:** a Claude agent hired without a job has a name, a project and a voice, but no process. It uses no
+  memory until its first job arrives, so you can have one for every project. Unused ones survive a restart.
+- **Permanent responsibilities:** give an agent a role (“specialist for …”). It is part of the instructions at every
+  start, and the control center sends matching jobs and questions there.
+- **Sleeping agents:** idle agents are put to sleep after an hour (adjustable). The process and terminal are gone, the
+  session stays, and the next task wakes them with their full history.
+  When memory runs low (less than 15 % free), five idle minutes are enough.
+- **Knowledge:** short facts for the whole company or one department. Say "Merk dir für <department>: …", or use the
+  **Wissen** tab. Every agent gets the matching facts with its task, whatever model it runs on. Facts found in
+  reports are only suggestions until you accept them. Credentials are refused.
+- **Any model:** besides Claude, hire agents on OpenAI models (through Codex), on local models and many other providers
+  (through OpenCode: Ollama, LM Studio, vLLM, llama.cpp or any OpenAI-compatible server), or connect any
+  terminal program. See **Anschlüsse** in the team view. Logins and keys are always entered in the program itself.
+
+Click a department's name to change its name, colour, folders, keywords and projects.
+
 ### Usage limits per account
 <img src="docs/limits.png" alt="Usage limits popover" width="430" align="right">
 
@@ -75,6 +219,22 @@ Tiles running an AI agent show a badge in the title bar:
   The account you are logged in with cannot be removed.
 
 <br clear="right">
+
+### Fragen und Erlaubnisse im Chat
+
+Fragt ein Agent etwas, steht die Frage vollständig oben rechts und im Gespräch: Auswahl, Mehrfachauswahl, eigene Worte, mehrere Fragen nacheinander mit Zurück und Zusammenfassung. Erlaubnisse zeigen, was genau passieren soll (Befehl, Dateiname, Inhalt). Alles geht per Klick oder Sprache. TermDeck liest die Frage vom Bildschirm des Terminals (`app/dialog.js`), denn Claude Code schreibt sie erst nach der Antwort ins Protokoll. Vor jedem Tastendruck wird geprüft, dass dort noch dieselbe Frage steht.
+
+### A team that is ready on first start
+- The first start offers a complete team: **Private**, **Media**, **your own company** and **your job**, 22 agents in all.
+  Pick a model, press *Loslegen*, done. Every name, task and department can be changed later.
+- Each agent comes with **skills** for its field: web design, interfaces and motion, YouTube production, fact checking,
+  comments, social media, inbox triage, contracts and deadlines, quotes and invoices, SEO, code changes and reviews and more.
+  They are plain `SKILL.md` files in [`skills/`](skills/), written for termdeck and covered by the same license.
+  Claude Code loads them as real skills; other models get the path.
+- Assign skills under *Edit → Fachanleitungen*. To add your own, put a folder with a `SKILL.md` into `skills/`.
+- Email agents are prepared. Connect a mailbox and their morning round starts by itself. They can only read.
+- An agent with access to phone and WhatsApp can **propose a call**. You see who, why and the exact text, and only your click
+  starts this one call. The transcript goes back to the agent.
 
 ### Session restore
 termdeck saves the layout, the working directory of every tile and the Claude Code session running in it.
@@ -117,6 +277,17 @@ On the next start, the tiles come back as they were, and each Claude session con
 - termdeck records the monitor of your default output device with `pw-record` (PipeWire). Everything played there
   is recorded, including notification sounds. While recording, a second level bar (blue) shows the system sound.
 - Nothing is sent anywhere: recognition stays local, just like normal voice input.
+
+### Rooms: permanent places for meetings and shared work
+- **Räume** in the top bar shows all rooms as cards. A room is permanent: chat, tasks, files, meetings and minutes stay there.
+- **Einladen → Dauerhaft** creates a personal link for one person. They open it once; afterwards the start page of your room
+  server lists the room in that browser. Access lasts until you end it under **Personen**. **Einmalig** is one link for
+  everybody: you admit each guest, and access ends after twelve hours.
+- **Bildschirm teilen** shows a screen or a single window. Cameras stay visible next to it and never cover it, and a small window on top
+  of all programs keeps the others in view and has the buttons for microphone, camera and end sharing.
+- **Immer aufnehmen und Protokoll schreiben** records every meeting of a room. The minutes are visible to you only until you
+  have checked them and click **Protokoll freigeben**. Record only with the consent of everyone.
+- Everything is end-to-end encrypted. You run the server yourself, see `raum/server/LIESMICH.md`.
 
 ### Meeting minutes
 - Click **⏺ Meeting** in the top bar, confirm that everyone agrees to the recording, and termdeck records the
@@ -180,8 +351,8 @@ On the next start, the tiles come back as they were, and each Claude session con
 
 ## Requirements
 
-- **Linux.** Developed and tested on Debian 13 with GNOME (X11). termdeck reads `/proc`, so it does not run on
-  macOS or Windows.
+- **Linux or macOS.** Developed on Debian 13 with GNOME (X11); built and tested on macOS 26 with Apple Silicon. The
+  Intel build is made the same way but has not been tested. Windows is not supported.
 - **Node.js ≥ 20** and npm
 - A C++ toolchain for the native `node-pty` module: `build-essential` and `python3`
 - Optional: [Claude Code](https://docs.claude.com/en/docs/claude-code) and/or [Codex CLI](https://github.com/openai/codex)
@@ -204,7 +375,38 @@ node node_modules/electron/install.js
 npx electron-rebuild -f -w node-pty
 ```
 
-### Add it to your app menu
+### macOS
+
+Open *Terminal* and paste:
+
+```bash
+git clone https://github.com/stepHanB86/termdeck.git
+cd termdeck
+./install-mac.sh
+```
+
+The script builds the app for your Mac, puts it into *Applications* and starts it. It needs Apple's command line tools
+(macOS offers to install them) and downloads Node.js into the project folder if you don't have it. To update later, quit
+TermDeck and run `git pull && ./install-mac.sh`. Your settings and your team are kept.
+
+To build disk images for other Macs instead:
+
+```bash
+npm run dist:mac     # builds release/TermDeck-<version>-Mac-AppleSilicon.dmg and …-Intel.dmg
+bash release/TermDeck-Installieren.command   # copies the app to /Applications and lifts the download block
+```
+
+What is different on a Mac:
+
+- Shortcuts use ⌘ (⌘T, ⌘C, ⌘V, ⇧⌘…); Ctrl works too, except where the terminal needs it.
+- macOS asks once for the microphone, for system audio (meeting transcripts, macOS 14.4 or later) and for controlling
+  Spotify or Music. The app is signed ad hoc, so macOS asks again after an update. Set `TERMDECK_SIGN` to the name of a
+  certificate in your keychain to avoid that.
+- Built-in German speech output uses the system voice. Voice input is set up with `./install-voice.sh` as on Linux.
+- Only Spotify and Music get quieter while an agent speaks; macOS does not let apps change the volume of a browser.
+- Processes are read by a small helper (`mac/proz.c`), audio is recorded by another one (`mac/ton.swift`).
+
+### Add it to your app menu (Linux)
 ```bash
 ./install-desktop.sh
 ```
@@ -227,6 +429,7 @@ This installs a `.desktop` entry and the icon into `~/.local/share`, so termdeck
 | Meeting mode on/off (also records the other person) | 🎧 in the top bar |
 | Record a meeting · pause · manage minutes | ⏺ Meeting · ⏸ Pause · ☰ Protokolle in the top bar |
 | Font size bigger / smaller / reset | `Ctrl++` / `Ctrl+-` / `Ctrl+0` |
+| Switch between tiles and team view | `Ctrl+Shift+E` |
 | Fullscreen on/off (remembered for the next start) | `F11` |
 | Show help | `?` button in the top bar |
 
@@ -246,9 +449,14 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 | Account identity | `oauthAccount` in `~/.claude.json` (email, organization) | the ID token in `~/.codex/auth.json` (email, plan); every rollout file records the account that created it |
 
 ### Privacy
-- Everything stays on your machine. The **only** network request termdeck makes is the Claude usage query to
+- Everything stays on your machine. Apart from the Zentrale, spoken reports, Fish Audio and meeting minutes, the only network request termdeck makes by itself is the Claude usage query to
   `api.anthropic.com`, using the OAuth login Claude Code already stored in `~/.claude/.credentials.json`.
   termdeck only reads that token. It never refreshes, stores or sends it anywhere else.
+- **The Zentrale in the team view uses Claude Code with your own login.** When you ask it something, the current
+  state of your team (titles, short reports, tasks, folders) is sent to Claude. If you never use it, nothing is sent.
+- **Tasks and knowledge go to the provider of the model you hire.** For Codex that is OpenAI, for OpenCode the provider you
+  choose. The free `opencode/…` models run on the internet, too. Only local models keep everything on your machine.
+- **Fish Audio**, if set up, receives the texts that are read aloud. Without a key, speech output stays local.
 - Codex limits come from local files only. They show the state of your **last Codex activity**, and the details
   popover says how old they are.
 
@@ -275,6 +483,10 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 | Meetings (transcript, agent activity, minutes) | `~/.config/termdeck/meetings/` |
 | Meeting profiles | `~/.config/termdeck/meeting-profiles.json` |
 | Email settings for sending minutes | `~/.config/termdeck/mail.json` (password encrypted) |
+| Team: departments, names, tasks, reports, conversation | `~/.config/termdeck/team/` |
+| Knowledge (one readable file per department) | `~/.config/termdeck/team/wissen/` |
+| Speech output (Piper and voice) | `~/.local/share/termdeck/piper` |
+| Fish Audio voices | `~/.local/share/termdeck/stimmen` |
 | Voice input settings | `~/.config/termdeck/settings.json` → `voice` |
 | Voice input environment | `~/.local/share/termdeck/voice-venv` |
 | Dropped/pasted images without a file | `~/.config/termdeck/drops/` (kept for 14 days) |
@@ -293,7 +505,24 @@ main.js            Electron main process: windows, PTYs, detach/dock routing, se
 voice/stt_server.py  local speech recognition worker (faster-whisper, JSON lines over stdin/stdout)
 app/voice-worklet.js microphone capture (raw samples, no codec)
 install-voice.sh   sets up voice input
+proz.js            running processes (Linux: /proc, macOS: mac/proz.c)
+ton.js             microphone and system audio (Linux: PipeWire, macOS: mac/ton.swift)
+mac.js, mac/       everything that is different on macOS, plus the build
 meeting.js         meeting recording, live transcription, activity collection and minutes
+team.js            departments, staff, tasks, hand-overs and safe delivery into terminals
+servers.js         finds servers and running commands of each agent via /proc
+transcript.js      incremental reader for Claude and Codex transcripts
+zentrale.js        the coordinator (a long-running `claude -p`)
+skills.js, skills/  skills that come with termdeck and their assignment to agents
+muster.js          departments and agents for the first start and as templates
+agents.js          start and resume commands per provider
+opencode.js        OpenCode connection (local models and other providers)
+wissen.js          company and department knowledge
+speech.js          speech output (Piper, Fish Audio)
+fish.js            Fish Audio client
+app/team.js        team view
+app/intent.js      understands short spoken commands without a model
+test/              automatic tests against a stand-in for Claude (`npm test`)
 mail.js            sending minutes by email (SMTP)
 pdf.js             minutes as a PDF (Chromium print, A4)
 app/markdown.js    small Markdown renderer (app and emails)

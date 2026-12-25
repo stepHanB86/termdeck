@@ -1,0 +1,13 @@
+#!/usr/bin/python3
+"""Ersatz für den Systemton-Mitschnitt: spielt TEST_LOOP (WAV, 16 kHz, 16 Bit, mono) in Echtzeit als Float32 ab."""
+import array, os, sys, time, wave
+d = array.array('h')
+if os.environ.get('TEST_LOOP'):
+    with wave.open(os.environ['TEST_LOOP']) as w: d.frombytes(w.readframes(w.getnframes()))
+i, t = 0, time.time()
+try:
+    while True:
+        c = d[i:i + 1600]; i += 1600; c.extend([0] * (1600 - len(c)))
+        sys.stdout.buffer.write(array.array('f', [x / 32768 for x in c]).tobytes()); sys.stdout.buffer.flush()
+        t += .1; time.sleep(max(0, t - time.time()))
+except (BrokenPipeError, KeyboardInterrupt): pass

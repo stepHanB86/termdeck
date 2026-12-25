@@ -1,0 +1,28 @@
+{
+  "appId": "io.github.termdeck",
+  "productName": "TermDeck",
+  "directories": { "output": "release" },
+  "asar": false,
+  "npmRebuild": false,
+  "files": ["**/*", "!test/**", "!docs/**", "!release/**", "!raum/server/**", "!raum/server.js", "!telefon/server/**", "!mac/*.{c,swift,plist,sh,json}", "!install-desktop.sh", "!install-mac.sh", "!.node/**", "!node_modules/node-pty/{prebuilds/win32-*,third_party,deps,src}/**", "!**/*.map"],
+  "mac": {
+    "category": "public.app-category.developer-tools",
+    "icon": "assets/termdeck-mac.png",
+    "identity": null,
+    "minimumSystemVersion": "12.0",
+    "target": [{ "target": "dir" }],
+    "extendInfo": {
+      "CFBundleLocalizations": ["de"],
+      "CFBundleDevelopmentRegion": "de",
+      "NSMicrophoneUsageDescription": "TermDeck hört zu, wenn du sprichst oder ein Meeting aufnimmst.",
+      "NSCameraUsageDescription": "TermDeck zeigt deine Kamera in Meetings.",
+      "NSAudioCaptureUsageDescription": "TermDeck schreibt im Meeting mit, was die anderen sagen.",
+      "NSScreenCaptureUsageDescription": "TermDeck teilt deinen Bildschirm, wenn du das im Meeting auswählst.",
+      "NSAppleEventsUsageDescription": "TermDeck steuert Spotify und Musik für dich.",
+      "NSLocalNetworkUsageDescription": "TermDeck verbindet sich mit lokalen KI-Modellen und Testservern.",
+      "NSDesktopFolderUsageDescription": "Deine Agenten arbeiten mit Dateien, die du ihnen gibst.",
+      "NSDocumentsFolderUsageDescription": "Dort liegen die Arbeitsordner deiner Agenten.",
+      "NSDownloadsFolderUsageDescription": "Deine Agenten arbeiten mit Dateien, die du ihnen gibst."
+    }
+  }
+}

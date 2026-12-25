@@ -4,7 +4,12 @@
 set -e
 MODEL="${1:-small}"
 VENV="$HOME/.local/share/termdeck/voice-venv"
-PY="$(command -v python3)"
+PY="$(command -v python3 || true)"
+if [ "$(uname -s)" = Darwin ] && [ "$PY" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
+  echo "Es fehlen noch die Befehlszeilenwerkzeuge von Apple. Bestätige das Fenster, das sich gleich öffnet, und starte die Einrichtung danach noch einmal."
+  xcode-select --install; exit 1
+fi
+[ -n "$PY" ] || { echo "Python 3 fehlt. Bitte zuerst installieren."; exit 1; }
 echo "Python: $PY"
 "$PY" -m venv "$VENV"
 "$VENV/bin/pip" install --quiet --upgrade pip

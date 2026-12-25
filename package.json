@@ -1,7 +1,7 @@
 {
   "name": "termdeck",
   "version": "0.1.0",
-  "description": "Fullscreen tiling terminal dashboard for Linux with live Claude Code & Codex status and usage limits",
+  "description": "Fullscreen tiling terminal dashboard for Linux and macOS with live Claude Code & Codex status and usage limits",
   "keywords": [
     "terminal",
     "tiling",
@@ -11,7 +11,8 @@
     "claude-code",
     "codex",
     "ai-agents",
-    "linux"
+    "linux",
+    "macos"
   ],
   "author": "Stephan Böddeker",
   "license": "MIT",
@@ -19,6 +20,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "test": "sh test/run.sh",
+    "dist:mac": "sh mac/bauen.sh",
     "postinstall": "electron-rebuild -f -w node-pty"
   },
   "dependencies": {

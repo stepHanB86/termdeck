@@ -2,42 +2,45 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
   <title>termdeck</title>
   <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="team.css">
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="phone.css">
 </head>
 <body>
   <div id="bar">
     <span class="brand"><img src="../assets/termdeck.svg" alt="">term<b>deck</b></span>
-    <button id="btn-new" title="Neues Terminal (Strg+Shift+T)">＋<span class="lbl"> Terminal</span></button>
-    <button id="btn-balance" title="Gleichmäßig anordnen (Strg+Shift+B)">▦<span class="lbl"> Anordnen</span></button>
-    <button id="btn-take" title="Laufende Terminals/Claude-Sitzungen hereinholen (Strg+Shift+O)">⇲<span class="lbl"> Übernehmen</span></button>
-    <button id="btn-meet" title="Meeting aufnehmen und protokollieren">⏺<span class="lbl"> Meeting</span></button>
+    <span class="view-switch" role="group" aria-label="Ansicht">
+      <button id="view-tiles" class="on" title="Terminals als Kacheln (Strg+Shift+E)">Kacheln</button><button id="view-team" title="Team und Zentrale (Strg+Shift+E)">Team<i id="team-badge" hidden></i></button><button id="view-phone" title="Telefon, WhatsApp und Kontakte">Telefon</button><button id="view-raum" title="Räume: mit Kollegen und Kunden arbeiten">Räume<i id="raum-badge" hidden></i></button>
+    </span>
+    <button id="btn-new" title="Neues Terminal (Strg+Shift+T)" data-ico="plus"><span class="lbl">Terminal</span></button>
+    <button id="btn-balance" title="Kacheln gleichmäßig anordnen (Strg+Shift+B)" data-ico="grid"><span class="lbl">Anordnen</span></button>
+    <button id="btn-take" title="Laufende Terminals und Claude-Sitzungen hereinholen (Strg+Shift+O)" data-ico="take"><span class="lbl">Übernehmen</span></button>
+    <span class="g"><button id="btn-meet" title="Meeting aufnehmen und protokollieren" data-ico="rec"><span class="lbl">Meeting</span></button>
     <button id="btn-pause" title="Aufnahme pausieren" hidden></button>
-    <button id="btn-meetings" title="Aufgenommene Meetings ansehen und verwalten">☰<span class="lbl"> Protokolle</span></button>
+    <button id="btn-meetings" title="Aufgenommene Meetings und Protokolle ansehen" data-ico="list"><span class="lbl">Protokolle</span></button></span>
     <span id="waiting" hidden></span>
     <span class="spacer"></span>
     <span id="ai-summary" hidden></span>
     <div id="limits" title="Nutzungslimits – Klick für Details"></div>
-    <button id="btn-meeting" class="icon" title="Gesprächsmodus: Spracheingabe nimmt auch auf, was im Headset/Lautsprecher zu hören ist (z. B. dein Gesprächspartner im Meeting)">🎧</button>
-    <button id="btn-help" class="icon" title="Bedienung">?</button>
-    <button id="btn-full" class="icon" title="Vollbild (F11)">⛶</button>
+    <button id="btn-meeting" class="icon" title="Gesprächsmodus: Auch dein Gegenüber im Headset oder Lautsprecher wird erkannt" data-ico="head"></button>
+    <button id="btn-help" class="icon" title="Tasten und Bedienung" data-ico="help"></button>
+    <button id="btn-full" class="icon" title="Vollbild (F11)" data-ico="full"></button>
     <div id="help">
-      <b>Bedienung</b>
-      <div><kbd>Titel ziehen</kbd> auf Kachel: Rand = andocken, Mitte = tauschen</div>
-      <div><kbd>Titel nach oben ziehen</kbd> = als eigenes Fenster lösen (oder ⇱)</div>
-      <div><kbd>Teiler ziehen</kbd> = Größe · Doppelklick = 50/50</div>
-      <div><kbd>Doppelklick Titel</kbd> / <kbd>Strg+Shift+Enter</kbd> = maximieren</div>
-      <div><kbd>Strg+Shift+T</kbd> neu · <kbd>Strg+Shift+W</kbd> schließen</div>
-      <div><kbd>Strg+Shift+B</kbd> anordnen · <kbd>Strg+Shift+O</kbd> übernehmen</div>
-      <div><kbd>Strg+Shift+Leertaste</kbd> / 🎙 = Spracheingabe starten/beenden · <kbd>Esc</kbd> abbrechen</div>
-      <div>⏺ Meeting = aufnehmen &amp; protokollieren · ⏸ = pausieren · ☰ Protokolle = Meetings ansehen/löschen</div>
-      <div>🎧 = Gesprächsmodus: auch dein Gesprächspartner im Headset wird erkannt</div>
-      <div><kbd>Alt+Pfeile</kbd> Fokus · <kbd>Strg +/−/0</kbd> Schrift · <kbd>F11</kbd> Vollbild</div>
+      <b>Tasten und Bedienung</b>
+      <h4>Überall</h4>
+      <dl><dt>Zwischen Kacheln und Team wechseln</dt><dd><kbd>Strg+Shift+E</kbd></dd><dt>Neues Terminal</dt><dd><kbd>Strg+Shift+T</kbd></dd><dt>Laufende Sitzungen übernehmen</dt><dd><kbd>Strg+Shift+O</kbd></dd><dt>Spracheingabe starten und beenden</dt><dd><kbd>Strg+Shift+Leertaste</kbd></dd><dt>Vollbild</dt><dd><kbd>F11</kbd></dd></dl>
+      <h4>Team</h4>
+      <dl><dt>Mit der Zentrale sprechen</dt><dd><kbd>Leertaste</kbd></dd><dt>Chat ein- und ausblenden</dt><dd><kbd>C</kbd></dd><dt>Zurück, schließen, anhalten</dt><dd><kbd>Esc</kbd></dd><dt>Alles Weitere zu einem Mitarbeiter</dt><dd><kbd>Rechtsklick</kbd></dd></dl>
+      <h4>Kacheln</h4>
+      <dl><dt>Andocken oder tauschen</dt><dd><kbd>Titel ziehen</kbd></dd><dt>Als eigenes Fenster lösen</dt><dd><kbd>Titel nach oben ziehen</kbd></dd><dt>Maximieren</dt><dd><kbd>Strg+Shift+Enter</kbd></dd><dt>Gleichmäßig anordnen</dt><dd><kbd>Strg+Shift+B</kbd></dd><dt>Schließen</dt><dd><kbd>Strg+Shift+W</kbd></dd><dt>Kachel wechseln</dt><dd><kbd>Alt+Pfeile</kbd></dd><dt>Schriftgröße</dt><dd><kbd>Strg + − 0</kbd></dd></dl>
     </div>
   </div>
   <div id="root"></div>
+  <div id="team" hidden></div>
   <div id="drop-indicator"></div>
   <div id="drag-ghost"></div>
   <div id="menu"></div>
@@ -51,6 +54,15 @@
   <script src="../node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
   <script src="../node_modules/@xterm/addon-serialize/lib/addon-serialize.js"></script>
   <script src="markdown.js"></script>
+  <script src="../raum/web/halten.js"></script>
   <script src="renderer.js"></script>
+  <script src="intent.js"></script>
+  <script src="dialog.js"></script>
+  <script src="raum.js"></script>
+  <script src="team.js"></script>
+  <script src="emoji.js"></script>
+  <script src="whatsapp.js"></script>
+  <script src="telefon.js"></script>
+  <script src="raeume.js"></script>
 </body>
 </html>

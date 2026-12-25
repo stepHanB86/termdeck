@@ -2,7 +2,7 @@
 // Zwei Spuren getrennt (Mikrofon = „Ich“, Headset/Lautsprecher = „Gegenüber“), Erkennung lokal mit Whisper,
 // Zusammenfassung durch den angemeldeten Agenten (Claude oder Codex) mit dem meisten freien Limit.
 // Gespeichert wird nur Text, keine Audiodaten: ~/.config/termdeck/meetings/<id>/
-const { spawn, execFileSync } = require('child_process');
+const { spawn, execFileSync } = require('child_process'), ton = require('./ton.js');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -112,10 +112,12 @@ module.exports = function setupMeetings(ctx) {
     const fake = process.env[speaker === 'other' ? 'TERMDECK_FAKE_MEETING_OTHER' : 'TERMDECK_FAKE_MEETING_ME'];
     const proc = fake
       ? spawn('ffmpeg', ['-loglevel', 'error', '-re', '-i', fake, '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-'], { stdio: ['ignore', 'pipe', 'ignore'] })
-      : spawn('pw-record', ['--raw', '-P', props, '--rate', String(RATE), '--channels', '1', '--format', 'f32', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+      : ton.record(speaker === 'other', props);
     proc.stdout.on('data', (d) => seg.push(d));
     proc.on('error', () => {});
-    proc.on('exit', () => { if (rec && rec.chans[speaker]?.proc === proc && !rec.stopping) { rec.warn = 'Aufnahme einer Spur ist abgebrochen'; pushState(); } });
+    // macOS liefert ohne Erlaubnis lauter Nullen statt eines Fehlers
+    if (process.platform === 'darwin' && speaker === 'other' && !fake) { let loud = false; const look = (d) => { if (d.some((x) => x)) { loud = true; proc.stdout.off('data', look); } }; proc.stdout.on('data', look); setTimeout(() => { if (!loud && rec?.chans.other?.proc === proc) { rec.warn = 'Von den anderen kam bisher kein Ton. Sprechen sie schon? Dann erlaube TermDeck unter Systemeinstellungen, Datenschutz und Sicherheit die Aufnahme von Systemaudio.'; pushState(true); } }, 45000).unref?.(); }
+    proc.on('exit', () => { if (rec && rec.chans[speaker]?.proc === proc && !rec.stopping) { rec.warn = proc.why?.trim() || 'Aufnahme einer Spur ist abgebrochen'; pushState(); } });
     return { proc, seg };
   }
   // Beide Spuren beenden (gibt das Mikrofon frei) und angefangene Sätze noch erkennen lassen
@@ -204,8 +206,8 @@ module.exports = function setupMeetings(ctx) {
 
   ipcMain.handle('meeting:start', (_e, opts = {}) => {
     if (rec) return { ok: false, error: 'Es läuft schon eine Aufnahme' };
-    if (!voiceAvailable()) return { ok: false, error: 'Spracherkennung ist nicht eingerichtet – im termdeck-Ordner ./install-voice.sh ausführen' };
-    if (!which('pw-record') && !process.env.TERMDECK_FAKE_MEETING_ME) return { ok: false, error: 'Meeting-Aufnahme braucht pw-record (PipeWire)' };
+    if (!voiceAvailable()) return { ok: false, error: 'Die Spracherkennung ist noch nicht eingerichtet. Unter „Team“, „Anschlüsse“ geht das mit einem Klick' };
+    if (!ton.ready(which) && !process.env.TERMDECK_FAKE_MEETING_ME) return { ok: false, error: `Meeting-Aufnahme: ${ton.MISSING}` };
     let mailTo = null;
     if (String(opts.mailTo || '').trim()) {
       if (!mail?.configured()) return { ok: false, error: 'Zum automatischen Versenden zuerst den E-Mail-Versand einrichten' };
@@ -737,5 +739,5 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
   ipcMain.handle('meetings:summarize', (_e, id) => { summarize(id); return { ok: true }; });
   ipcMain.handle('meetings:dir', () => DIR);
 
-  return { noteActivity, shutdown, activityMarkdown, plainText, deliver }; // die letzten drei: auch für Tests
+  return { get: (id) => (validId(id) && fs.existsSync(mdir(id)) ? { meta: readJson(path.join(mdir(id), 'meta.json'), null), protocol: readText(path.join(mdir(id), 'protokoll.md')) } : null), noteActivity, shutdown, activityMarkdown, plainText, deliver }; // die letzten drei: auch für Tests
 };

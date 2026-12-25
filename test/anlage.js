@@ -1,0 +1,47 @@
+// Nachgestellte Gegenstellen für den lokalen Telefonweg: Telefonanlage (SIP mit Anmeldung), Sprachdienst und WhatsApp
+const dg = require('dgram'), cr = require('crypto'), http = require('http'), fs = require('fs'), path = require('path'), { parse } = require('../telefon/sip.js');
+const md = (s) => cr.createHash('md5').update(s).digest('hex');
+async function pbx(pass = 'geheim') {
+  const s = dg.createSocket('udp4'), reg = {}, br = {}; await new Promise((r) => s.bind(0, '127.0.0.1', r)); const P = s.address().port; let drop = 1;
+  s.on('message', (b, r) => {
+    const m = parse(b); if (!m) return; if (drop && m.method === 'INVITE') { drop = 0; return; } const send = (t, p) => s.send(t, p, '127.0.0.1'); // das erste INVITE geht verloren
+    if (m.code) return send(b.toString().replace(/^Via: .*\r\n/m, ''), +/rport=(\d+)/.exec(m.h.via[1])?.[1] || +/:(\d+);/.exec(m.h.via[1])[1]);
+    const rep = (c, t, h = '') => send(`SIP/2.0 ${c} ${t}\r\n${m.h.via.map((v) => 'Via: ' + v).join('\r\n')}\r\nFrom: ${m.h.from[0]}\r\nTo: ${m.h.to[0]};tag=pbx\r\nCall-ID: ${m.id}\r\nCSeq: ${m.h.cseq[0]}\r\n${h}Content-Length: 0\r\n\r\n`, r.port), u = /sip:([^@]+)@/.exec(m.h.from[0])[1], inv = m.method === 'INVITE';
+    if (m.method === 'REGISTER' || (inv && !/tag=/.test(m.h.to[0]))) {
+      const a = (m.h.authorization || m.h['proxy-authorization'] || [])[0]; if (!a) return rep(inv ? 407 : 401, 'Auth', `${inv ? 'Proxy' : 'WWW'}-Authenticate: Digest realm="fritz.box", nonce="abc", qop="auth"\r\n`);
+      const g = (k) => new RegExp(`${k}="?([^",]+)`).exec(a)[1]; if (g('response') !== md(`${md(`${u}:fritz.box:${pass}`)}:abc:${g('nc')}:${g('cnonce')}:auth:${md(m.method + ':' + g('uri'))}`)) return rep(403, 'Forbidden');
+      if (!inv) { reg[u] = +/:(\d+)>/.exec(m.h.contact[0])[1]; return rep(200, 'OK', `Contact: ${m.h.contact[0]};expires=300\r\n`); } rep(100, 'Trying');
+    }
+    const to = /@127\.0\.0\.1:\d+/.test(m.uri) ? +/@127\.0\.0\.1:(\d+)/.exec(m.uri)[1] : reg[/sip:([^@]+)@/.exec(m.uri)[1]]; if (!to) return m.method !== 'ACK' && rep(404, 'Not Found');
+    const via = ['ACK', 'CANCEL'].includes(m.method) ? br[m.branch] || 'z9hG4bKp' + m.branch.slice(7) : (br[m.branch] = 'z9hG4bKp' + m.branch.slice(7)); send(b.toString().replace(/^Via:/m, `Via: SIP/2.0/UDP 127.0.0.1:${P};branch=${via}\r\nVia:`).replace(/;rport(?!=)/g, `;rport=${r.port}`), to);
+  });
+  return { port: P, close: () => s.close() };
+}
+// Kleiner WebSocket-Server, der sich wie der Sprachdienst verhält: begrüßt, hört zu, speichert ein Anliegen, beendet auf Wunsch
+async function ki() {
+  const seen = [], T = { seen, audio: 0, key: '' }; const srv = http.createServer().listen(0, '127.0.0.1'); await new Promise((r) => srv.once('listening', r)); T.url = `ws://127.0.0.1:${srv.address().port}/v1/realtime`;
+  srv.on('upgrade', (q, k) => {
+    T.key = q.headers.authorization; k.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${cr.createHash('sha1').update(q.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`); k.on('error', () => {});
+    const send = T.send = (o) => { const d = Buffer.from(JSON.stringify(o)), h = d.length < 126 ? Buffer.from([129, d.length]) : d.length < 65536 ? Buffer.from([129, 126, d.length >> 8, d.length & 255]) : (() => { const x = Buffer.alloc(10); x[0] = 129; x[1] = 127; x.writeBigUInt64BE(BigInt(d.length), 2); return x; })(); k.write(Buffer.concat([h, d])); }; let buf = Buffer.alloc(0), n = 0;
+    k.on('data', (d) => { buf = Buffer.concat([buf, d]); for (;;) { if (buf.length < 2) return; let l = buf[1] & 127, o = 2; if (l === 126) { if (buf.length < 4) return; l = buf.readUInt16BE(2); o = 4; } else if (l === 127) { if (buf.length < 10) return; l = Number(buf.readBigUInt64BE(2)); o = 10; } if (buf.length < o + 4 + l) return; const mk = buf.subarray(o, o + 4), p = Buffer.from(buf.subarray(o + 4, o + 4 + l)); for (let i = 0; i < l; i++) p[i] ^= mk[i & 3]; const op = buf[0] & 15; buf = buf.subarray(o + 4 + l); if (op === 8) { k.end(); return; } if (op !== 1) continue; const m = JSON.parse(p); if (m.type === 'input_audio_buffer.append') { T.audio++; continue; } seen.push(m);
+      if (m.type === 'session.update') { T.text = m.session.output_modalities?.[0] === 'text'; send({ type: 'session.updated' }); } if (m.type === 'response.create') { const id = 'i' + ++n; send({ type: 'response.created' }); if (T.text && !m.response?.output_modalities) { const s = 'Guten Tag, hier ist der KI-Assistent. Ich rufe wegen des Termins an, passt es gerade?'; for (let i = 0; i < s.length; i += 7) send({ type: 'response.output_text.delta', delta: s.slice(i, i + 7) }); send({ type: 'response.output_text.done', text: s }); } else if (m.response?.output_modalities?.[0] === 'text') send({ type: 'response.output_text.done', text: 'Es ging um einen Termin.' }); else { send({ type: 'response.output_audio.delta', item_id: id, content_index: 0, delta: Buffer.alloc(8000, 0x2a).toString('base64') }); send({ type: 'response.output_audio_transcript.done', transcript: 'Guten Tag' }); } send({ type: 'response.done' }); } } });
+  });
+  T.close = () => { srv.closeAllConnections?.(); srv.close(); }; return T;
+}
+// Nachgestelltes Fish Audio: nimmt Text an, liefert einen Ton als 8-kHz-PCM
+async function fish() {
+  const { unpack, pack } = require('../telefon/stimme.js'), T = { seen: [], conns: 0, bad: false }, srv = http.createServer().listen(0, '127.0.0.1'); await new Promise((r) => srv.once('listening', r)); T.url = `ws://127.0.0.1:${srv.address().port}`;
+  srv.on('upgrade', (q, k) => { if (T.bad) return k.destroy(); T.conns++; T.key = q.headers.authorization; T.model = q.headers.model; let buf = Buffer.alloc(0), n = 0; k.on('error', () => {}); k.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${cr.createHash('sha1').update(q.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
+    const send = (o) => { const d = pack(o), h = d.length < 126 ? Buffer.from([130, d.length]) : d.length < 65536 ? Buffer.from([130, 126, d.length >> 8, d.length & 255]) : (() => { const x = Buffer.alloc(10); x[0] = 130; x[1] = 127; x.writeUInt32BE(d.length, 6); return x; })(); if (!k.destroyed) k.write(Buffer.concat([h, d])); };
+    k.on('data', (d) => { buf = Buffer.concat([buf, d]); for (;;) { if (buf.length < 2) return; let l = buf[1] & 127, o = 2; if (l === 126) { if (buf.length < 4) return; l = buf.readUInt16BE(2); o = 4; } else if (l === 127) { if (buf.length < 10) return; l = buf.readUInt32BE(6); o = 10; } if (buf.length < o + 4 + l) return; const op = buf[0] & 15, mask = buf.subarray(o, o + 4), b = Buffer.from(buf.subarray(o + 4, o + 4 + l)); for (let i = 0; i < l; i++) b[i] ^= mask[i & 3]; buf = buf.subarray(o + 4 + l); if (op === 8) return k.end(); if (op !== 2) continue; const m = unpack(b); T.seen.push(m);
+      if (m.event === 'text') { const p = Buffer.alloc(3201); for (let i = 0; i < 1600; i++) p.writeInt16LE(Math.round(8000 * Math.sin((n++) * 0.35)), i * 2); send({ event: 'audio', audio: p.subarray(0, 1601) }); send({ event: 'audio', audio: p.subarray(1601, 3200) }); } if (m.event === 'stop') send({ event: 'finish', reason: 'stop' }); } }); });
+  T.close = () => { srv.closeAllConnections?.(); srv.close(); }; return T;
+}
+function wa(dir) { // nachgestellte Bibliothek: Code zeigen, koppeln, empfangen, senden
+  const w = (n, x) => { const d = path.join(dir, 'node_modules', n); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name: n, version: '0', type: 'module', exports: { '.': './i.js' } })); fs.writeFileSync(path.join(d, 'i.js'), x); }, L = path.join(dir, 'gesendet.log'), IN = path.join(dir, 'rein.json');
+  w('qrcode', `export async function toString(t){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h9v9H0z"/></svg>'}`);
+  w('baileys', `import fs from 'fs';import {EventEmitter} from 'events';const L=${JSON.stringify(L)},IN=${JSON.stringify(IN)};export const fetchLatestWaWebVersion=async()=>({version:[2,3000,1]});export async function useMultiFileAuthState(d){const f=d+'/creds.json';let c={};try{c=JSON.parse(fs.readFileSync(f))}catch{}return{state:{creds:c},saveCreds:async()=>fs.writeFileSync(f,JSON.stringify(c))}}
+export function makeWASocket(o){const ev=new EventEmitter(),c=o.auth.creds;if(!o.version)throw 1;const go=()=>{c.me={id:'4917000001:3@s.whatsapp.net',name:'Test'};k.user=c.me;ev.emit('creds.update');ev.emit('connection.update',{connection:'open'})};const k={ev,sendMessage:async(j,m)=>{fs.appendFileSync(L,JSON.stringify([j,m.text])+'\\n');return{key:{id:'x'}}},end(){clearInterval(t)},logout:async()=>{}};setTimeout(()=>{if(c.me)go();else{ev.emit('connection.update',{qr:'abc'});setTimeout(go,2500)}},100);const t=setInterval(()=>{try{const m=JSON.parse(fs.readFileSync(IN));fs.unlinkSync(IN);ev.emit('messages.upsert',{messages:m,type:'notify'})}catch{}},100);return k}`);
+  return { sent: () => { try { return fs.readFileSync(L, 'utf8').trim().split('\n').map(JSON.parse); } catch { return []; } }, come: (id, phone, text, o = {}) => fs.writeFileSync(IN, JSON.stringify([{ key: { id, remoteJid: phone + '@s.whatsapp.net', ...o }, pushName: 'Kim', messageTimestamp: Math.floor(Date.now() / 1000) + 1, message: { conversation: text } }])) };
+}
+module.exports = { pbx, ki, wa, fish };

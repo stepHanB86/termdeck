@@ -59,12 +59,12 @@ function split(md, fallbackTitle) {
   return { title, meta, body: lines.slice(i).join('\n') };
 }
 
-async function protocolPdf(md, { fallbackTitle = 'Meeting-Protokoll' } = {}) {
+async function protocolPdf(md, { fallbackTitle = 'Meeting-Protokoll', kicker = 'Meeting-Protokoll' } = {}) {
   const { title, meta, body } = split(md, fallbackTitle);
   const html = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self' data:">
 <title>${esc(title)}</title><style>${CSS}</style></head><body>
-<div class="kicker">Meeting-Protokoll</div>
+<div class="kicker">${esc(kicker)}</div>
 <h1 class="title">${esc(title)}</h1>
 <div class="bar"></div>
 ${meta.length ? `<div class="meta">${meta.map(([k, v]) => `<div><b>${esc(k)}</b><span>${inline(v)}</span></div>`).join('')}</div>` : ''}

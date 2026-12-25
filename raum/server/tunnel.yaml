@@ -1,0 +1,12 @@
+# Eigener Cloudflare-Tunnel nur für den Raum-Server
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    user: "1000:1000"
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes: ["../tunnel:/etc/cloudflared:ro"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging: { options: { max-size: 5m, max-file: "3" } }

@@ -19,7 +19,7 @@ const SINGLE = +new URLSearchParams(location.search).get('single') || 0; // gel�
 if (SINGLE) document.body.classList.add('single');
 
 const THEME = {
-  background: '#1a1b26', foreground: '#c0caf5', cursor: '#c0caf5', selectionBackground: '#33467c',
+  background: '#1b1d21', foreground: '#d3d8e1', cursor: '#e6e9ee', selectionBackground: '#45526b',
   black: '#15161e', red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7',
   magenta: '#bb9af7', cyan: '#7dcfff', white: '#a9b1d6', brightBlack: '#414868', brightRed: '#f7768e',
   brightGreen: '#9ece6a', brightYellow: '#e0af68', brightBlue: '#7aa2f7', brightMagenta: '#bb9af7',
@@ -328,7 +328,7 @@ async function stopVoice(transcribe) {
   if (!panes.has(r.paneId)) return;
   if (res.error) return flash(res.error);
   const text = (res.text || '').trim();
-  if (!text) return flash('Nichts verstanden');
+  if (!text) return flash(res.unclear ? 'Das war zu undeutlich, ich habe nichts eingefügt. Bitte noch einmal sprechen.' : 'Nichts verstanden');
   pane.term.paste(text);     // ohne Enter – du prüfst und schickst selbst ab
   setFocus(pane.id); pane.term.focus();
 }
@@ -400,6 +400,7 @@ async function newTerminal(opts) {
   zoomedId = null;
   render();
   setFocus(id);
+  return id;
 }
 
 function closePane(id, exited = false) {
@@ -456,23 +457,34 @@ function setFontSize(s) {
 }
 
 // ---------- Tastatur ----------
+const MAC = deck.platform === 'darwin', keyName = (t) => (!MAC ? t : t.replace('F11', '⌃⌘F').replace('Strg+Shift+', '⇧⌘').replace(/Strg ?\+ ?/, '⌘').replace('Alt+Pfeile', '⌥ + Pfeile').replace('Enter', '↩'));
+if (MAC) for (const k of document.querySelectorAll('#help kbd')) k.textContent = keyName(k.textContent);
+const typingIn = (el) => !el?.closest?.('.xterm') && !!el?.closest?.('input, textarea, [contenteditable]');
 function handleKey(e, pane) {
   if (e.type !== 'keydown') return true;
-  const k = e.key.toLowerCase();
-  if (e.ctrlKey && e.shiftKey && 'twbocv'.includes(k) && k.length === 1) e.preventDefault();
-  if (e.ctrlKey && e.shiftKey) {
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || (MAC && e.metaKey);
+  // Mac: ⌘C, ⌘V und ⌘T wie in jedem Terminal; in Eingabefeldern macht das die Menüleiste
+  if (MAC && e.metaKey && !e.shiftKey && !e.ctrlKey && !e.altKey && !typingIn(e.target)) {
+    if (k === 'c' && pane) { const s = pane.term.getSelection(); if (s) deck.clipWrite(s); e.preventDefault(); return false; }
+    if (k === 'v' && pane) { e.preventDefault(); pasteSmart(pane); return false; }
+    if (k === 't') { e.preventDefault(); newTerminal(); return false; }
+  }
+  if (mod && e.shiftKey && 'twbocve'.includes(k) && k.length === 1) e.preventDefault();
+  if (mod && e.shiftKey) {
     if (k === 't') { newTerminal(); return false; }
     if (k === 'w') { closePane(focusedId); return false; }
     if (k === 'b') { balance(); return false; }
     if (k === 'o') { openTakeover(); return false; }
+    if (k === 'e' && !SINGLE) { if (window.phoneUi?.isOn()) window.phoneUi.show(false); else window.teamUi?.toggle(); return false; }
+    if (e.code === 'Space' && window.teamUi?.ownsVoice()) { window.teamUi.talk(); return false; }
     if (e.code === 'Space') { toggleVoice(focusedId || rec?.paneId); return false; }
     if (k === 'enter') { toggleZoom(focusedId); return false; }
     if (k === 'c' && pane) { const s = pane.term.getSelection(); if (s) deck.clipWrite(s); return false; }
     if (k === 'v' && pane) { pasteSmart(pane); return false; }
   }
-  if (e.ctrlKey && !e.shiftKey && (k === '+' || k === '=')) { setFontSize(fontSize + 1); return false; }
-  if (e.ctrlKey && !e.shiftKey && k === '-') { setFontSize(fontSize - 1); return false; }
-  if (e.ctrlKey && !e.shiftKey && k === '0') { setFontSize(13); return false; }
+  if (mod && !e.shiftKey && (k === '+' || k === '=')) { setFontSize(fontSize + 1); return false; }
+  if (mod && !e.shiftKey && k === '-') { setFontSize(fontSize - 1); return false; }
+  if (mod && !e.shiftKey && k === '0') { setFontSize(13); return false; }
   if (e.altKey && !e.ctrlKey && k.startsWith('arrow')) {
     const d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
     moveFocus(...d); return false;
@@ -508,6 +520,7 @@ function render() {
   const frag = tree ? build(tree) : document.createDocumentFragment();
   rootEl.replaceChildren(frag);
   requestAnimationFrame(() => { for (const p of panes.values()) fitPane(p); });
+  window.teamUi?.afterRender();
   saveSoon();
 }
 
@@ -630,7 +643,7 @@ async function restore() {
   if (s?.fontSize) fontSize = s.fontSize;
   const build = async (n) => {
     if (!n) return null;
-    if (n.type === 'leaf') return leaf(await createPane(n.cwd, n.claude ? `claude --resume ${n.claude}` : null));
+    if (n.type === 'leaf') return leaf(await createPane(n.cwd, n.claude ? n.start || `claude --resume ${n.claude}` : n.codex || n.prog?.cmd || null).then((id) => { if (n.prog) deck.team('prog-back', { ptyId: panes.get(id)?.ptyId, ...n.prog }); return id; }));
     return split(n.dir, await build(n.a), await build(n.b), n.ratio);
   };
   tree = s?.tree ? await build(s.tree) : null;
@@ -639,12 +652,43 @@ async function restore() {
   setFocus(leaves(tree)[0]);
 }
 
+// ---------- Bildschirm auslesen (Team-Ansicht) ----------
+// Erkennt, ob das Eingabefeld des Agenten aktiv ist, ob dort schon etwas steht und welche Auswahl ein Dialog anbietet.
+function readScreen(ptyId) {
+  const p = byPty.get(ptyId); if (!p) return null;
+  const b = p.term.buffer.active, n = p.term.rows, rows = [];
+  for (let y = 0; y < n; y++) rows.push(b.getLine(b.baseY + y)?.translateToString(true) || '');
+  const rule = (t) => /^\s*[─━╌-]{12,}/.test(t || '');
+  let at = -1;
+  for (let y = n - 1; y >= 0; y--) if (/^\s{0,2}[❯›](\s|$)/.test(rows[y]) && (rule(rows[y - 1]) || rows[y].trimStart()[0] === '›') && !/^\s*[❯›]\s*\d\.\s/.test(rows[y])) { at = y; break; }
+  let draft = '';
+  if (at >= 0) {
+    // Der Platzhalter („Try …“) ist gedimmt, echter Text nicht. Das erste Zeichen liegt unter dem Cursor und zählt nicht.
+    let dim = 0, solid = '';
+    const ln = b.getLine(b.baseY + at), from = rows[at].search(/[❯›]/) + 1;
+    for (let x = from, first = true; x < p.term.cols; x++) { const c = ln.getCell(x), ch = c?.getChars(); if (!ch?.trim()) continue; if (!first && c.isDim()) dim++; else solid += ch; first = false; }
+    if (!dim) { draft = solid; for (let y = at + 1; y < n && !rule(rows[y]); y++) { if (rows[at].trimStart()[0] === '›') break; draft += rows[y].trim(); } }
+  }
+  // Langer Text in einer kleinen Kachel: Das Feld rollt, die Zeile mit „❯“ ist nicht mehr zu sehen und der Rahmen meldet „↑ 6 more“
+  if (at < 0) for (let y = n - 1, end = -1; y >= 0; y--) { if (/^\s*[─━]+\s*↑\s*\d+\s+\S+\s*[─━]+/.test(rows[y])) { if (end < 0) end = n; if (end > y + 1) { at = y + 1; draft = rows.slice(y + 1, end).map((t) => t.trim()).join(''); } break; } if (rule(rows[y])) { if (end >= 0) break; end = y; } }
+  let options = [];
+  for (const t of rows) { const m = /^\s*(?:[❯›]\s*)?(\d)\.\s+(?:\[.\]\s*)?(\S.*)$/.exec(t); if (!m) continue; if (+m[1] === 1) options = []; if (+m[1] === options.length + 1) options.push({ n: +m[1], label: m[2].trim().slice(0, 160) }); }
+  // Codex zeigt auch den letzten Auftrag mit „›“. Steht darunter eine Auswahl, ist das Eingabefeld nicht aktiv: Enter würde etwas bestätigen.
+  if (at >= 0 && rows[at].trimStart()[0] === '›' && rows.slice(at + 1).some((t) => /^\s*[›❯]\s*\d\.\s/.test(t) || /enter to confirm|enter continue/i.test(t))) { at = -1; draft = ''; }
+  // Lange Rückfragen ragen über den sichtbaren Teil hinaus
+  const deep = []; for (let y = Math.max(0, b.baseY - 160); y < b.baseY; y++) deep.push(b.getLine(y)?.translateToString(true) || '');
+  const dialog = at >= 0 ? null : TermDialog.read([...deep, ...rows], p.term.cols);
+  const text = rows.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { active: document.hasFocus() && focusedId === p.id, prompt: at >= 0, paste: p.term.modes.bracketedPasteMode, draft, options, dialog, text: text.slice(-3500) };
+}
+deck.onScreenGet((id) => { try { return readScreen(id); } catch { return null; } });
+
 // ---------- KI-Status ----------
 const MODELS = [
-  ['claude-opus-5-5', 'Opus 5.5', 'stärkstes Modell'],
-  ['claude-sonnet-5-5', 'Sonnet 5.5', 'schnell & gut'],
+  ['claude-opus-5-6', 'Opus 5.6', 'stärkstes Modell'],
+  ['claude-sonnet-5-6', 'Sonnet 5.6', 'schnell & gut'],
   ['claude-haiku-5-5', 'Haiku 5.5', 'am schnellsten, günstig'],
-  ['claude-fable-5-1', 'Fable 5.1', ''],
+  ['claude-fable-5-2', 'Fable 5.2', ''],
 ];
 const kfmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? Math.round(n / 1000) + 'k' : String(n || 0));
 const shortModel = (m) => (m || '').replace(/^claude-/, '').replace(/-(\d+)-(\d+)(-.*)?$/, ' $1.$2');
@@ -663,21 +707,21 @@ deck.onAiStatus((all) => {
     if (working) busy++;
     const agent = a.agent || 'claude';
     if (agent === 'codex') nCodex++;
-    p.aiEl.className = `ai ${agent} ${working ? 'busy' : 'idle'}`;
+    p.aiEl.className = `ai ${/^\w+$/.test(agent) ? agent : ''} ${working ? 'busy' : 'idle'}`;
     const ctxTxt = a.ctxMax ? `${kfmt(a.ctx)}/${kfmt(a.ctxMax)}` : kfmt(a.ctx);
-    p.aiEl.innerHTML = `<i></i><em>${agent}</em><b>${esc(shortModel(a.model) || '…')}</b><span>${ctxTxt} ctx · ${kfmt(a.out)} out</span>`;
-    p.aiEl.title = `${agent === 'codex' ? 'Codex' : 'Claude Code'} (${working ? 'arbeitet' : 'bereit'})${a.name ? ' – ' + a.name : ''}\n` +
+    p.aiEl.innerHTML = `<i></i><em>${esc(agent)}</em><b>${esc(shortModel(a.model) || '…')}</b><span>${ctxTxt} ctx · ${kfmt(a.out)} out</span>`;
+    p.aiEl.title = `${{ codex: 'Codex', claude: 'Claude Code', opencode: 'OpenCode' }[agent] || a.model} (${working ? 'arbeitet' : 'bereit'})${a.name ? ' – ' + a.name : ''}\n` +
       `Modell: ${a.model || '?'}\nKontext aktuell: ${(a.ctx || 0).toLocaleString('de')} Tokens${a.ctxMax ? ' von ' + a.ctxMax.toLocaleString('de') : ''}\n` +
       `Ausgabe gesamt: ${(a.out || 0).toLocaleString('de')} Tokens${a.account ? '\nKonto: ' + a.account : ''}\nKlick: Modell wechseln`;
   }
   aiSummary.hidden = !n;
-  aiSummary.innerHTML = n ? `<b>${n}</b> agent${n > 1 ? 's' : ''}${nCodex ? ` <small>(${n - nCodex} claude · ${nCodex} codex)</small>` : ''} · <b class="${busy ? 'busy' : ''}">${busy}</b> aktiv · <b>${kfmt(ctx)}</b> ctx` : '';
+  aiSummary.innerHTML = n ? `<b>${n}</b> ${n > 1 ? 'Agenten' : 'Agent'}${nCodex ? ` <small>(${nCodex} Codex)</small>` : ''}, <b class="${busy ? 'busy' : ''}">${busy}</b> aktiv` : ''; aiSummary.title = `${kfmt(ctx)} Kontext insgesamt`;
 });
 
 const menuEl = document.getElementById('menu');
 function openModelMenu(pane, e) {
   e.stopPropagation();
-  const cur = pane.ai?.model;
+  const cur = pane.ai?.model; if (pane.ai && !['claude', 'codex'].includes(pane.ai.agent)) { setFocus(pane.id); pane.term.focus(); return; }
   if (pane.ai?.agent === 'codex') {
     menuEl.innerHTML = '<div class="m-head">Codex</div><button data-codex="1"><b>Modell-Auswahl öffnen</b><span>tippt /model in Codex</span></button>';
     const r = pane.aiEl.getBoundingClientRect();
@@ -769,11 +813,11 @@ function updateWaiting() {
   waitEl.title = [...waiting.values()].join('\n');
 }
 waitEl.onclick = openTakeover;
-function flash(msg) {
+function flash(msg, stay) {
   const f = document.createElement('div'); f.className = 'flash'; f.textContent = msg;
   let box = document.getElementById('flashes');
   if (!box) { box = document.createElement('div'); box.id = 'flashes'; document.body.appendChild(box); }
-  box.appendChild(f); setTimeout(() => f.remove(), 4000 + Math.min(4000, msg.length * 25));
+  box.appendChild(f); if (!stay) setTimeout(() => f.remove(), 4000 + Math.min(4000, msg.length * 25)); return f;
 }
 
 // ---------- Limits (Session/Woche je Anbieter) ----------
@@ -818,7 +862,7 @@ function renderLimits() {
 let confirmKey = null, editKey = null;
 function openLimitsPop() {
   const accs = limitsData?.accounts || [];
-  let html = `<div class="lp-head"><b>Konten &amp; Limits</b><button data-a="refresh" title="Jetzt aktualisieren">⟳</button></div>`;
+  let html = `<div class="lp-head"><b>Konten &amp; Limits</b><button data-a="refresh" title="Jetzt aktualisieren">${ico('again')}</button></div>`;
   let lastProv = null;
   for (const a of accs) {
     if (a.provider !== lastProv) { html += `<div class="lp-group">${esc(a.name)}</div>`; lastProv = a.provider; }
@@ -830,14 +874,14 @@ function openLimitsPop() {
       ? `<button class="lp-x" disabled title="Angemeldetes Konto – zum Entfernen erst abmelden">✕</button>`
       : confirmKey === a.key
         ? `<button class="lp-x sure" data-a="remove" data-key="${a.key}">wirklich entfernen?</button>`
-        : `<button class="lp-x" data-a="ask-remove" data-key="${a.key}" title="Konto entfernen">✕</button>`;
+        : `<button class="lp-x" data-a="ask-remove" data-key="${a.key}" title="Konto entfernen">${ico('x')}</button>`;
     html += `<div class="lp-prov ${a.active ? 'active' : 'inactive'}">
       <div class="lp-title">
         <span class="lp-dot">${a.active ? '●' : '○'}</span>
         <span class="lp-who">${nameHtml}</span>
         ${a.plan ? `<small>${esc(a.plan)}</small>` : ''}
         ${a.active ? '<small class="on">angemeldet</small>' : ''}
-        <span class="lp-tools"><button class="lp-x" data-a="edit" data-key="${a.key}" title="Namen vergeben">✎</button>${removeBtn}</span>
+        <span class="lp-tools"><button class="lp-x" data-a="edit" data-key="${a.key}" title="Namen vergeben">${ico('edit')}</button>${removeBtn}</span>
       </div>
       <div class="lp-meta">${esc(status)}${a.lastSeen ? ' · zuletzt genutzt ' + ago(a.lastSeen) : ''}${a.org && !String(a.org).includes(a.email || '\u0000') ? ' · ' + esc(a.org) : ''}</div>
       ${(a.bars || []).map((b) => meter(b, true)).join('')}
@@ -846,7 +890,7 @@ function openLimitsPop() {
     </div>`;
   }
   if (!accs.length) html += '<div class="lp-meta">Noch kein Konto gefunden.</div>';
-  html += '<div class="lp-foot">● angemeldet · ○ nicht angemeldet, letzter bekannter Stand<br>Session = 5 h · Woche = 7 Tage · ↻ = Zeit bis zum Reset · ✎ = Name · ✕ = Konto entfernen</div>';
+  html += '<div class="lp-foot">● angemeldet · ○ nicht angemeldet, letzter bekannter Stand<br>Session = 5 Stunden, Woche = 7 Tage. Der Pfeil zeigt die Zeit bis zum Zurücksetzen.</div>';
   limitsPop.innerHTML = html;
   const r = limitsEl.getBoundingClientRect();
   Object.assign(limitsPop.style, { display: 'block', top: r.bottom + 6 + 'px', right: Math.max(8, innerWidth - r.right) + 'px' });
@@ -914,17 +958,17 @@ function renderMeetBtn() {
   meetBtn.classList.toggle('paused', !!s.recording && !!s.pausedAt);
   pauseBtn.hidden = !s.recording;
   pauseBtn.classList.toggle('on', !!s.pausedAt);
-  const pauseHtml = s.pausedAt ? '▶<span class="lbl"> Fortsetzen</span>' : '⏸<span class="lbl"> Pause</span>';
+  const pauseHtml = s.pausedAt ? `${ico('play')}<span class="lbl">Fortsetzen</span>` : `${ico('pause')}<span class="lbl">Pause</span>`;
   if (pauseBtn.dataset.html !== pauseHtml) { pauseBtn.innerHTML = pauseBtn.dataset.html = pauseHtml; pauseBtn.title = s.pausedAt ? 'Aufnahme fortsetzen' : 'Aufnahme pausieren – Mikrofon und Systemton werden nicht mehr aufgenommen'; }
   meetBtn.classList.toggle('busy', !s.recording && (!!s.stopping || s.processing.length > 0));
   if (s.recording) {
     meetBtn.innerHTML = `<i class="m-dot"></i><b>${fmtClock(recordedMs(s))}</b><span class="m-lvl" title="Ich"><i style="width:${Math.round(s.level.me * 100)}%"></i></span><span class="m-lvl other" title="Gegenüber"><i style="width:${Math.round(s.level.other * 100)}%"></i></span><span class="lbl"> Beenden</span>`;
     meetBtn.title = `${s.pausedAt ? 'Aufnahme pausiert' : 'Meeting wird aufgenommen'} · ${s.lines} Sätze erkannt${s.pending ? ` · ${s.pending} in Arbeit` : ''}${s.warn ? ' · ' + s.warn : ''} – Klick zum Beenden`;
   } else if (s.stopping || s.processing.length) {
-    meetBtn.innerHTML = `⏳<span class="lbl"> ${s.stopping ? 'Erkenne Rest …' : 'Protokoll …'}</span>`;
+    meetBtn.innerHTML = `${ico('hour')}<span class="lbl">${s.stopping ? 'Erkenne Rest …' : 'Protokoll …'}</span>`;
     meetBtn.title = 'Das Protokoll wird erstellt – Klick zeigt die Meetings';
   } else {
-    meetBtn.innerHTML = '⏺<span class="lbl"> Meeting</span>';
+    meetBtn.innerHTML = `${ico('rec')}<span class="lbl">Meeting</span>`;
     meetBtn.title = 'Meeting aufnehmen und protokollieren';
   }
 }
@@ -939,6 +983,7 @@ async function toggleMeetPause() {
   if (r.ok) flash(on ? 'Aufnahme pausiert – es wird nichts aufgenommen' : 'Aufnahme läuft weiter');
 }
 pauseBtn.onclick = toggleMeetPause;
+setTimeout(() => { for (const b of document.querySelectorAll('[data-ico]')) if (!b.querySelector('.ico')) b.insertAdjacentHTML('afterbegin', ico(b.dataset.ico)); });
 deck.meetingState().then((s) => { meetState = s; renderMeetBtn(); });
 deck.onMeetingsChanged(() => {
   if (meetView?.kind === 'list') showMeetingList();
@@ -956,6 +1001,11 @@ document.getElementById('btn-meetings').onclick = () => showMeetingList();
 
 // Strichsymbole für die Meeting-Fenster
 const ICONS = {
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  take: '<path d="M12 4v10M8 10.5l4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  play: '<path d="M8 5.5v13l10-6.5z"/>', pause: '<path d="M9 6v12M15 6v12"/>', hour: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.8M12 16.7h.01"/>', full: '<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>',
+  again: '<path d="M19 12a7 7 0 1 1-2-4.9L19 9M19 4.5V9h-4.5"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   rec: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -1456,3 +1506,25 @@ setInterval(() => {
   const c = document.getElementById('m-clock');
   if (c) { c.textContent = fmtClock(recordedMs(meetState)); document.getElementById('m-clock-n').textContent = `${meetState.lines} Sätze erkannt`; }
 }, 1000);
+
+// Schieber in Umschaltern: folgt dem gewählten Eintrag, auch wenn sich Breiten ändern
+function glide(el) {
+  if (!el || el._glide) return; el._glide = true;
+  const f = () => { const o = el.querySelector('.on'); if (!o?.offsetWidth) return; el.style.setProperty('--gx', o.offsetLeft + 'px'); el.style.setProperty('--gw', o.offsetWidth + 'px'); };
+  new MutationObserver(f).observe(el, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); const r = new ResizeObserver(f); r.observe(el); for (const b of el.children) r.observe(b); f();
+}
+glide(document.querySelector('.view-switch'));
+
+// ---------- Hinweise beim Überfahren: aus jedem title wird ein gestalteter Hinweis, Tastenkürzel stehen als Taste daneben ----------
+{
+  const tip = Object.assign(document.createElement('div'), { id: 'tip', popover: 'manual' }); document.body.append(tip);
+  let on = null, timer = 0, last = 0;
+  const hide = () => { clearTimeout(timer); if (!on) return; if (tip.matches(':popover-open')) { last = Date.now(); tip.hidePopover(); } if (!on.title) on.title = on._tip; on = null; };
+  document.addEventListener('pointerover', (e) => {
+    const b = e.target.closest?.('[title]') || (on?.contains(e.target) ? on : null); if (b === on) return; hide(); if (!b?.title || e.pointerType === 'touch' || document.querySelector('.dragging')) return;
+    on = b; b._tip = b.title; if (!b.textContent.trim() && !b.ariaLabel) b.ariaLabel = b.title; b.removeAttribute('title');
+    timer = setTimeout(() => { if (on !== b || !b.isConnected || document.querySelector('.dragging')) return hide(); const m = /^(.*?)\s*\(((?:Strg|Alt|Taste |Esc|F\d|Enter)[^)]*)\)$/s.exec(b._tip); tip.textContent = m ? m[1] : b._tip; if (m) tip.append(Object.assign(document.createElement('kbd'), { textContent: keyName(m[2].replace('Taste ', '')) })); tip.showPopover(); const q = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; // feste Stelle unter dem Knopf: blendet nur ein, bewegt sich nie
+      tip.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, q.left + q.width / 2 - w / 2))) + 'px'; tip.style.top = Math.round(q.bottom + 8 + h > innerHeight ? Math.max(8, q.top - h - 8) : q.bottom + 8) + 'px'; }, Date.now() - last < 400 ? 120 : 600);
+  });
+  for (const t of ['pointerdown', 'keydown', 'wheel', 'blur']) window.addEventListener(t, hide, true);
+}

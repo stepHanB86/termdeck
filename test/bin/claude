@@ -1,0 +1,216 @@
+#!/usr/bin/python3
+"""Nachbau von Claude Code für die Tests: Eingabefeld, Rückfragen, Protokoll- und Statusdateien. Kein Netz, kein Modell."""
+import json, os, select, sys, termios, time, tty, uuid, datetime
+if os.environ.get('TEST_REAL_KRAFT') and '-p' not in sys.argv: os.execv(os.environ['TEST_REAL_CLAUDE'], ['claude'] + sys.argv[1:])
+if '-p' in sys.argv:  # die Zentrale ruft das echte Claude Code auf, wenn der Test das erlaubt
+    real = os.environ.get('TEST_REAL_CLAUDE')
+    if real: os.execv(real, [real] + sys.argv[1:])
+    D0 = os.environ['TERMDECK_CLAUDE_DIR']
+    if '--input-format' in sys.argv and os.path.exists(D0 + '/zentrale.json'): # die Zentrale mit vorgegebenen Antworten
+        for _ in sys.stdin:
+            l = json.load(open(D0 + '/zentrale.json')); x = l.pop(0) if l else 'Dazu fällt mir nichts ein.'; json.dump(l, open(D0 + '/zentrale.json', 'w')); print(json.dumps(dict(type='result', result=x)), flush=True)
+        sys.exit()
+    if os.environ.get('TEST_LABEL') and 'text' in sys.argv and 'Überschrift' in ' '.join(sys.argv): sys.stdin.read(); print('„Kurz: ' + os.environ['TEST_LABEL'] + '“.'); sys.exit()
+    if os.environ.get('TEST_BERICHT') and 'text' in sys.argv: # Kurzbericht
+        if 'Zwei Kollegen' in ' '.join(sys.argv): print('A: Jonas, das Konzept steht, setz es bitte um.\nB: Mache ich, ich fange mit der Startseite an.'); sys.exit()
+        b = sys.stdin.read(); open(os.environ['TERMDECK_CLAUDE_DIR'] + '/berichte.log', 'a').write(json.dumps(b) + '\n'); print('Hier ist die Meldung. Die Arbeit ist fertig, die Prüfung fehlt noch.'); sys.exit()
+    sys.exit('Im Test kein Sprachmodell')
+if sys.argv[1:3] == ['auth', 'status']: print(json.dumps({'loggedIn': os.environ.get('TEST_ABGEMELDET') != '1'})); sys.exit()
+D = os.environ['TERMDECK_CLAUDE_DIR']; cwd = os.getcwd(); args = sys.argv[1:]
+sid = args[args.index('--resume') + 1] if '--resume' in args else args[args.index('--session-id') + 1] if '--session-id' in args else str(uuid.uuid4())
+open(D + '/start.log', 'a').write(json.dumps(args) + '\n')
+first = args[args.index('--') + 1] if '--' in args else None
+# Rückfrage wie bei Claude Code: Ordner, die in fragt.json stehen, halten den Start an, bis jemand antwortet
+try: ask = [d for d in json.load(open(D + '/fragt.json')) if f'--add-dir={d}' in args]
+except Exception: ask = []
+if ask:
+    print(' Adding a new directory:\n\n ' + ask[0] + '\n\n Is this a directory you created or one you trust?\n\n   No, start without it\n ❯ Yes, add it', flush=True); time.sleep(600)
+pdir = os.path.join(D, 'projects', ''.join(c if c.isascii() and c.isalnum() else '-' for c in cwd)); os.makedirs(pdir, exist_ok=True); os.makedirs(D + '/sessions', exist_ok=True)
+log = f'{pdir}/{sid}.jsonl'; sf = f'{D}/sessions/{os.getpid()}.json'
+name = os.environ.get('TEST_NAME', '')
+sc = {}
+try: sc = json.load(open(f'{D}/szenen.json')).get(sid, {})
+except Exception: pass
+name = sc.get('name', name)
+S = dict(pid=os.getpid(), sessionId=sid, cwd=cwd, startedAt=int(time.time() * 1000), kind='interactive', status='idle')
+if name: S['name'] = name
+def status(st, why=None):
+    S['status'] = st; S['statusUpdatedAt'] = int(time.time() * 1000); S.pop('waitingFor', None)
+    if why: S['waitingFor'] = why
+    open(sf + '.t', 'w').write(json.dumps(S)); os.rename(sf + '.t', sf)
+def rec(typ, content, path=None, **kw):
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
+    m = dict(role=typ, content=content)
+    if typ == 'assistant': m.update(model='claude-opus-5-6', id='msg_' + uuid.uuid4().hex, usage=dict(input_tokens=1200, cache_read_input_tokens=61000, output_tokens=300))
+    open(path or log, 'a').write(json.dumps(dict(type=typ, message=m, timestamp=now, cwd=kw.pop('at', sc.get('at', cwd)), sessionId=sid, **kw), ensure_ascii=False, separators=(',', ':')) + '\n')
+W = lambda s: (sys.stdout.write(s), sys.stdout.flush())
+draft = ''; options = None; hist = []; dlg = None
+def dlg_paint(r):
+    q = dlg['q']; i = dlg['i']; o = [''] if not q else ['  Ask · ' + q[0]['header'], ''] if len(q) == 1 else ['', '  Ask ' + ' '.join(f" {x['header']}{' ✔' if dlg['a'][k] else ''} " for k, x in enumerate(q)) + '  Submit', '']
+    if i == len(q): o += [f"  {x['header']}:  {', '.join(dlg['a'][k])}" for k, x in enumerate(q)] + ['', '  ❯ 1. Submit answers', '    2. Cancel']
+    elif 'text' in dlg: o = ['', ' ' + dlg['text'][0], ' ' + dlg['text'][1], '╌' * (os.get_terminal_size().columns - 1), *['  ' + y for y in dlg['text'][2]], '╌' * (os.get_terminal_size().columns - 1), ' Do you want to create neu.txt?', ' ❯ 1. Yes', '   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)', '   3. No']
+    else:
+        x = q[i]; m = x.get('multiSelect'); own = dlg['own']; o += ['  ' + x['question'], '']
+        for k, y in enumerate(x['options']): o += [f"  {'❯' if dlg['cur'] == k else ' '} {k+1}. {('[✔] ' if y['label'] in dlg['a'][i] else '[ ] ') if m else ''}{y['label']}", '       ' + y.get('description', '')]
+        k = len(x['options']); o += [f"  {'❯' if dlg['cur'] == k else ' '} {k+1}. {('[✔] ' if own is not None else '[ ] ') if m else ''}{own or 'Type something else'}"] + ([f"  {'❯' if dlg['cur'] == k + 1 else ' '}    Next"] if m else [])
+    W(r + '\r\n' + '\r\n'.join(o) + '\r\n\r\n  ↑/↓ to navigate · ' + ('enter to submit' if dlg.get('own') is not None else 'enter to select') + ' · esc to cancel')
+def dlg_key(c):
+    global dlg
+    if 'text' in dlg:
+        if c in '123' or c == '\x1b':
+            dlg = None; open(f'{D}/eingang.log', 'a').write(json.dumps(dict(sid=sid, datei=c)) + '\n'); status('busy')
+        return
+    q = dlg['q']; i = dlg['i']; nxt = lambda: dlg.update(i=i + 1, cur=0, own=None)
+    def end(): 
+        global dlg
+        a = dlg['a']; dlg = None; open(f'{D}/eingang.log', 'a').write(json.dumps(dict(sid=sid, antworten=a), ensure_ascii=False) + '\n'); rec('assistant', [dict(type='tool_use', id=tid_, name='AskUserQuestion', input=dict(questions=q))]); rec('user', [dict(type='tool_result', tool_use_id=tid_, content='ok')]); status('busy')
+    if c == 'LEFT': dlg.update(i=max(0, i - 1), cur=0, own=None); return
+    if c == '\x1b': dlg = None; steps.clear(); rec('user', [dict(type='text', text='[Request interrupted by user]')]); status('idle'); return
+    if i == len(q):
+        if c == '1' or c == '\r': end()
+        return
+    x = q[i]; n = len(x['options']); m = x.get('multiSelect'); typing = dlg['own'] is not None and dlg['cur'] == n
+    if typing and c >= ' ': dlg['own'] += c; return
+    if c == '\r' and typing and not m: dlg['a'][i] = [dlg['own']]; nxt()
+    elif c == '\t' and m:
+        if typing: dlg['cur'] = n + 1; dlg['a'][i] = dlg['a'][i] + [dlg['own']]
+        else: nxt()
+    elif c == '\r' and m and dlg['cur'] == n + 1: nxt()
+    elif c.isdigit() and 1 <= int(c) <= n:
+        l = x['options'][int(c) - 1]['label']
+        if m: dlg['a'][i] = [y for y in dlg['a'][i] if y != l] if l in dlg['a'][i] else dlg['a'][i] + [l]
+        else: dlg['a'][i] = [l]; nxt()
+    elif c == str(n + 1): dlg.update(own='', cur=n)
+    if len(q) == 1 and dlg['i'] == 1 and not m: end()
+def paint():
+    cols = os.get_terminal_size().columns; r = '─' * (cols - 1)
+    W('\x1b[2J\x1b[H' + '\r\n'.join(hist[-8:]) + '\r\n')
+    if dlg: dlg_paint(r)
+    elif options: W(r + '\r\n Darf ich das ausführen?\r\n' + '\r\n'.join(f" {'❯' if i == 0 else ' '} {i+1}. {o}" for i, o in enumerate(options)) + '\r\n esc abbrechen')
+    else: W(r + '\r\n❯ ' + (draft.replace('\n', '\r\n  ') if draft else '\x1b[7mT\x1b[0m\x1b[2mry "fix lint errors"\x1b[0m') + '\r\n' + r)
+steps = []; busy = 0; dn = 0
+def helfer():  # führt für den Test Befehle als diese Kraft aus
+    import subprocess
+    while True:
+        time.sleep(0.05)
+        for f in glob.glob(f'{D}/lauf-{sid}-*.json'):
+            q = json.load(open(f)); os.remove(f); r = subprocess.run(q['cmd'], cwd=q['cwd'], capture_output=True, text=True); open(f[:-5] + '.t', 'w').write(r.stdout); os.rename(f[:-5] + '.t', f[:-5] + '.aus')
+import glob, threading; threading.Thread(target=helfer, daemon=True).start()
+def tool(n, i, d=1.0): return ('tool', n, i, d)
+bg = None
+def plan(p):
+    global steps, bg
+    if 'führst jetzt ein Gespräch' in p or ' sagt: „' in p:
+        global dn; dn += 1; ich = open(f'{D}/gespraech.log', 'a').write(sid[-2:]) and len(open(f'{D}/gespraech.log').read()) // 2
+        satz = f'Beitrag {ich} beginnt hier. ' + 'Aus meiner Erfahrung hilft es, die Arbeit in kleine und gut prüfbare Schritte zu teilen und jeden davon sofort zu testen. ' * 4 + f'Und das ist das Ende von Beitrag {ich}.'
+        if ich % 2: satz = f'GESAGT: Beitrag {ich} beginnt hier.\n\nDaten: /srv/pfad/{ich}\n' + satz
+        steps = [('say', satz + ('\nGESPRÄCH ZU ENDE' if ich in (2, 6) else ''))]; return
+    if 'fragt dich' in p: steps = [('say', 'Es gilt Version 3.')]; return
+    if 'Übergabe von' in p and 'KLÄREN' in p: steps = [('say', 'FRAGE AN Mia: Welche Version gilt?')]; return
+    if 'POSTRUNDE' in p: # wie das Original am 25.12.: sieht nach und antwortet auch nach einem Fehler nur mit der festen Wendung
+        import subprocess, re; w = re.search(r'POSTRUNDE (\S+)', p).group(1)
+        if w != 'gar-nicht':
+            r = subprocess.run([w, 'neu'], capture_output=True, text=True); open(f'{D}/runde.log', 'a').write(json.dumps(dict(sid=sid, rc=r.returncode, out=r.stdout[:300])) + '\n')
+        steps = [('say', 'NICHTS ZU TUN')]; return
+    if 'NICHTS nachsehen' in p or 'NICHTS bei' in p: steps = [('say', 'NICHTS ZU TUN')]; return
+    if 'Antwort von Mia' in p: steps = [('say', 'Umgesetzt mit Version 3.')]; return
+    if 'HINTERGRUND' in p:
+        import subprocess; bg = subprocess.Popen(['bash', '-c', ': shell-snapshots/snapshot-x; sleep 25; true'], env=dict(os.environ, CLAUDE_CODE_SESSION_ID=sid)); steps = [('say', 'Die Prüfung läuft, ich melde mich.')]; return
+    if 'BITTET' in p: steps = [('say', 'Die Testmail ist raus. Das Formular schalte ich um, sobald du bestätigst, dass sie angekommen ist.')]; return
+    if 'KONTINGENT' in p or 'ABBRUCH' in p: steps = [('fault', 'rate_limit' if 'KONT' in p else 'server_error', "You've hit your 5-hour limit · resets 11:59pm (Europe/Berlin)" if 'KONT' in p else 'API Error: Connection lost')]; return
+    if 'SCHWEIGEN' in p: steps = [tool('Read', dict(file_path='/x/plan.md'), 40), ('say', 'Doch noch.')]; return
+    if 'MEHRFRAGE' in p or 'EINFRAGE' in p:
+        F = [dict(header='Farbe', question='Welche Farbe soll die Startseite bekommen?', options=[dict(label='Rot', description='kräftig'), dict(label='Blau', description='ruhig')]), dict(header='Tage', question='An welchen Tagen soll geprüft werden?', multiSelect=True, options=[dict(label='Montag'), dict(label='Mittwoch'), dict(label='Freitag')]), dict(header='Name', question='Wie soll sie heißen?', options=[dict(label='Willkommen'), dict(label='Start')])]
+        steps = [('fragen', F if 'MEHR' in p else F[:1]), ('say', 'Alles notiert.')]; return
+    if 'DATEIFRAGE' in p: steps = [('datei', ['Create file', 'neu.txt', ['1 Erste Zeile', '2 Zweite Zeile']]), ('say', 'Datei angelegt.')]; return
+    if 'ERLAUBNIS' in p: steps = [('ask', 'Bash', dict(command='rm -r ./build', description='Alten Build-Ordner löschen')), ('say', 'Der Build-Ordner ist weg.')]
+    elif 'LANGE' in p: steps = [tool('Read', dict(file_path='/x/plan.md'), 9), ('say', 'Lange Arbeit abgeschlossen.')]
+    elif 'SERVER' in p: # abgelöst wie beim Original: eigene Sitzung, Elternprozess weg, Herkunft nur noch in der Umgebung
+        import subprocess; port = p.split()[-1]
+        subprocess.run(['bash', '-c', ('setsid timeout 50' if sys.platform != 'darwin' else "perl -MPOSIX -e 'POSIX::setsid(); alarm 50; exec @ARGV'") + f' python3 -m http.server {port} --bind 127.0.0.1 >/dev/null 2>&1 &'], env=dict(os.environ, CLAUDE_CODE_SESSION_ID=sid))
+        subprocess.Popen(['bash', '-c', ': shell-snapshots/snapshot-x; sleep 25; true'], env=dict(os.environ, CLAUDE_CODE_SESSION_ID=sid)); steps = [('say', 'Der Server läuft.')]
+    elif 'UNTERAGENT' in p: steps = [('sub', 'Texte prüfen', 5), ('say', 'Prüfung abgeschlossen.')]
+    else: steps = [tool('Edit', dict(file_path='/x/seite.ts'), 1.2), ('say', 'Erledigt: ' + p.strip().split('\n')[0][:200] + ('\nMATERIAL:' + p[p.index('Ergebnis von'):][:300] if 'Ergebnis von' in p else ''))]
+def submit():
+    global draft
+    p = draft; draft = ''
+    if not p.strip(): return
+    hist.append('> ' + p.split('\n')[0]); rec('user', p); 
+    open(f'{D}/eingang.log', 'a').write(json.dumps(dict(sid=sid, text=p), ensure_ascii=False) + '\n')
+    if S['status'] == 'busy': return
+    status('busy'); plan(p)
+cur = None
+def advance():
+    global cur, options, dlg, tid_
+    now = time.time()
+    if cur and now >= cur[1]:
+        if cur[0] == 'tool': rec('user', [dict(type='tool_result', tool_use_id=cur[2], content='ok')])
+        if cur[0] == 'sub':
+            m = json.load(open(cur[3] + '.meta.json')); m['finished'] = True; json.dump(m, open(cur[3] + '.meta.json', 'w')); rec('user', [dict(type='tool_result', tool_use_id=cur[2], content='ok')])
+        cur = None
+    if cur or options or dlg or S['status'] != 'busy': return
+    if not steps: status('shell' if bg and bg.poll() is None else 'idle'); paint(); return
+    s = steps.pop(0); tid = 'toolu_' + uuid.uuid4().hex[:12]
+    if s[0] == 'tool': rec('assistant', [dict(type='tool_use', id=tid, name=s[1], input=s[2])]); cur = ('tool', now + s[3], tid)
+    elif s[0] == 'say': rec('assistant', [dict(type='text', text=s[1])]); hist.append(s[1][:80])
+    elif s[0] == 'fault': rec('assistant', [dict(type='text', text=s[2])], isApiErrorMessage=True, error=s[1])
+    elif s[0] == 'fragen': tid_ = tid; dlg = dict(q=s[1], i=0, cur=0, own=None, a=[[] for _ in s[1]]); status('waiting', 'input needed')
+    elif s[0] == 'datei': dlg = dict(q=[], i=1, text=s[1]); status('waiting', 'permission prompt')
+    elif s[0] == 'ask': rec('assistant', [dict(type='tool_use', id=tid, name=s[1], input=s[2])]); options = ['Ja', 'Ja, immer', 'Nein (esc)']; status('waiting', 'permission prompt')
+    elif s[0] == 'sub':
+        d = f'{log[:-6]}/subagents'; os.makedirs(d, exist_ok=True); b = f'{d}/agent-a{uuid.uuid4().hex[:10]}'
+        json.dump(dict(agentType='general-purpose', description=s[1], model='claude-haiku-5-5', spawnDepth=1, toolUseId=tid), open(b + '.meta.json', 'w'))
+        rec('assistant', [dict(type='tool_use', id=tid, name='Agent', input=dict(description=s[1]))]); rec('user', 'Prüfe die Texte.', b + '.jsonl', isSidechain=True)
+        rec('assistant', [dict(type='tool_use', id='t1', name='Read', input=dict(file_path='/x/texte.json'))], b + '.jsonl', isSidechain=True); cur = ('sub', now + s[2], tid, b)
+    paint()
+fd = sys.stdin.fileno(); old = termios.tcgetattr(fd); tty.setraw(fd); W('\x1b[?2004h')
+if '--resume' in args and os.environ.get('TEST_FRAGE') and os.path.exists(D + '/fragen'):
+    at = 0; opts = ['Resume from summary (instant, recommended)', 'Resume full session as-is', "Don't ask me again"]
+    while True:
+        W('\x1b[2J\x1b[H Resuming the full session uses a lot of your usage limits.\r\n\r\n' + '\r\n'.join(('❯ ' if i == at else '  ') + o for i, o in enumerate(opts)))
+        k = os.read(fd, 100)
+        if k == b'\x1b[B': at = min(2, at + 1)
+        elif k == b'\r': open(D + '/fragen', 'a').write(opts[at] + '\n'); break
+status('idle')
+if sc.get('status'): # stehende Szene fürs Bild
+    status(sc['status'], sc.get('why')); options = sc.get('options'); steps = [('hold',)]
+if not name and first is None and not os.path.exists(log): S['name'] = 'Neue Sitzung'
+paint()
+if first: draft = first; submit(); paint()
+buf = b''; paste = False
+import signal; signal.signal(signal.SIGWINCH, lambda *_: paint())  # wie das Original: bei neuer Größe neu zeichnen
+try:
+    while True:
+        r, _, _ = select.select([fd], [], [], 0.1)
+        if r:
+            buf += os.read(fd, 65536)
+            try: t = buf.decode(); buf = b''
+            except UnicodeDecodeError: continue
+            i = 0
+            while i < len(t):
+                if t.startswith('\x1b[200~', i): paste = True; i += 6; continue
+                if t.startswith('\x1b[201~', i): paste = False; i += 6; continue
+                c = t[i]; i += 1
+                if dlg:
+                    if c == '\x1b' and t.startswith('[D', i): i += 2; c = 'LEFT'
+                    dlg_key(c); continue
+                if options:
+                    if c.isdigit() and 1 <= int(c) <= len(options): options = None; status('busy'); open(f'{D}/eingang.log', 'a').write(json.dumps(dict(sid=sid, antwort=c)) + '\n')
+                    elif c == '\x1b': options = None; steps.clear(); rec('user', [dict(type='text', text='[Request interrupted by user]')]); status('idle')
+                    elif c == '\r': options = None; status('busy'); open(f'{D}/eingang.log', 'a').write(json.dumps(dict(sid=sid, antwort='BLINDES ENTER')) + '\n')
+                    continue
+                if c == '\r' and not paste: submit()
+                elif c in '\r\n': draft += '\n'
+                elif c == '\x1b':
+                    if S['status'] == 'busy': steps.clear(); cur = None; rec('user', [dict(type='text', text='[Request interrupted by user]')]); status('idle')
+                elif c in '\x7f': draft = draft[:-1]
+                elif c == '\x03': raise KeyboardInterrupt
+                elif c == '\x15': draft = ''
+                else: draft += c
+            paint()
+        if not sc.get('status') : advance()
+except KeyboardInterrupt: pass
+finally:
+    termios.tcsetattr(fd, termios.TCSADRAIN, old)
+    try: os.unlink(sf)
+    except OSError: pass

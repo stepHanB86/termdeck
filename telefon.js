@@ -1,0 +1,107 @@
+// termdeck – Telefon und WhatsApp. Zwei Wege mit derselben Oberfläche:
+//  lokal:  eigene Telefonanlage und eigenes Handy direkt an diesem Rechner (telefon/lokal.js, eigener Prozess)
+//  dienst: derselbe Dienst wie lokal, aber rund um die Uhr auf einem eigenen Rechner (telefon/dienst.js), erreichbar per SSH
+//  server: ein vorhandener TARVI-Server bedient Leitung und WhatsApp, termdeck spricht per SSH mit ihm (telefon.py)
+// Passwörter liegen verschlüsselt über den Schlüsselbund des Systems und gehen nie an die Oberfläche.
+const { spawn } = require('child_process');
+const fs = require('fs'), path = require('path'), { PACKS } = require('./telefon/wa.js');
+const crypto = require('crypto'), os = require('os');
+const HOST = /^(?!-)[A-Za-z0-9._-]+(@[A-Za-z0-9][A-Za-z0-9.:_-]*)?$/, NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/, IDLE = 4 * 60e3;
+
+module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, send, safeStorage, notify, savePdf, voiceDir = process.env.TERMDECK_STIMMEN || path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen'), back, lib = path.join(process.env.XDG_DATA_HOME || path.join(require('os').homedir(), '.local/share'), 'termdeck', 'whatsapp') }) {
+  const FILE = path.join(dir, 'telefon.json');
+  let cfg = null, p = null, ready = null, n = 0, open = new Map(), idle = 0, talk = '', off = false, tries = 0, busy = false;
+  const safe = () => { try { return safeStorage.isEncryptionAvailable(); } catch { return false; } }, seal = (v) => (safe() ? { v: safeStorage.encryptString(v).toString('base64'), enc: 'safe' } : { v: Buffer.from(v).toString('base64'), enc: 'b64' }), unseal = (x) => { try { return !x?.v ? '' : x.enc === 'safe' ? safeStorage.decryptString(Buffer.from(x.v, 'base64')) : Buffer.from(x.v, 'base64').toString(); } catch { return ''; } };
+  const server = (c) => { const r = { mode: 'server', ssh: String(c?.ssh || '').trim(), core: String(c?.core || 'jarvis-core').trim(), calls: String(c?.calls || 'tarvi-calls-worker').trim() }; return HOST.test(r.ssh) && NAME.test(r.core) && NAME.test(r.calls) ? r : null; };
+  const house = (c) => { const r = { mode: 'dienst', ssh: String(c?.ssh || '').trim(), box: String(c?.box || 'termdeck-telefon').trim() }; return HOST.test(r.ssh) && NAME.test(r.box) ? r : null; }; let far = null, trying = false; const always = () => cfg?.mode === 'lokal' || cfg?.mode === 'dienst';
+  try { const c = JSON.parse(fs.readFileSync(FILE, 'utf8')); cfg = c.mode === 'lokal' ? c : c.mode === 'dienst' ? house(c) : server(c); } catch {}
+  const store = () => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(cfg), { mode: 0o600 }); }, view = () => (!cfg ? null : cfg.mode === 'server' ? cfg : cfg.mode === 'dienst' ? { ...cfg, land: '49', sip: null, ki: false, fish: false, ...far, mine: !!fishKey(), keyring: true } : { mode: 'lokal', fish: !!fishKey(), land: cfg.land, sip: cfg.sip ? { host: cfg.sip.host, port: cfg.sip.port, user: cfg.sip.user, auth: cfg.sip.auth, has: !!cfg.sip.pass } : null, ki: !!cfg.ki, keyring: safe() });
+  // Reste der früheren Einbettung samt Anmeldung entfernen
+  const OLD = path.join(dir, 'tarvi.json');
+  const tidy = async () => { if (!fs.existsSync(OLD)) return; try { const s = session.fromPartition('persist:tarvi'); await s.clearStorageData(); await s.clearCache(); fs.unlinkSync(OLD); } catch {} };
+
+  const why = (t) => (cfg?.mode === 'lokal' ? 'Der Telefondienst wurde beendet und startet neu.' : /permission denied|publickey/i.test(t) ? 'Der Server lehnt den Zugang ab. Prüfe den SSH-Schlüssel.' : /host key|verification failed/i.test(t) ? 'Der Server ist diesem Rechner noch nicht bekannt. Melde dich einmal im Terminal per ssh an.' : /no such container|is not running/i.test(t) ? (cfg?.mode === 'dienst' ? 'Der Telefondienst läuft auf dem Server gerade nicht.' : 'TARVI läuft auf dem Server gerade nicht.') : /dienst laeuft nicht/.test(t) ? 'Der Telefondienst startet gerade.' : /timed out|unreachable|refused|resolve|no route/i.test(t) ? 'Der Server ist gerade nicht erreichbar.' : 'Die Verbindung zum Server wurde beendet.');
+  function stop() { const q = p; p = null; ready = null; clearTimeout(idle); for (const w of open.values()) w({ error: 'Die Verbindung wurde beendet.' }); open.clear(); if (!q) return Promise.resolve(); q.stdin.end(); return new Promise((r) => { const t = setTimeout(() => { q.kill('SIGKILL'); r(); }, 4000); q.once('close', () => { clearTimeout(t); r(); }); }); }
+  // Weg wechseln, ohne dass eine Anfrage der Oberfläche dazwischen den alten wieder startet
+  const swap = (c) => { const s = stop(); cfg = c; ready = null; return s; };
+  function rest() { clearTimeout(idle); if (always()) return; idle = setTimeout(() => (talk || open.size ? rest() : stop()), IDLE); idle.unref?.(); }
+  function launch() {
+    if (cfg.mode === 'lokal') { const q = spawn(process.execPath, [path.join(__dirname, 'telefon', 'lokal.js')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }), s = cfg.sip; return [q, JSON.stringify({ init: { dir: path.join(dir, 'telefon'), lib, land: cfg.land || '49', sip: s ? { host: s.host, port: s.port, user: s.user, auth: s.auth, password: unseal(s.pass) } : null, ki: cfg.ki ? { key: unseal(cfg.ki) } : null, fish: fishKey() ? { key: fishKey() } : null, voices: voiceDir } })]; }
+    if (cfg.mode === 'dienst') return [spawn('ssh', ['-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=3', cfg.ssh, `docker exec -i ${cfg.box} node /app/telefon/dienst.js verbinden`], { stdio: ['pipe', 'pipe', 'pipe'] }), JSON.stringify({ init: 1 })];
+    const src = Buffer.from(`BRIDGE_HOST=${JSON.stringify(cfg.calls)}\n` + fs.readFileSync(path.join(__dirname, 'telefon.py'), 'utf8')).toString('base64');
+    return [spawn('ssh', ['-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=3', cfg.ssh, `docker exec -i ${cfg.core} python -u -c 'import sys,base64;exec(base64.b64decode(sys.stdin.buffer.raw.readline()))'`], { stdio: ['pipe', 'pipe', 'pipe'] }), src];
+  }
+  function start() {
+    if (ready) return ready; if (!cfg || off) return Promise.reject(new Error('Telefon und WhatsApp sind noch nicht eingerichtet.'));
+    const [q, hello] = launch(); p = q; let buf = '', err = '';
+    return ready = new Promise((yes, no) => {
+      const late = setTimeout(() => q.kill(), 25000);
+      const end = () => { clearTimeout(late); const e = new Error(why(err)); if (p === q) { p = null; ready = null; for (const w of open.values()) w({ error: e.message }); open.clear(); if (talk) { send({ a: 'end', k: talk, error: e.message }); talk = ''; } if (always() && !off && !trying) setTimeout(() => always() && start().catch(() => {}), Math.min(60e3, 1000 * 2 ** tries++)); } no(e); };
+      q.on('error', (e) => { err += e.message; end(); }); q.on('close', end); q.stdin.on('error', () => {});
+      q.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+      q.stdout.setEncoding('utf8'); q.stdout.on('data', (d) => {
+        buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) {
+          const l = buf.slice(0, i); buf = buf.slice(i + 1); let m; try { m = JSON.parse(l); } catch { continue; }
+          if (m.ready) { clearTimeout(late); if (m.cfg) far = m.cfg; setTimeout(() => { if (p === q) tries = 0; }, 30e3).unref?.(); yes(); } else if (m.a) { if (m.a === 'end' && m.k === talk) talk = ''; if (m.a === 'ring') notify?.(m); send(m); } else { open.get(m.id)?.(m); open.delete(m.id); }
+        }
+      });
+      q.stdin.write(hello + '\n');
+    });
+  }
+  // Stimmen von termdeck beim eigenen Server bekannt machen: nur, was dort fehlt oder sich geändert hat. So ist die Auswahl überall dieselbe.
+  const V = { list: [], state: 'neu', mark: '', job: null }, INDEX = path.join(voiceDir, 'stimmen.json');
+  const mark = () => { try { return `${cfg?.ssh}|${fs.statSync(INDEX).mtimeMs}`; } catch { return ''; } };
+  function deckVoices() { try { return JSON.parse(fs.readFileSync(INDEX, 'utf8')).filter((v) => v.id && v.file && fs.existsSync(path.join(voiceDir, path.basename(v.file)))); } catch { return []; } }
+  function sync() {
+    if (cfg?.mode !== 'server' && cfg?.mode !== 'dienst') return Promise.resolve(); const m = mark(); if (V.job) return V.job; if (!m || (V.mark === m && V.state === 'da')) return Promise.resolve();
+    return V.job = (async () => {
+      const l = deckVoices(), raw = (v) => fs.readFileSync(path.join(voiceDir, path.basename(v.file))), meta = (v) => ({ id: v.id, name: v.name, sex: v.sex, note: v.note || '', text: v.text || '' });
+      const r = await ask('PUT', '/calls/voices', { voices: l.map((v) => ({ ...meta(v), hash: crypto.createHash('sha256').update(raw(v)).digest('hex') })) }); if (r.error) { V.state = r.status === 404 || r.status === 405 ? 'alt' : 'neu'; return; }
+      const bad = new Set(); for (const k of r.body.missing || []) { const v = l.find((x) => x.id === k); if (!v) continue; const x = await ask('POST', '/calls/voices', { ...meta(v), data: raw(v).toString('base64') }); if (x.error) bad.add(k); }
+      V.list = l.filter((v) => !bad.has(v.id)).map(({ id, name, sex, note, group }) => ({ id, name, sex, note, group })); V.state = 'da'; V.mark = bad.size ? '' : m;
+    })().catch(() => {}).finally(() => { V.job = null; });
+  }
+  const put = (o) => p?.stdin.write(JSON.stringify(o) + '\n');
+  const ask = (m, path, b, q) => rpc({ m, p: path, b, q }), setup = async (c) => { const r = await rpc({ setup: c }); if (!r.error) far = r.body.cfg; return r; };
+  async function rpc(o) {
+    try { await start(); } catch (e) { return { error: e.message, off: true }; }
+    rest(); const id = ++n;
+    return new Promise((r) => { const t = setTimeout(() => { open.delete(id); r({ error: cfg?.mode === 'lokal' ? 'Der Telefondienst antwortet nicht.' : 'Der Server antwortet nicht.' }); }, 25000); open.set(id, (x) => { clearTimeout(t); r(x.error ? { error: x.error, status: x.status, off: !x.id } : { body: x.body }); }); put({ id, ...o }); });
+  }
+  const calling = async () => !!talk || (always() && !!p && !!(await ask('GET', '/calls/overview')).body?.calls.some((c) => ['queued', 'dialing', 'ringing', 'connected'].includes(c.status)));
+  // Zugang ändern: leeres Passwort behält das alte, aber nie für eine andere Adresse
+  function local(c) {
+    const o = cfg?.mode === 'lokal' ? cfg : { mode: 'lokal', land: '49', sip: null, ki: null }, r = { ...o }; if (c.land) { if (!/^[1-9]\d{0,2}$/.test(c.land)) return { error: 'Die Ländervorwahl besteht aus ein bis drei Ziffern, zum Beispiel 49.' }; r.land = c.land; }
+    if (c.sip === null) r.sip = null; else if (c.sip) { const s = { host: String(c.sip.host || '').trim(), port: +c.sip.port || 5060, user: String(c.sip.user || '').trim(), auth: String(c.sip.auth || '').trim() }, w = String(c.sip.password || ''); if (!NAME.test(s.host) || !/^[A-Za-z0-9_.+-]{1,64}$/.test(s.user) || (s.auth && !/^[A-Za-z0-9_.@+-]{1,64}$/.test(s.auth)) || s.port < 1 || s.port > 65535) return { error: 'Bitte Adresse und Benutzername der Telefonanlage prüfen.' }; if (/[\x00-\x1f\x7f]/.test(w)) return { error: 'Das Passwort enthält ungültige Zeichen.' }; if (!w && !(o.sip?.pass && o.sip.host === s.host && o.sip.user === s.user)) return { error: 'Bitte das Passwort des Telefons eingeben.' }; s.pass = w ? seal(w) : o.sip.pass; r.sip = s; }
+    if (c.ki === null) r.ki = null; else if (c.ki) { const k = String(c.ki).trim(); if (!/^[\x21-\x7e]{20,400}$/.test(k)) return { error: 'Der Schlüssel ist unvollständig.' }; r.ki = seal(k); } return { cfg: r };
+  }
+  ipcMain.handle('phone:get', () => { tidy(); return { cfg: view() }; });
+  ipcMain.handle('phone:set', async (_e, c) => {
+    if (c?.mode === 'leer') { if (await calling()) return { error: 'Während eines Anrufs geht das nicht.' }; await swap(null); try { fs.unlinkSync(FILE); } catch {} return { cfg: null }; }
+    if (c?.mode === 'lokal') { const r = local(c); if (r.error) return r; if (await calling()) return { error: 'Während eines Anrufs geht das nicht.' }; await swap(r.cfg); store(); const x = await ask('GET', '/calls/overview'); return x.error ? x : { cfg: view() }; }
+    if (cfg?.mode === 'dienst' && c?.mode === 'dienst' && !c.ssh) { const { mode, fish, ...o } = c, x = await setup({ ...o, ...(fish === 'mein' ? { fish: fishKey() } : fish !== undefined ? { fish } : {}) }); if (x.error) return x; V.mark = ''; sync(); return { cfg: view() }; }
+    if (await calling()) return { error: 'Während eines Anrufs geht das nicht.' };
+    // Eigener Dienst zuerst; nur wenn es ihn dort nicht gibt, ein TARVI-Server. Beim Umzug kommen Kontakte und Profile mit, sonst nichts
+    const h = house(c), before = cfg; if (!h) return { error: 'Bitte den Zugang in der Form name@server eingeben.' };
+    const from = before?.mode === 'server' && c.mode === 'dienst' ? (await ask('GET', '/calls/overview')).body : null; trying = true; far = null; await swap(h); const y = await ask('GET', '/calls/overview'); trying = false;
+    if (!y.error) { store(); let n = 0; if (from && !y.body.contacts.length) { for (const k of from.contacts || []) if (!(await ask('POST', '/calls/contacts', k.document)).error) n++; const has = new Set(y.body.profiles.map((x) => x.name)); for (const k of from.profiles || []) { const d = k.profile || k; if (!has.has(d.name)) await ask('POST', '/calls/profiles', { ...d, is_default: false }); } if (from.preferences?.name) await ask('PUT', '/calls/preferences', { revision: y.body.revision, preferences: { ...y.body.preferences, name: from.preferences.name } }); } return { cfg: view(), moved: from ? n : undefined }; }
+    await swap(before); if (c.mode === 'dienst') { if (always()) start().catch(() => {}); return { error: /gerade nicht|beendet/.test(y.error) ? 'Auf diesem Server ist der Telefondienst von termdeck noch nicht eingerichtet.' : y.error }; }
+    const r = server(c); await swap(r); const x = await ask('GET', '/whatsapp/status'); if (x.error) { await swap(before); return x; } store(); return { cfg: view() };
+  });
+  ipcMain.handle('phone:wa-install', () => { // nur auf Klick: feste Fassungen, ohne Installationsskripte
+    if (busy) return { error: 'Die Installation läuft schon.' }; busy = true; fs.mkdirSync(lib, { recursive: true }); if (!fs.existsSync(path.join(lib, 'package.json'))) fs.writeFileSync(path.join(lib, 'package.json'), '{"private":true}');
+    return new Promise((r) => { const q = spawn('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps', '--save-exact', ...PACKS], { cwd: lib, stdio: ['ignore', 'ignore', 'pipe'] }), t = setTimeout(() => q.kill(), 300e3); let e = ''; q.stderr.on('data', (d) => { e = (e + d).slice(-1500); }); q.on('error', () => { e = 'npm fehlt'; }); q.on('close', async (c) => { clearTimeout(t); busy = false; if (c !== 0) return r({ error: /npm fehlt/.test(e) ? 'Dafür wird npm gebraucht. Installiere Node.js und versuche es erneut.' : 'Die Installation hat nicht geklappt. Prüfe die Internetverbindung.' }); if (cfg?.mode === 'lokal' && !(await calling())) { await stop(); start().catch(() => {}); } r({ ok: true }); }); });
+  });
+  ipcMain.handle('phone:ask', async (_e, a) => { const r = await ask(String(a?.m || 'GET'), String(a?.p || ''), a?.b, a?.q); if (a?.p === '/calls/overview' && !r.error) sync(); return r; });
+  ipcMain.handle('phone:voices', async () => { await sync(); return { state: cfg?.mode === 'server' ? V.state : 'lokal', voices: V.list }; });
+  ipcMain.handle('phone:pdf', async (_e, o) => { try { return await savePdf(String(o?.md || '').slice(0, 60000), String(o?.name || 'Gesprächsprotokoll').replace(/[\x00-\x1f/\\:*?"<>|]/g, ' ').trim().slice(0, 120)); } catch { return { error: 'Das PDF konnte nicht erstellt werden.' }; } });
+  ipcMain.on('phone:audio', (_e, a) => {
+    if (a?.a === 'open') { talk = String(a.k); start().then(() => put({ a: 'open', k: talk, listen: !!a.listen }), (e) => { send({ a: 'end', k: talk, error: e.message }); talk = ''; }); }
+    else if (a?.a === 'close') { talk = ''; put({ a: 'close' }); }
+    else if (a?.d) { if ((p?.stdin.writableLength || 0) < 16000) put({ a: 'send', d: Buffer.from(a.d).toString('base64') }); }
+    else if (a?.t) put({ a: 'send', t: a.t });
+  });
+  const names = async () => { if (cfg?.mode === 'lokal') return fishKey() ? deckVoices() : []; await sync(); return V.state === 'da' && (cfg?.mode !== 'dienst' || far?.fish) ? V.list : []; }, orders = require('./telefon/auftrag.js')({ ask, send, voices: names, dir, back });
+  ipcMain.handle('phone:do', async (_e, o) => (cfg ? orders.run(o) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet. Das geht oben unter „Telefon“.' }));
+  return { ask, view, agent: (who, q) => (cfg ? orders.agent(who, q) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet.' }), brief: (t) => (cfg ? orders.brief(t) : Promise.resolve(null)), set: () => !!cfg, begin() { if (always()) start().catch(() => {}); }, stop() { off = true; return stop(); } };
+};

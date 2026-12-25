@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+"""Irgendein fremdes Terminalprogramm mit eigener Eingabezeile."""
+import sys, time
+print('Fremdes Programm 1.0', flush=True)
+while True:
+    try: t = input('> ')
+    except EOFError: break
+    if not t.strip(): continue
+    if t.startswith('['): continue
+    if len(t) > 3 and not t.startswith(('Es gilt', 'Ganze Firma', '- ')): time.sleep(1); print('Antwort auf ' + t.split(' [')[0], flush=True)

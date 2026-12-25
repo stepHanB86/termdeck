@@ -105,5 +105,5 @@ module.exports = function setupMail({ ipcMain, baseDir, safeStorage }) {
     } catch (e) { return { ok: false, error: nice(e) }; }
   });
 
-  return { send, parseRecipients, configured: () => view().configured, sender: () => { const c = view(); return { name: c.fromName, from: c.from }; } };
+  return { seal: encrypt, unseal: decrypt, login: () => { const c = load(); return c.user && c.pass ? { user: c.user, pass: decrypt(c) } : null; }, send, parseRecipients, configured: () => view().configured, sender: () => { const c = view(); return { name: c.fromName, from: c.from }; } };
 };

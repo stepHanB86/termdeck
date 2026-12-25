@@ -1,0 +1,71 @@
+// termdeck – Sprachausgabe über Fish Audio (freiwillig). Die Stimmen liegen als kurze Hörproben auf diesem Rechner
+// und werden mit jeder Anfrage mitgeschickt; im Fish-Konto muss nichts angelegt werden.
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const klang = require('./klang.js');
+
+const MODEL = 's3-pro';
+const home = (p) => String(p || '').replace(/^~(?=\/|$)/, os.homedir());
+
+// Kleinster MessagePack-Schreiber: Fish nimmt Hörproben nur binär an
+function pack(o) {
+  if (Array.isArray(o)) return Buffer.concat([Buffer.from([0x90 | o.length]), ...o.map(pack)]);
+  if (Buffer.isBuffer(o)) { const h = Buffer.alloc(5); h[0] = 0xc6; h.writeUInt32BE(o.length, 1); return Buffer.concat([h, o]); }
+  if (typeof o === 'number') { const b = Buffer.alloc(5); b[0] = 0xce; b.writeUInt32BE(o, 1); return b; } // nur ganze Zahlen
+  if (typeof o === 'object') { const e = Object.entries(o); return Buffer.concat([Buffer.from([0x80 | e.length]), ...e.flatMap(([k, v]) => [pack(k), pack(v)])]); }
+  const s = Buffer.from(String(o)), h = Buffer.alloc(5); h[0] = 0xdb; h.writeUInt32BE(s.length, 1); return Buffer.concat([h, s]);
+}
+// Gleich laut für alle Stimmen: 16-Bit-WAV auf einen festen Pegel bringen, ohne zu übersteuern
+function level(wav, target = 0.085) {
+  if (wav.length < 48 || wav.toString('latin1', 0, 4) !== 'RIFF') return wav;
+  let p = 12; while (p + 8 < wav.length && wav.toString('latin1', p, p + 4) !== 'data') p += 8 + wav.readUInt32LE(p + 4);
+  p += 8; if (p >= wav.length || wav.readUInt16LE(34) !== 16) return wav;
+  const out = Buffer.from(wav), n = (out.length - p) >> 1; let sum = 0, cnt = 0, peak = 1;
+  for (let i = 0; i < n; i++) { const v = out.readInt16LE(p + i * 2); if (Math.abs(v) > 300) { sum += v * v; cnt++; } if (Math.abs(v) > peak) peak = Math.abs(v); }
+  if (!cnt) return wav;
+  const g = Math.min((target * 32768) / Math.sqrt(sum / cnt), 31000 / peak, 6);
+  for (let i = 0; i < n; i++) out.writeInt16LE(Math.round(out.readInt16LE(p + i * 2) * g), p + i * 2);
+  // Gestreamte WAV-Dateien nennen keine echte Länge
+  out.writeUInt32LE(out.length - 8, 4); out.writeUInt32LE(out.length - p, p - 4);
+  return out;
+}
+
+module.exports = function fish({ dir, config, usageFile }) {
+  const lib = process.env.TERMDECK_STIMMEN || path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen');
+  let voices = null, bad = 0, why = '';
+  const cache = new Map(), refs = new Map();
+  const list = () => { if (!voices) try { voices = JSON.parse(fs.readFileSync(path.join(lib, 'stimmen.json'), 'utf8')).filter((v) => v.id && fs.existsSync(path.join(lib, path.basename(v.file)))); } catch { voices = []; } return voices; };
+  const find = (id) => list().find((v) => v.id === id);
+  const sample = (id) => { const v = find(id); if (!v) return null; if (!refs.has(id)) refs.set(id, fs.readFileSync(path.join(lib, path.basename(v.file)))); return refs.get(id); };
+  function key() {
+    const c = config() || {}; if (c.key) return c.key;
+    try { const l = fs.readFileSync(home(c.keyFile), 'utf8').split('\n').find((x) => x.startsWith('FISH_API_KEY=')); return l ? l.slice(13).trim().replace(/^["']|["']$/g, '') : ''; } catch { return ''; }
+  }
+  const ready = () => !!key() && list().length > 0;
+  const month = () => new Date().toISOString().slice(0, 7);
+  const usage = () => { try { const u = JSON.parse(fs.readFileSync(usageFile, 'utf8')); if (u.month === month()) return u; } catch {} return { month: month(), bytes: 0 }; };
+  function count(n) { const u = usage(); u.bytes += n; try { fs.writeFileSync(usageFile, JSON.stringify(u)); } catch {} }
+
+  // Höchstens zwei Anfragen zugleich, sonst lehnt Fish ab und mitten in einer Meldung fehlt ein Satz
+  let act = 0; const line = [], slot = () => new Promise((ok) => (act < 2 ? (act++, ok()) : line.push(ok))), free = () => { const n = line.shift(); if (n) n(); else act--; };
+  async function say(text, id) { await slot(); try { for (let i = 0; i < 4; i++) { if (i) await new Promise((ok) => setTimeout(ok, [0, 600, 1500, 3000][i])); const w = await once(text, id); if (w || Date.now() < bad || !key()) return w; } return null; } finally { free(); } }
+  async function once(text, id) {
+    const v = find(id) || list()[0], k = key();
+    if (!v || !k || Date.now() < bad) return null;
+    const ck = v.id + '|' + text;
+    if (cache.has(ck)) { const w = cache.get(ck); cache.delete(ck); cache.set(ck, w); return w; }
+    try {
+      const r = await fetch((config().url || 'https://api.fish.audio') + '/v1/tts', {
+        method: 'POST', signal: AbortSignal.timeout(45000), headers: { Authorization: `Bearer ${k}`, 'Content-Type': 'application/msgpack', model: MODEL },
+        body: pack({ text, references: [{ audio: sample(v.id), text: v.text }], format: 'wav', sample_rate: 44100, language: 'de', latency: 'balanced' }) });
+      if (!r.ok) { why = { 401: 'Schlüssel ungültig', 402: 'Guthaben aufgebraucht', 429: 'zu viele Anfragen' }[r.status] || `Fehler ${r.status}`; if ([401, 402, 403].includes(r.status)) bad = Date.now() + 60000; return null; } // alles andere wird gleich noch einmal versucht
+      let w = level(Buffer.from(await r.arrayBuffer())); if (w.length < 2000) return null; if (v.klang) w = level(klang(w, v.klang));
+      why = ''; count(Buffer.byteLength(text)); cache.set(ck, w); if (cache.size > 80) cache.delete(cache.keys().next().value);
+      return w;
+    } catch { why = 'nicht erreichbar'; return null; }
+  }
+  const hear = (id) => { const v = find(id), w = sample(id); return v?.klang && w ? klang(w, v.klang) : w; };
+  return { say, ready, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), error: why, bytes: usage().bytes }) };
+};
+module.exports.pack = pack; module.exports.level = level;

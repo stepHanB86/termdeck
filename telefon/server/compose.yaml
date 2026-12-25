@@ -1,0 +1,13 @@
+name: termdeck-telefon
+services:
+  dienst:
+    container_name: termdeck-telefon
+    build: { context: ../.., dockerfile: telefon/server/Dockerfile }
+    restart: unless-stopped
+    network_mode: host # Telefonanlagen im Haus schicken den Ton direkt an diesen Rechner
+    volumes: ["daten:/daten"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    logging: { options: { max-size: 5m, max-file: "3" } }
+volumes: { daten: {} }

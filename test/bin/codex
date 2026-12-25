@@ -1,0 +1,73 @@
+#!/usr/bin/python3
+"""Nachbau von Codex für die Tests: Eingabefeld mit „›“, Rückfrage nur auf dem Bildschirm, Protokoll erst ab dem ersten Auftrag."""
+import datetime, json, os, select, sys, termios, time, tty, uuid
+if os.environ.get('TEST_REAL_CODEX'): os.execv(os.environ['TEST_REAL_CODEX'], ['codex', *sys.argv[1:]])
+D = os.environ['TERMDECK_CODEX_DIR']; args = sys.argv[1:]; cwd = os.getcwd()
+open(os.path.join(os.environ['TERMDECK_CLAUDE_DIR'], 'codex-start.log'), 'a').write(json.dumps(args) + '\n')
+model = args[args.index('--model') + 1] if '--model' in args else 'gpt-6.3-astra'
+resume = args[-1] if args and args[0] == 'resume' else None
+first = args[args.index('--') + 1] if '--' in args else None
+W = lambda s: (sys.stdout.write(s), sys.stdout.flush())
+now = lambda: datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
+log = None; hist = []; draft = ''; ask = False; todo = []; due = 0
+def rec(t, p): log.write(json.dumps(dict(timestamp=now(), type=t, payload=p), ensure_ascii=False, separators=(',', ':')) + '\n'); log.flush()
+def item(**k): rec('event_msg', dict(type='item_completed', item=k))
+def openlog():
+    global log
+    if log: return
+    if resume:
+        for r, _, fs in os.walk(D + '/sessions'):
+            for f in fs:
+                if f.endswith(resume + '.jsonl'): log = open(os.path.join(r, f), 'a'); return
+        sys.exit('No saved session found')
+    ms = int(time.time() * 1000); h = f'{ms:012x}'; sid = f'{h[:8]}-{h[8:]}-7000-8000-{uuid.uuid4().hex[:12]}'; d = datetime.datetime.now()
+    p = f'{D}/sessions/{d:%Y/%m/%d}'; os.makedirs(p, exist_ok=True); log = open(f'{p}/rollout-{d:%Y-%m-%dT%H-%M-%S}-{sid}.jsonl', 'a')
+    rec('session_meta', dict(id=sid, cwd=cwd, source='cli', thread_source='user'))
+def paint():
+    b = '\r\n'.join(hist[-8:]) + '\r\n\r\n'
+    if ask: b += '  Would you like to run the following command?\r\n\r\n  Reason: Darf ich den Build löschen?\r\n\r\n  $ rm -r build\r\n\r\n› 1. Yes, proceed (y)\r\n  2. Yes, and don\'t ask again (p)\r\n  3. No, and tell Codex what to do differently (esc)\r\n\r\n  Press enter to confirm or esc to cancel'
+    else: b += '› ' + (draft.replace('\n', '\r\n  ') if draft else '\x1b[7mA\x1b[0m\x1b[2msk Codex to do anything\x1b[0m') + f'\r\n\r\n  {model} · {cwd}'
+    W('\x1b[2J\x1b[H' + b)
+def submit(p):
+    global todo, due
+    openlog(); hist.append('› ' + p.split('\n')[0]); open(os.environ['TERMDECK_CLAUDE_DIR'] + '/eingang.log', 'a').write(json.dumps(dict(sid='codex', text=p), ensure_ascii=False) + '\n')
+    rec('event_msg', dict(type='task_started')); rec('turn_context', dict(model=model, cwd=cwd)); item(type='UserMessage', content=[dict(type='text', text=p)])
+    todo = (['ask'] if 'ERLAUBNIS' in p else ['cmd', 'file']) + ['end ' + p.split('\n')[0]]; due = time.time() + 1
+def step():
+    global todo, due, ask
+    if ask or not todo or time.time() < due: return
+    s = todo.pop(0); due = time.time() + 1
+    if s == 'ask': rec('response_item', dict(type='custom_tool_call', call_id='c1', name='exec', input='await tools.exec_command({cmd:"rm -r build"})')); ask = True
+    elif s == 'cmd': item(type='CommandExecution', parsed_cmd=[dict(cmd='ls -la')], status='completed', aggregated_output='notiz.txt\n')
+    elif s == 'file': item(type='FileChange', status='completed', changes={cwd + '/seite.html': dict(type='update', unified_diff='@@ -1 +1 @@\n-alt\n+neu')})
+    else: rec('event_msg', dict(type='token_count', info=dict(last_token_usage=dict(input_tokens=17000)))); item(type='AgentMessage', content=[dict(type='Text', text='Erledigt: ' + s[4:])]); rec('event_msg', dict(type='task_complete', last_agent_message='Erledigt: ' + s[4:])); hist.append('• Erledigt')
+    paint()
+import subprocess # wie beim Original: das eigentliche Programm lauscht selbst auf einem internen Port
+subprocess.Popen(['bash', '-c', "exec -a codex perl -MIO::Socket::INET -e '$s=IO::Socket::INET->new(Listen=>5,LocalAddr=>\"127.0.0.1\",LocalPort=>0);$p=getppid();select(undef,undef,undef,.3) while getppid()==$p'"], stdin=subprocess.DEVNULL)
+old = termios.tcgetattr(0); tty.setraw(0)
+if resume: openlog()
+if first: submit(first)
+paint(); buf = b''; paste = False
+try:
+    while True:
+        if select.select([0], [], [], .1)[0]:
+            buf += os.read(0, 65536)
+            try: t = buf.decode(); buf = b''
+            except UnicodeDecodeError: continue
+            i = 0
+            while i < len(t):
+                if t.startswith('\x1b[200~', i): paste = True; i += 6; continue
+                if t.startswith('\x1b[201~', i): paste = False; i += 6; continue
+                c = t[i]; i += 1
+                if ask:
+                    if c in '123\x1b\r': ask = False; open(os.environ['TERMDECK_CLAUDE_DIR'] + '/eingang.log', 'a').write(json.dumps(dict(sid='codex', antwort='BLINDES ENTER' if c == '\r' else c)) + '\n'); rec('response_item', dict(type='custom_tool_call_output', call_id='c1')); due = time.time() + .5
+                    continue
+                if c == '\r' and not paste:
+                    if draft.strip(): p, draft = draft, ''; submit(p)
+                elif c in '\r\n': draft += '\n'
+                elif c == '\x03': raise KeyboardInterrupt
+                elif c >= ' ': draft += c
+            paint()
+        step()
+except KeyboardInterrupt: pass
+finally: termios.tcsetattr(0, termios.TCSADRAIN, old)
