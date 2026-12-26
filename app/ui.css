@@ -31,7 +31,7 @@ body.light.team-mode #bar { background: #b4bac2; border-color: var(--u-line); } 
 #team-badge { position: static; min-width: 18px; height: 18px; border-radius: 9px; font: 700 11px/18px var(--u-font); }
 #ai-summary { border: 0; background: none; font: 500 12.5px var(--u-font); font-variant-numeric: tabular-nums; }
 #bar button#btn-meeting { filter: none; opacity: 1; } #bar button#btn-meeting.on, body.light.team-mode #bar button#btn-meeting.on { background: light-dark(#4c7a1433, #9ece6a26); color: light-dark(#2f5206, #b5df86); }
-#bar button#btn-meet.rec, body.light.team-mode #bar button#btn-meet.rec { background: light-dark(#a51f3f26, #f7768e26); color: light-dark(#7d1230, #ffc2cc); } #bar button#btn-meet.paused, #bar button#btn-meet.busy, #bar button#btn-pause.on { background: light-dark(#6542001f, #e0af6821) !important; color: light-dark(#543700, #efc887) !important; }
+#bar button#btn-meet.rec, body.light.team-mode #bar button#btn-meet.rec { background: light-dark(#a51f3f26, #f7768e26); color: light-dark(#701029, #ffc2cc); } #bar button#btn-meet.paused, #bar button#btn-meet.busy, #bar button#btn-pause.on { background: light-dark(#6542001f, #e0af6821) !important; color: light-dark(#543700, #efc887) !important; }
 #bar .prov { border-radius: 9px; border-color: var(--u-line); background: light-dark(#ffffff33, #ffffff0a); font-family: var(--u-font); }
 @media (max-width: 1650px) { #bar:has(.prov) button:not(.view-switch *) .lbl { display: none; } #bar:has(.prov) button:not(.view-switch *) { min-width: 34px; padding: 0 8px; } }
 @media (max-width: 1180px) { #bar button:not(.view-switch *) .lbl { display: none; } #bar button:not(.view-switch *) { min-width: 34px; padding: 0 8px; } }
@@ -281,3 +281,18 @@ body.team-mode #flashes { bottom: 108px; }
 #team .cx .seg, #team .cx .cx-l { margin-bottom: 14px; } #team .cx .ln { flex-wrap: wrap; } #team .cx .ln > div { flex: 1 1 200px; min-width: 0; } #team .cx textarea[name=code] { font: 12.5px/1.5 ui-monospace, monospace; word-break: break-all; }
 #team .cx-s { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font: 500 13px var(--u-font); color: var(--u-dim); } #team .cx-s i { width: 8px; height: 8px; border-radius: 50%; background: var(--u-line); } #team .cx-s.on i { background: #5fc98a; }
 #team .cx-f .fc { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 4px 3px 10px; border-radius: 9px; border: 1px solid var(--u-line); font: 13px var(--u-font); overflow-wrap: anywhere; }
+
+/* Alles stumm: immer oben rechts, in jeder Ansicht. Stumm ist nicht zu übersehen */
+#bar button#btn-mute, body.light.team-mode #bar button#btn-mute { background: var(--u-btn); color: var(--u-ink); box-shadow: var(--u-edge); white-space: nowrap; flex: none; }
+#bar button#btn-mute.on, body.light.team-mode #bar button#btn-mute.on { background: #b3364a; color: #fff; box-shadow: none; padding: 0 12px; } #bar button#btn-mute.on:hover, body.light.team-mode #bar button#btn-mute.on:hover { background: #c4405a; color: #fff; }
+#bar button#btn-mute.on .lbl { display: inline !important; }
+/* Stufen der Leiste, gemessen in renderer.js: 1 Beschriftungen, 2 Balken der Limits, 3 Schriftzug, 4 Limits und enge Reiter, 5 enge Abstände, 6 ohne Zeichen; kein Knopf und kein Hinweis verschwindet. „Stumm“ behält sein Wort bis zuletzt */
+#bar > :not(.spacer, #help) { flex-shrink: 0; } #bar .spacer { min-width: 0; }
+#bar:is([data-fit="1"], [data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) button:not(.view-switch *, #btn-mute.on, #btn-tidy) .lbl { display: none; } #bar:is([data-fit="1"], [data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) button:not(.view-switch *, #btn-mute.on, #btn-tidy) { min-width: 34px; padding: 0 8px; } #bar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) #btn-tidy .lbl { display: none; } #bar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) #btn-tidy { min-width: 34px; padding: 0 8px; }
+#bar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) :is(#ai-summary, .prov .meter .m-r) { display: none; } #bar:is([data-fit="2"], [data-fit="3"]) .prov .meter { grid-template-columns: auto 40px 32px; }
+#bar:is([data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) .brand { font-size: 0 !important; margin-right: 0 !important; } #bar:is([data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) .brand b { display: none; } #bar[data-fit="3"] .prov.inactive { display: none; }
+#bar:is([data-fit="4"], [data-fit="5"], [data-fit="6"]) #limits { display: none; } #bar:is([data-fit="4"], [data-fit="5"], [data-fit="6"]) .view-switch button { padding: 0 9px !important; }
+#bar:is([data-fit="5"], [data-fit="6"]) { gap: 3px; padding: 0 8px; } #bar:is([data-fit="5"], [data-fit="6"]) .g { padding-left: 3px; margin-left: 0; gap: 0; } #bar:is([data-fit="5"], [data-fit="6"]) .view-switch { margin-right: 2px; }
+#bar[data-fit="6"] .brand { display: none; } #bar[data-fit="6"] .view-switch button { padding: 0 6px !important; } #bar[data-fit="6"] button:not(.view-switch *, #btn-mute.on) { min-width: 28px; width: 28px; padding: 0; } #bar[data-fit="6"] button#btn-mute.on { padding: 0 8px; gap: 5px; }
+#waiting { white-space: nowrap; } #bar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) .w-t { display: none; }
+#bar .prov .m-r { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

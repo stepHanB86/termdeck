@@ -233,6 +233,10 @@ The first start opens with six short steps in which you try things yourself: giv
 allow a message. The last step shows what is already set up on your computer (AI, voice input, voices) and lets you fix the
 rest. You can skip it, and replay it any time from the help menu.
 
+### Mute everything
+
+The button at the top right silences all agents and the command centre at once, even in the middle of a sentence, in every view. It turns red and says "Alle stumm" while muted. **Ctrl+Shift+M** (⇧⌘M on a Mac) does the same, and so does saying "alle stumm schalten" or "Ton wieder an". What would have been spoken stays readable in the conversations and is not read out later.
+
 ### Agents giving work to each other
 
 Ask an agent to give a colleague a task and it ends its answer with a line `AUFTRAG AN Name: the task`. TermDeck delivers it and wakes the colleague if asleep. This only works out of an order you gave yourself, goes one step at most, and is not available to agents that read mail or messages from outside. Claude sessions carry the agent's name, so the list of sessions shows people instead of topics.

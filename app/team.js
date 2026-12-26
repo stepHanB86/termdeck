@@ -440,15 +440,13 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
     const a = T.sel && agent(T.sel), mode = a ? 'agent:' + a.key : 'z';
     if (E.side._mode !== mode) {
       E.side._mode = mode;
-      E.side.innerHTML = a ? '<div class="sd-head"></div><nav class="sa-tabs"><div class="t-row_"><button data-a="sa-tab" data-t="">Gespräch</button><button data-a="sa-tab" data-t="details">Details</button></div></nav><div class="sd-body sa-body"><div class="sa-top"></div><div class="tlog" tabindex="0"></div><button class="to-end" data-a="to-end" hidden>' + ic('down') + 'Zum neuesten</button><div class="sa-rest"></div><div class="sa-ask"></div></div><form class="sd-compose"></form>' : `<nav class="sd-tabs"><div class="z-head"><b></b><em></em><button class="sd-voice sd-voices" data-a="voices" title="Stimmen verteilen">${ic('voice')}</button><button class="sd-voice" data-a="voice"></button><button data-a="z-more" title="Mehr">${ic('more')}</button>${sideBtn()}</div><div class="t-row_">${[['zentrale', 'Chat'], ['aufgaben', 'Aufgaben'], ['wissen', 'Wissen'], ['server', 'Server'], ['verlauf', 'Verlauf']].map(([k, n]) => `<button data-a="tab" data-tab="${k}">${n}${k === 'wissen' ? '<i class="k-dot" hidden></i>' : ''}</button>`).join('')}</div></nav><div class="sd-body tab-${T.tab}"></div>`;
+      E.side.innerHTML = a ? '<div class="sd-head"></div><nav class="sa-tabs"><div class="t-row_"><button data-a="sa-tab" data-t="">Gespräch</button><button data-a="sa-tab" data-t="details">Details</button></div></nav><div class="sd-body sa-body"><div class="sa-top"></div><div class="tlog" tabindex="0"></div><button class="to-end" data-a="to-end" hidden>' + ic('down') + 'Zum neuesten</button><div class="sa-rest"></div><div class="sa-ask"></div></div><form class="sd-compose"></form>' : `<nav class="sd-tabs"><div class="z-head"><b></b><em></em><button class="sd-voice sd-voices" data-a="voices" title="Stimmen verteilen">${ic('voice')}</button><button data-a="z-more" title="Mehr">${ic('more')}</button>${sideBtn()}</div><div class="t-row_">${[['zentrale', 'Chat'], ['aufgaben', 'Aufgaben'], ['wissen', 'Wissen'], ['server', 'Server'], ['verlauf', 'Verlauf']].map(([k, n]) => `<button data-a="tab" data-tab="${k}">${n}${k === 'wissen' ? '<i class="k-dot" hidden></i>' : ''}</button>`).join('')}</div></nav><div class="sd-body tab-${T.tab}"></div>`;
       glide($('.t-row_', E.side)); if (a) composer(a);
     }
     let body = $('.sd-body', E.side);
     if (a) return sideAgent(a, body);
     if (E.side._tab !== T.tab || !body._tab) { E.side._tab = T.tab; const n = Object.assign(document.createElement('div'), { className: `sd-body tab-${T.tab}`, _tab: true }); body.replaceWith(n); body = n; for (const b of E.side.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === T.tab); }
     put($('.z-head b', E.side), esc(zn() || 'Zentrale')); put($('.z-head em', E.side), restText());
-    const on = T.state.settings.announce, vb = $('[data-a=voice]', E.side);
-    if (put(vb, ic(on ? 'vol' : 'mute'))) { vb.title = on ? 'Stimme ist an: Meldungen und Antworten werden vorgelesen' : 'Stimme ist aus'; vb.classList.toggle('on', on); }
     const kd = $('.k-dot', E.side); if (kd) kd.hidden = !T.state.know?.ideas;
     if (T.tab === 'zentrale') sideChat(body); else if (T.tab === 'aufgaben') sideTasks(body); else if (T.tab === 'server') sideServers(body); else if (T.tab === 'wissen') sideKnow(body); else sideLog(body);
   }
@@ -780,7 +778,7 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
     if (!text && other && T.steps && TeamIntent.parse(other, { agents: [], depts: [], pending: waits() || true, name: zn() })?.kind === 'yes') { if (!T.guestOk(T.steps)) return flash('Bestätigen kannst nur du selbst.'); T.chat.push({ who: 'me', text: '', other, t: Date.now() }); const t = await runSteps(); if (spoken) V.speak(t); return; }
     if (!files.length && text && !other) resend(TeamIntent.unname(text, zn()));
     const it = !files.length && text && TeamIntent.parse(text, { agents: T.state?.agents || [], depts: T.state?.depts || [], pending: waits(), name: zn() });
-    if (it && (!other || it.kind === 'yes' || it.kind === 'no' || it.kind === 'quiet')) {
+    if (it && (!other || it.kind === 'yes' || it.kind === 'no' || it.kind === 'quiet' || it.kind === 'mute')) {
       const a = it.key && agent(it.key), say = (t) => { if (far) far.said = t; if (spoken) V.speak(t); };
       if (far && it.kind === 'yes' && T.steps) { if (far.sig !== sigOf(T.steps)) { T.chat.push({ who: 'me', text, t: Date.now() }, { who: 'z', text: 'Inzwischen liegt ein anderer Vorschlag vor. Bitte sieh ihn dir an und bestätige ihn dann.', t: Date.now() }); return drawSide(); } if (!far.fresh && T.steps.some(graveStep)) return { verify: true }; }
       if (far && ['show', 'tasks', 'flows'].includes(it.kind)) return { go: it.kind === 'show' ? { key: it.key } : { tab: 'aufgaben' } };
@@ -788,6 +786,7 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
       if (it.kind === 'yes') { T.chat.push({ who: 'me', text, t: Date.now() }); return say(await runSteps()); }
       if (it.kind === 'no') { T.steps = null; T.chat.push({ who: 'me', text, t: Date.now() }, { who: 'z', text: 'Gut, dann nicht.', t: Date.now() }); drawSide(); return say('Gut, dann nicht.'); }
       if (it.kind === 'quiet') { V.hush(); return; }
+      if (it.kind === 'mute') { if (other) return; await mute(it.on); return void flash(it.on ? 'Alle sind stumm.' : 'Die Stimmen sind wieder an.'); }
       if (it.kind === 'undo') { T.chat.push({ who: 'me', text, t: Date.now() }); const t = undoAll ? await undoAll() : 'Gerade gibt es nichts zurückzunehmen.'; if (t === 'Gerade gibt es nichts zurückzunehmen.') { T.chat.push({ who: 'z', text: t, t: Date.now() }); drawSide(); } return say(t); }
       if (it.kind === 'needs') { const ws = waitsNow(), t = ws.length ? ws.map((x) => `${x.name} ${x.perm ? 'bittet um Erlaubnis' : 'fragt'}: ${cut(x.text, 220)}`).join(' ') : 'Niemand wartet auf dich.'; T.chat.push({ who: 'me', text, t: Date.now() }, { who: 'z', text: t, t: Date.now() }); drawSide(); if (spoken) V.speak(t, ws.length ? { then: 'listen' } : {}); return; }
       if (it.kind === 'tiles') return show(false);
@@ -1468,7 +1467,6 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
       case 'tab': T.filter = 'filter' in d ? d.filter || null : T.filter; T.tab = d.tab; T.peek = true; if (T.tab === 'aufgaben') loadMeeting(); return select(null);
       case 'brief': return ask('Gib mir den Lagebericht: Wer braucht mich, was ist fertig, was läuft, und was sollte ich als Nächstes angehen?', T.state.settings.announce && V.can);
       case 'quick': return ask(b.textContent);
-      case 'voice': V.hush(); return call('settings', { patch: { announce: !T.state.settings.announce } });
       case 'hire': return hireDialog(d.dept);
       case 'dept': return deptDialog(d.id);
       case 'dept-new': return deptDialog(null);
@@ -1728,7 +1726,7 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
   // Kurzbericht anhören; ein zweiter Klick hält ihn an
   async function hear(key) {
     if (V.who === key) return V.hush(); if (T.brief) return;
-    if (V.silent()) return flash('Während der Meeting-Aufnahme bleibt TermDeck stumm, sonst landet die Stimme im Protokoll.');
+    if (V.silent()) return flash(V.why());
     T.brief = key; draw(); const r = await call('brief', { key }); T.brief = null; draw();
     if (r.ok) V.speak(r.text, { force: true, voice: r.voice, who: key });
   }
@@ -1854,7 +1852,7 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
       root.classList.toggle('says', says); if (says && !note) put(E.cmdState, `<button type="button" class="now-says" data-a="hush" title="Alle Ansagen stoppen" style="--c:${sp ? aColor(sp) : 'light-dark(#045a4d, #7fe3cd)'}">${EQ}<span>${esc(nm)} spricht</span><b>${ic('stop')}Stopp</b></button>`); else if ($('.now-says', E.cmdState)) put(E.cmdState, esc(note)); put($('.orb-ic', root), ic(icon)); { const em = $('.z-head em', E.side); if (em && T.state) put(em, restText()); }
     };
     const setMode = (m, n = '') => { mode = m; note = n; root.dataset.voice = m; stateLine(); E.cmdState.textContent = n || { listen: 'Ich höre zu …', hear: 'Verstehe …', think: `${die()} denkt nach …`, speak: '' }[m] || ''; orbKick(); };
-    const silent = () => !!meetState?.recording && !T.meet?.hear; // laufende Meeting-Aufnahme: zuhören ja, sprechen nein (es käme ins Protokoll)
+    const off = () => T.state?.settings.announce === false, why = () => (off() ? 'TermDeck ist stumm geschaltet. Der Knopf „Alle stumm“ oben schaltet die Stimmen wieder ein.' : 'Während der Meeting-Aufnahme bleibt TermDeck stumm, sonst landet die Stimme im Protokoll.'), silent = () => off() || (!!meetState?.recording && !T.meet?.hear); // laufende Meeting-Aufnahme: zuhören ja, sprechen nein (es käme ins Protokoll)
     const muted = () => silent() || !!rec || !!voiceStarting || !!L?.field || dictBusy > 0;
     const setWho = (k) => { if (api.who === k) return; api.who = k; tint = k ? aColor(agent(k)) : null; root.classList.toggle('one-says', !!k); stateLine(); draw(); };
     deck.onLoopLevel((v) => { if (!L?.loop) return; L.lv = Math.max(L.lv * 0.82, Math.min(1, v * 3)); if (v > 0.02) { L.lvoiced += 80; L.last = performance.now(); } });
@@ -2007,10 +2005,10 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
       mode: setMode, active: () => !!L || !!starting || mode === 'speak' || mode === 'hear', hush() { if (mode === 'hear') { hg++; setMode('idle'); } hush(true); },
       dictating: (key) => !!L?.field && L.key === key, dictSend(key) { if (L?.field && L.key === key) { L.send = true; end(true); } },
       talk() { if (L) return end(true); if (starting) { starting.cancel = true; return; } if (T.busy) return flash(`${die()} antwortet gerade noch.`); conv = true; listen({ onDone: (t, other) => ask(t, true, { other }) }); },
-      silent, may: () => api.can && !silent() && T.state?.settings.announce !== false, can_: () => api.can && !muted() && T.state?.settings.announce !== false, again: () => follow('listen')?.(),
+      silent, why, may: () => api.can && !silent() && T.state?.settings.announce !== false, can_: () => api.can && !muted() && T.state?.settings.announce !== false, again: () => follow('listen')?.(),
       _play(w) { queue.push({ wav: Promise.resolve(w) }); pump(); }, // Prüfstand
-      async sample(id) { if (silent()) return flash('Während der Meeting-Aufnahme bleibt TermDeck stumm.'); const w = await deck.saySample(id || T.state.settings.voice); if (!w) return flash('Zu dieser Stimme gibt es keine Hörprobe.'); hush(); queue.push({ wav: Promise.resolve(w), probe: true, o: {} }); pump(); },
-      play(w) { if (silent()) return; hush(); queue.push({ wav: Promise.resolve(w), probe: true, o: {} }); pump(); },
+      async sample(id) { if (silent()) return flash(why()); const w = await deck.saySample(id || T.state.settings.voice); if (!w) return flash('Zu dieser Stimme gibt es keine Hörprobe.'); hush(); queue.push({ wav: Promise.resolve(w), probe: true, o: {} }); pump(); },
+      play(w) { if (silent()) return flash(why()); hush(); queue.push({ wav: Promise.resolve(w), probe: true, o: {} }); pump(); },
       finish() { if (L?.hold) end(true); else if (starting) starting.cancel = true; },
       dictate(ta, b) {
         if (L) return end(true); if (starting) { starting.cancel = true; return; } b?.classList.add('on'); conv = false; const key = ta.closest('.sd-compose') ? T.sel : null;
@@ -2088,7 +2086,12 @@ let t = 20, amp = 0, lastF = 0, onF = 0; const spec = new Uint8Array(64), st = {
       act: async (k) => { if (k === 'fish') return fishDialog(); if (k === 'ki') return linksDialog(); if (k === 'hear') { const l = T.state.voices.filter((v) => !v.group); return V.sample((l.length ? l : T.state.voices)[Math.floor(Math.random() * (l.length || T.state.voices.length))].id); } if (k === 'mic') { const x = await deck.team('links'), id = await newTerminal({ cmd: ` sh '${x.hear.dir.replaceAll("'", "'\\''")}/install-voice.sh'` }); openTerm(panes.get(id)?.ptyId); } } });
   }
   const welcome = () => { if (T.state?.first && !T.met) { T.met = true; show(true); if (localStorage.getItem('termdeck.einfuehrung')) startDialog(); else tour().catch((e) => { console.error('Einführung', e); Tour.close(); startDialog(); }); } };
-  deck.onTeam((s) => { T.state = s; $('form.cx', E.modal)?._fresh(); draw(); V.repaint(); welcome(); }); syncMeet();
+  // Stummschaltung für alles: gilt sofort, auch mitten im Satz. Was gesagt worden wäre, steht im Gespräch und wird später nicht nachgeholt
+  const bMute = document.getElementById('btn-mute'), isMute = () => T.state?.settings.announce === false;
+  function paintMute() { if (!bMute || !T.state) return; const m = isMute(); if (bMute._m === m) return; bMute._m = m; bMute.classList.toggle('on', m); bMute.setAttribute('aria-pressed', m); $('.lbl', bMute).textContent = m ? 'Alle stumm' : 'Alle stumm schalten'; bMute.title = m ? 'Niemand spricht. Klick: wieder sprechen lassen (Strg+Shift+M)' : 'Alle Agenten und die Zentrale stumm schalten (Strg+Shift+M)'; $('.ico', bMute)?.remove(); bMute.insertAdjacentHTML('afterbegin', ico(m ? 'mute' : 'vol')); }
+  async function mute(on = !isMute()) { if (!T.state) return; T.state.settings.announce = !on; if (on) V.hush(true); paintMute(); const r = await call('settings', { patch: { announce: !on } }); return r; }
+  window.teamUi.mute = mute; if (bMute) bMute.onclick = () => mute();
+  deck.onTeam((s) => { T.state = s; paintMute(); $('form.cx', E.modal)?._fresh(); draw(); V.repaint(); welcome(); }); syncMeet();
   const quietHere = (k) => T.meet.hear && !T.meet.keys.has(k); // Hört das Meeting mit, melden sich nur die dort Beauftragten laut
   // Der Telefonassistent meldet sich zurück, eine Kraft legt einen Entwurf vor
   T.drafts = []; const loadDrafts = () => deck.phoneDo({ do: 'drafts' }).then((r) => { if (r?.list) { T.drafts = r.list; draw(); drawSide(); } }, () => {}); setTimeout(loadDrafts, 1500);
@@ -2146,7 +2149,7 @@ let t = 20, amp = 0, lastF = 0, onF = 0; const spec = new Uint8Array(64), st = {
   deck.onTeamOpen((key) => { show(true); select(key); });
   setInterval(() => { if (!isOn() || document.hidden) return; tickTimes(); syncMeet(); if (T.tab === 'verlauf' && !T.sel && T.log !== 'berichte' && Date.now() % 2000 < 1000) (T.log ? loadSteps : loadRuns)(); }, 1000);
   (async () => {
-    T.state = await deck.team('state'); T.chat = (await deck.zentraleHistory()).map((h) => ({ who: h.who, text: h.text, t: h.t }));
+    T.state = await deck.team('state'); paintMute(); T.chat = (await deck.zentraleHistory()).map((h) => ({ who: h.who, text: h.text, t: h.t }));
     if (localStorage.getItem('termdeck.view') === 'team') show(true); else draw();
   })();
 })();
