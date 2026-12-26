@@ -32,6 +32,12 @@ assert.equal(pretty(['/usr/bin/tool', '--password=geheim', 'postgres://u:pw@h/db
   for (const t of ['helene@example.org', '/srv/Helene/a', 'Helene.pdf', 'Heleneke und Annehelene', 'Helene-Ordner', '@Helene']) assert.equal(same(t), 0, t); for (const t of ['Frau Helene rief an', 'Helene Beispiel hat bestellt', 'Sie heißt Juna und hieß früher Helene']) assert.equal(same(t), 1, t);
   assert.equal(same('Ein Rosa wie im Logo', 'Rosa', 'Eva'), 1); assert.equal(N('Anna Lena fragt Anna.', 'Anna', 'Eva', ['Anna Lena']).text, 'Anna Lena fragt Eva.');
 }
+{ // Protokoll: Vorgänge, leere Abläufe zählen nicht, Anrufe verschwinden mit allem, was daraus folgt
+  const f = require('path').join(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'termdeck-test-')), 'n.json'), b = require('../verlauf.js')({ file: f, nameOf: (k) => k || 'Leitung' }), eq = require('assert').deepEqual, kinds = () => b.runs().list.map((r) => r.items.map((x) => x.kind).join());
+  b.add({ kind: 'start', to: 'a', say: 'eins', t: Date.now() - 9 }); b.add({ kind: 'übergibt', from: 'a', to: 'b', say: 'x', t: Date.now() - 8 }); b.add({ kind: 'fertig', from: 'b', say: 'y', t: Date.now() - 7 }); eq(kinds(), ['start,übergibt,fertig']);
+  b.add({ kind: 'start', to: 'a', say: 'Runde', thread: 'ablauf-1', lazy: true }); eq(kinds().length, 1); b.add({ kind: 'telefon', to: 'c', say: 'Anruf', call: 'k1' }); b.add({ kind: 'fertig', from: 'c', say: 'Folge' }); eq(kinds()[0], 'telefon,fertig'); b.forget('k1'); eq(kinds().length, 1);
+  b.add({ kind: 'start', to: 'a', say: 'Runde', thread: 'ablauf-2', lazy: true }); b.add({ kind: 'fertig', from: 'a', say: 'Ergebnis' }); eq(kinds()[0], 'start,fertig'); eq(b.list().list.length, 1); b.flush(); require('fs').rmSync(require('path').dirname(f), { recursive: true });
+}
 console.log('Einzelprüfungen: alles in Ordnung');
 // Startbefehle: beim Fortsetzen nie den ersten Auftrag wiederholen, Modell und Rechte behalten
 { const G = require('../agents.js'), id = '01a2a58f-f81c-7c23-9e47-e0cf222f6f50';

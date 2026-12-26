@@ -267,6 +267,7 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
   const outsOf = (a) => (a.out?.length ? `<div class="c-out">${a.out.map((x) => { const u = awake(a) ? thumbOf(x) : ''; return `<button class="out k-${x.kind}${u ? ' pic' : ''}" data-a="out-open" data-id="${esc(x.id)}" title="${esc(x.name)} öffnen${x.path ? ', mit Umschalt den Ordner zeigen' : ''}">${u ? `<img src="${u}" alt="">` : ic(x.kind === 'web' ? 'web' : x.kind === 'ton' ? 'vol' : 'read')}<span>${esc(cut(x.name, 34))}</span></button>`; }).join('')}</div>` : '');
   // Ergebnis in einem Satz: der gesprochene Kurzbericht, sonst der Anfang der Antwort
   const outcome = (a) => (a.brief ? a.brief.replace(new RegExp(`^(?:Hier (?:ist|spricht)|Ich bin) ${a.name}[.,:!]?\\s*`, 'i'), '') : a.last).replace(/[*#`]/g, '').replace(/\s+/g, ' ').trim();
+  const EQ = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
   const hearBtn = (a) => `<button class="hear${T.brief === a.key ? ' load' : ''}" data-a="hear" data-key="${esc(a.key)}" title="Bericht von ${esc(a.name)} anhören" aria-label="Bericht von ${esc(a.name)} anhören">${ic('vol')}<span class="eq"><i></i><i></i><i></i><i></i></span></button>`;
   // Was läuft weiter, obwohl gerade niemand tippt: Befehle, Unteragenten, Server
   const bgText = (a) => { const u = a.subs.filter((x) => x.status === 'working').length, l = [a.cmds.length ? (a.cmds.length === 1 ? 'Ein Befehl' : `${a.cmds.length} Befehle`) : '', u ? (u === 1 ? 'ein Unteragent' : `${u} Unteragenten`) : ''].filter(Boolean); return l.length ? `Wartet auf ${l.join(' und ').replace(/^Ein B/, 'einen B').replace('ein U', 'einen U')} und macht dann weiter` : 'Ein Befehl läuft noch, danach geht es weiter'; };
@@ -286,7 +287,7 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
       : a.last || a.brief ? `<div class="c-act quiet">${ic('done')}<span>${esc(cut(outcome(a), 150))}</span></div>` : '';
     const td = a.todos ? `<div class="c-plan" title="${esc(a.todos.now || 'Plan')}"><span>${Array.from({ length: Math.min(a.todos.all, 16) }, (_, i) => `<i class="${i < Math.round((a.todos.done / a.todos.all) * Math.min(a.todos.all, 16)) ? 'on' : ''}"></i>`).join('')}</span><em>${a.todos.done} von ${a.todos.all}</em></div>` : '';
     const pg = a.prog && !a.todos ? `<div class="c-prog"><span><i style="width:${Math.max(2, Math.min(100, (a.prog.n / a.prog.m) * 100)).toFixed(1)}%"></i></span><em>${progText(a.prog)}</em></div>` : a.prog ? `<div class="c-prog"><em>${progText(a.prog)}</em></div>` : '';
-    put(c.card, `<span class="ava">${face(a, a.state)}${ring(a)}</span><div class="c-main"><div class="c-top"><b>${esc(a.name)}</b><span class="c-duty"${a.duty ? ` title="${esc(a.duty)}"` : ''}>${a.human ? esc(a.duty || 'Mensch') : esc(a.duty)}</span><span class="chip">${here(a) ? '' : 'extern · '}${stateText(a)}${a.state === 'working' || a.state === 'waiting' || a.state === 'background' ? ' ' + since(a.state === 'background' ? Math.min(a.since, ...a.cmds.map((x) => x.start || a.since)) : a.since) : ''}</span>${a.ptyId && (a.state === 'working' || a.state === 'background') ? `<button class="halt-1" data-a="halt-one" data-key="${esc(a.key)}" title="${esc(a.name)} sofort anhalten" aria-label="${esc(a.name)} sofort anhalten">${ic('stop')}</button>` : ''}<button class="c-edit" data-a="agent-edit" data-key="${esc(a.key)}" title="${esc(a.name)} bearbeiten" aria-label="${esc(a.name)} bearbeiten">${ic('pen')}</button>${a.hasReport ? hearBtn(a) : ''}</div>${respRow(a)}${a.fresh ? '' : `<div class="c-title"${a.human ? '' : ` data-l="${['working', 'waiting', 'background'].includes(a.state) ? 'Aktuell' : 'Zuletzt'}"`}>${esc(a.title)}</div>`}${act}${pg}${td}${outsOf(a)}</div>`);
+    put(c.card, `<span class="ava">${face(a, a.state)}${ring(a)}</span><div class="c-main"><div class="c-top"><b>${esc(a.name)}</b><span class="c-duty"${a.duty ? ` title="${esc(a.duty)}"` : ''}>${a.human ? esc(a.duty || 'Mensch') : esc(a.duty)}</span><span class="chip">${V.who === a.key ? `${EQ}Spricht` : `${here(a) ? '' : 'extern · '}${stateText(a)}`}${V.who === a.key ? '' : a.state === 'working' || a.state === 'waiting' || a.state === 'background' ? ' ' + since(a.state === 'background' ? Math.min(a.since, ...a.cmds.map((x) => x.start || a.since)) : a.since) : ''}</span>${a.ptyId && (a.state === 'working' || a.state === 'background') ? `<button class="halt-1" data-a="halt-one" data-key="${esc(a.key)}" title="${esc(a.name)} sofort anhalten" aria-label="${esc(a.name)} sofort anhalten">${ic('stop')}</button>` : ''}<button class="c-edit" data-a="agent-edit" data-key="${esc(a.key)}" title="${esc(a.name)} bearbeiten" aria-label="${esc(a.name)} bearbeiten">${ic('pen')}</button>${a.hasReport ? hearBtn(a) : ''}</div>${respRow(a)}${a.fresh ? '' : `<div class="c-title"${a.human ? '' : ` data-l="${['working', 'waiting', 'background'].includes(a.state) ? 'Aktuell' : 'Zuletzt'}"`}>${esc(a.title)}</div>`}${act}${pg}${td}${outsOf(a)}</div>`);
     const srv = a.servers.slice(0, 3).map((s) => `<button class="sub srv" data-a="srv" data-key="${esc(a.key)}" title="${esc(s.cmd)}">${ic('server')}<span><b>${esc(s.label)} :${s.port}</b><em>${since(s.start, 'läuft ')}${s.lan ? ' · im Netzwerk erreichbar' : ''}</em></span></button>`).join('') + (a.servers.length > 3 ? `<button class="sub more" data-a="srv" data-key="${esc(a.key)}">und ${a.servers.length - 3} weitere Server</button>` : '');
     const run = a.subs, more = run.length > 4 ? run.length - 4 : 0;
     put(c.subs, run.slice(0, 4).map((x) => `<button class="sub s-${x.status}" data-a="sub" data-key="${esc(a.key)}" data-sub="${esc(x.id)}"><i class="s-dot"></i><span><b>${esc(x.title)}</b><em>${x.status === 'working' ? esc(cut(x.activity?.text || 'arbeitet', 70)) : x.status === 'done' ? (x.end - x.start > 1500 ? `fertig nach ${dur(x.end - x.start)}` : 'fertig') : 'beendet'}</em></span></button>`).join('') + (more ? `<button class="sub more" data-a="sel" data-key="${esc(a.key)}">und ${more} weitere</button>` : '') + a.cmds.slice(-3).map((x) => cmdRow(a, x)).join('') + srv);
@@ -620,12 +621,13 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
   // --- Zentrale ---
   const hhmm = (t) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   // --- Nachrichten im Team: was Kräfte einander sagen, fragen und übergeben, einzeln und in der Reihenfolge, in der es passiert ist ---
-  const mailOld = [], mailFull = new Map(), mailOpen = new Set(), MK = { thema: 'Thema', fragt: 'fragt', antwortet: 'antwortet', 'übergibt': 'übergibt', telefon: 'vom Telefon', auftrag: 'gibt Auftrag', ende: 'Ende' };
+  const mailOld = [], mailFull = new Map(), mailOpen = new Set(), MK = { thema: 'Thema', fragt: 'fragt', antwortet: 'antwortet', 'übergibt': 'übergibt', telefon: 'vom Telefon', auftrag: 'gibt Auftrag', ende: 'Ende', start: 'gibt Auftrag', fertig: 'ist fertig' };
   const mailList = () => { const l = T.state.mails?.list || [], ids = new Set(l.map((x) => x.id)); return [...mailOld.filter((x) => !ids.has(x.id)), ...l]; };
   function letter(x, prev) {
     const who = (k, n) => (k && agent(k) ? `<button class="ml-n" data-a="sel" data-key="${esc(k)}">${esc(n)}</button>` : `<b class="ml-n">${esc(n)}</b>`), full = mailFull.get(x.id), day = new Date(x.t).toDateString(), dayH = !prev || new Date(prev.t).toDateString() !== day ? `<div class="tl-day">${day === new Date().toDateString() ? 'Heute' : day === new Date(Date.now() - 864e5).toDateString() ? 'Gestern' : new Date(x.t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : '';
     if (x.kind === 'ende') return `${dayH}<p class="ml-end">Gespräch zwischen ${esc(x.names[0])} und ${esc(x.names[1])} beendet, ${hhmm(x.t)} Uhr${x.say ? `: ${esc(x.say)}` : ''}</p>`;
-    return `${dayH}<article class="ml${prev && prev.thread && prev.thread === x.thread ? ' on' : ''}" data-ml="${esc(x.id)}" style="--c:${aColor(agent(x.from) || {})}"><header>${x.kind === 'telefon' ? '<b class="ml-n">Telefon</b>' : who(x.from, x.names[0])}<i aria-label="an">→</i>${who(x.to, x.names[1])}${MK[x.kind] && x.kind !== 'telefon' ? `<em>${MK[x.kind]}</em>` : ''}<time>${hhmm(x.t)}</time></header><p>${esc(x.say)}</p>${x.more || x.text ? `<details class="ml-m"${mailOpen.has(x.id) ? ' open' : ''}><summary>Vollständiger Text</summary><div class="md">${x.text || full ? mdToHtml(x.text || full) : '<span class="thinking"><i></i><i></i><i></i></span>'}</div></details>` : ''}</article>`;
+    if (x.kind === 'hinweis') return `${dayH}<p class="ml-end">${hhmm(x.t)} Uhr: ${esc(x.say)}</p>`;
+    return `${dayH}<article class="ml${prev && prev.thread && prev.thread === x.thread ? ' on' : ''}" data-ml="${esc(x.id)}" style="--c:${aColor(agent(x.from) || {})}"><header>${x.kind === 'telefon' ? '<b class="ml-n">Telefon</b>' : x.by ? `<b class="ml-n">${esc(x.by)}</b>` : who(x.from, x.names[0])}${x.kind === 'fertig' ? '' : `<i aria-label="an">→</i>${who(x.to, x.names[1])}`}${MK[x.kind] && x.kind !== 'telefon' ? `<em>${MK[x.kind]}</em>` : ''}<time>${hhmm(x.t)}</time></header><p>${esc(x.say)}</p>${x.more || x.text ? `<details class="ml-m"${mailOpen.has(x.id) ? ' open' : ''}><summary>Vollständiger Text</summary><div class="md">${x.text || full ? mdToHtml(x.text || full) : '<span class="thinking"><i></i><i></i><i></i></span>'}</div></details>` : ''}</article>`;
   }
   root.addEventListener('toggle', async (e) => { const d = e.target, id = d.classList?.contains('ml-m') && d.closest('[data-ml]')?.dataset.ml; if (!id) return; mailOpen[d.open ? 'add' : 'delete'](id); if (!d.open || mailFull.has(id) || mailOld.some((x) => x.id === id && x.text)) return; const r = await call('mail', { id }); if (r?.item) { mailFull.set(id, r.item.text || r.item.say); if (mailFull.size > 200) mailFull.delete(mailFull.keys().next().value); drawSide(); } }, true);
   async function olderMails() { const l = mailList(), from = +localStorage.getItem('termdeck.dlgFrom') || 0; if (!T.mailAll && l.some((x) => x.t <= from)) { T.mailAll = true; return drawSide(); } T.mailAll = true; const r = await call('mails', { before: l[0]?.t || Date.now(), n: 60 }); if (!r?.list) return; mailOld.unshift(...r.list); T.mailMore = !!r.more; const b = $('.sd-body', E.side), h0 = b?.scrollHeight || 0, t0 = b?.scrollTop || 0; drawSide(); if (b) b.scrollTop = t0 + b.scrollHeight - h0; }
@@ -899,14 +901,38 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
   }
   async function halt() { const r = await call('halt-all'); if (!r.ok) return r.error; const t = r.n ? `${r.names.join(', ')} ${r.n === 1 ? 'hält' : 'halten'} an.` : 'Es hat gerade niemand gearbeitet. Neue Aufträge warten jetzt.'; flash(t); return t; }
   // Was hat wer wann gemacht: alle Arbeitsschritte in einer Liste, laufend aktualisiert
-  async function loadSteps() { T.steps_ = (await deck.team('steps', { key: T.stWho || null })).list; if (T.tab === 'verlauf' && T.log !== 'berichte' && !T.sel) drawSide(); }
+  async function loadSteps() { T.steps_ = (await deck.team('steps', { key: T.stWho || null })).list; if (T.tab === 'verlauf' && T.log === 'schritte' && !T.sel) drawSide(); }
   function stepList(body) {
     const l = T.steps_, day = (t) => (new Date(t).toDateString() === new Date().toDateString() ? '' : new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ') + hhmm(t);
-    return `<select class="st-who" aria-label="Von wem">${['<option value="">Alle Kräfte</option>', ...T.state.agents.map((a) => `<option value="${esc(a.key)}"${T.stWho === a.key ? ' selected' : ''}>${esc(a.name)}</option>`)].join('')}</select>`
+    return whoPick()
       + (!l ? '<p class="quiet">Lade …</p>' : l.length ? `<ol class="steps">${l.map((e) => { const more = e.cmd || e.out || e.diff, on = T.stOpen === e.id; return `<li class="k-${e.k}${e.err ? ' err' : ''}${e.live ? ' live' : ''}" style="--c:${deptOf(e.dept)?.color || '#6b7089'}"><button data-a="${more ? 'st-open' : 'sel'}" data-id="${esc(e.id)}" data-key="${esc(e.key)}"><em>${day(e.t)}</em>${ic(e.icon)}<span><b>${esc(e.name)}</b> ${e.k === 'prompt' ? 'bekommt den Auftrag: ' : ''}${esc(e.text)}</span></button>${on ? `<pre>${esc([e.cmd && '$ ' + e.cmd, e.diff, e.out].filter(Boolean).join('\n'))}</pre><button class="lnk" data-a="sel" data-key="${esc(e.key)}">Ganze Mitschrift von ${esc(e.name)}</button>` : ''}</li>`; }).join('')}</ol>` : '<p class="quiet">Noch keine Arbeitsschritte.</p>');
   }
+  // Protokoll: ein Vorgang vom Auftrag über Rückfragen und Übergaben bis zum Ergebnis, jederzeit nachlesbar
+  const runOpen = new Set();
+  async function loadRuns() { const q = T.runQ || '', k = T.stWho || null, r = await call('runs', { key: k, q, n: T.runN || 30 }); if (!r?.list || q !== (T.runQ || '') || k !== (T.stWho || null)) return; if (!T.runs && r.list[0]) runOpen.add(r.list[0].id); T.runs = r; if (T.tab === 'verlauf' && T.log === undefined && !T.sel) drawSide(); }
+  function runList() {
+    const R = T.runs; if (!R) return '<p class="quiet">Lade …</p>'; if (!R.list.length) return `<p class="quiet">${T.runQ || T.stWho ? 'Dazu gibt es keinen Eintrag.' : 'Noch nichts passiert. Sobald du einen Auftrag gibst, steht hier alles dazu.'}</p>`;
+    let day = ''; return R.list.map((r) => {
+      const last = r.items.at(-1), first = r.items[0], who = [...new Set(r.items.flatMap((x) => [x.from, x.to]).filter((k) => k && agent(k)))].map(agent), d = new Date(r.end).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }), head = d !== day ? `<div class="tl-day">${new Date(r.end).toDateString() === new Date().toDateString() ? 'Heute' : d}</div>` : ''; day = d;
+      const live = last.kind !== 'fertig' && last.kind !== 'ende' && who.some((a) => a.state === 'working' && a.key === (last.kind === 'hinweis' ? last.from : last.to || last.from)), st = live ? 'läuft' : last.kind === 'fertig' || last.kind === 'ende' ? 'fertig' : last.kind === 'hinweis' ? 'unterbrochen' : '';
+      const two = new Date(r.t).toDateString() !== new Date(r.end).toDateString(), span = `${two ? new Date(r.t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' : ''}${hhmm(r.t)}${hhmm(r.t) !== hhmm(r.end) || two ? ` bis ${hhmm(r.end)}` : ''} Uhr`;
+      return `${head}<details class="pr" data-run="${esc(r.id)}"${runOpen.has(r.id) ? ' open' : ''}><summary><span class="pr-f">${who.slice(0, 5).map((a) => face(a, a.state)).join('')}</span><b>${esc(cut(first.say, 130))}</b><em>${span} · ${esc([...new Set(r.items.flatMap((x) => [x.from && x.names[0], x.to && x.names[1]]).filter(Boolean))].join(', '))}${st ? ` · <i class="${live ? 'on' : ''}">${st}</i>` : ''}</em></summary>${runOpen.has(r.id) ? `<div class="pr-b">${r.n > r.items.length ? `<p class="quiet">Die letzten ${r.items.length} von ${r.n} Einträgen.</p>` : ''}${r.items.map((x, i) => letter(x, r.items[i - 1] || x)).join('')}<button class="lnk" data-a="run-copy" data-id="${esc(r.id)}">Protokoll kopieren</button></div>` : ''}</details>`;
+    }).join('') + (R.more ? '<button class="ml-old" data-a="run-more">Frühere Vorgänge anzeigen</button>' : '');
+  }
+  root.addEventListener('toggle', (e) => { const id = e.target.classList?.contains('pr') && e.target.dataset.run; if (!id || runOpen.has(id) === e.target.open) return; runOpen[e.target.open ? 'add' : 'delete'](id); drawSide(); }, true);
+  async function copyRun(id) {
+    const r = await call('run-text', { id }); if (!r?.items?.length) return; const t = r.items.map((x) => `${new Date(x.t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}  ${x.kind === 'hinweis' ? 'Hinweis' : x.kind === 'fertig' ? `${x.names[0]} ist fertig` : `${x.by || x.names[0]} an ${x.names[1]}${MK[x.kind] ? ` (${MK[x.kind]})` : ''}`}\n${x.text || x.say}`).join('\n\n');
+    try { await navigator.clipboard.writeText(t); flash('Protokoll ist kopiert.'); } catch { flash('Kopieren hat nicht geklappt.'); }
+  }
+  function sideRuns(body, tabs) {
+    if (!T.runs) loadRuns(); if (!$('.pr-list', body)) { put(body, `${tabs}<input class="pr-q" type="search" placeholder="Im Protokoll suchen" aria-label="Im Protokoll suchen"><div class="pr-w"></div><div class="pr-list"></div>`); const q = $('.pr-q', body); q.value = T.runQ || ''; let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { T.runQ = q.value.trim(); loadRuns(); }, 200); }; }
+    if (document.activeElement?.matches?.('.st-who')) return; if (put($('.pr-w', body), whoPick())) { const w = $('.st-who', body); w.onchange = () => { T.stWho = w.value; w.blur(); T.steps_ = null; loadRuns(); }; }
+    if (!selecting(body)) { const y = body.scrollTop; if (put($('.pr-list', body), runList())) body.scrollTop = y; }
+  }
+  const whoPick = () => `<select class="st-who" aria-label="Von wem">${['<option value="">Alle Kräfte</option>', ...T.state.agents.map((a) => `<option value="${esc(a.key)}"${T.stWho === a.key ? ' selected' : ''}>${esc(a.name)}</option>`)].join('')}</select>`;
   function sideLog(body) {
-    const tabs = `<div class="seg"><button data-a="log-tab" data-log="schritte" class="${T.log !== 'berichte' ? 'on' : ''}">Arbeitsschritte</button><button data-a="log-tab" data-log="berichte" class="${T.log === 'berichte' ? 'on' : ''}">Berichte und Ereignisse</button></div>`;
+    const tabs = `<div class="seg"><button data-a="log-tab" data-log="" class="${T.log ? '' : 'on'}">Protokoll</button><button data-a="log-tab" data-log="schritte" class="${T.log === 'schritte' ? 'on' : ''}">Schritte</button><button data-a="log-tab" data-log="berichte" class="${T.log === 'berichte' ? 'on' : ''}">Berichte</button></div>`;
+    if (!T.log) return sideRuns(body, tabs);
     if (T.log !== 'berichte') { if (!T.steps_) loadSteps(); if (selecting(body) || document.activeElement?.matches?.('.st-who')) return; const y = body.scrollTop; if (put(body, tabs + stepList(body))) { body.scrollTop = y; const w = $('.st-who', body); w.onchange = () => { T.stWho = w.value; w.blur(); loadSteps(); }; } return; }
     const s = T.state, day = (t) => (new Date(t).toDateString() === new Date().toDateString() ? hhmm(t) : new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + hhmm(t));
     const I = { done: 'done', wait: 'ask', handoff: 'give', sent: 'send', hire: 'plus', stop: 'stop', error: 'x', task: 'plan', move: 'home', server: 'server' };
@@ -1358,7 +1384,7 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
   window.teamUi = { _take: (f, k) => takeDialog(f, k),
     toggle: () => (termPane ? closeTerm() : show(!isOn())), ownsVoice: () => isOn() && !termPane, talk: () => V.talk(),
     afterRender() { if (!termPane) return; if (panes.has(termPane.id)) { $('.tt-body', E.term).replaceChildren(termPane.el); requestAnimationFrame(() => fitPane(termPane || {})); } else { termPane = null; E.term.hidden = true; } },
-    _T: T, ask, show, tour, drafts: () => (T.drafts || []).filter((d) => d.kind !== 'call'), draftDo: (a, id) => { const b = Object.assign(document.createElement('button'), { hidden: true }); b.dataset.a = a; b.dataset.id = id; root.append(b); b.click(); b.remove(); }, redraw: () => drawSide(), V: () => V,
+    _T: T, get _V() { return V; }, ask, show, tour, drafts: () => (T.drafts || []).filter((d) => d.kind !== 'call'), draftDo: (a, id) => { const b = Object.assign(document.createElement('button'), { hidden: true }); b.dataset.a = a; b.dataset.id = id; root.append(b); b.click(); b.remove(); }, redraw: () => drawSide(), V: () => V,
   };
 
   // ---------- Klicks ----------
@@ -1453,7 +1479,9 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
       case 'halt-cmd': return call('server-stop', { id: d.id }).then((r) => r.ok && flash('Befehl beendet'));
       case 'go-on': return call('go-on');
       case 'halt-one': return call('interrupt', { key: d.key }).then((r) => r.ok && flash(`${agent(d.key)?.name || ''} hält an`));
-      case 'log-tab': T.log = d.log; if (d.log === 'schritte') loadSteps(); E.know = null; return drawSide();
+      case 'run-more': T.runN = (T.runN || 30) + 30; return loadRuns();
+      case 'run-copy': return copyRun(d.id);
+      case 'log-tab': T.log = d.log || undefined; if (d.log === 'schritte') loadSteps(); if (!d.log) loadRuns(); E.know = null; return drawSide();
       case 'st-open': T.stOpen = T.stOpen === d.id ? null : d.id; return drawSide();
       case 'z-name': return zentraleDialog();
       case 'k-edit': T.kEdit = T.kEdit === d.id ? null : d.id; E.know = null; return drawSide();
@@ -1759,12 +1787,14 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
     const stateLine = () => {
       const p = T.state?.paused && mode === 'idle', who = api.who && agent(api.who)?.name;
       const [t, sub, icon] = p ? ['Alles angehalten', '', 'stop'] : { listen: L?.field ? ['Diktat', L.key ? `für ${agent(L.key)?.name || ''}` : 'ins Textfeld', 'mic'] : ['Hört zu', 'Einfach sprechen', 'mic'], hear: ['Versteht', '', 'mic'], think: ['Denkt nach', '', 'dots'], speak: [who ? `${who} spricht` : 'Spricht', 'Antippen unterbricht', 'vol'] }[mode] || ['Mikrofon aus', 'Antippen oder Leertaste', 'micoff'];
-      put($('.orb-st b', root), t); put($('.orb-st i', root), sub); put($('.orb-ic', root), ic(icon));
+      const says = mode === 'speak' && !p, sp = says && who && agent(api.who), nm = who || zn() || 'Zentrale';
+      put($('.orb-st b', root), sp ? `<span class="orb-who" style="--c:${aColor(sp)}">${face(sp, sp.state)}<span>${esc(t)}</span></span>` : esc(t)); put($('.orb-st i', root), esc(sub));
+      root.classList.toggle('says', says); if (says && !note) put(E.cmdState, `<span class="now-says" style="--c:${sp ? aColor(sp) : 'light-dark(#045a4d, #7fe3cd)'}">${EQ}${esc(nm)} spricht</span>`); else if ($('.now-says', E.cmdState)) put(E.cmdState, esc(note)); put($('.orb-ic', root), ic(icon));
     };
     const setMode = (m, n = '') => { mode = m; note = n; root.dataset.voice = m; stateLine(); E.cmdState.textContent = n || { listen: 'Ich höre zu …', hear: 'Verstehe …', think: `${die()} denkt nach …`, speak: '' }[m] || ''; orbKick(); };
     const silent = () => !!meetState?.recording && !T.meet?.hear; // laufende Meeting-Aufnahme: zuhören ja, sprechen nein (es käme ins Protokoll)
     const muted = () => silent() || !!rec || !!voiceStarting || !!L?.field || dictBusy > 0;
-    const setWho = (k) => { if (api.who === k) return; api.who = k; tint = k ? aColor(agent(k)) : null; stateLine(); draw(); };
+    const setWho = (k) => { if (api.who === k) return; api.who = k; tint = k ? aColor(agent(k)) : null; root.classList.toggle('one-says', !!k); stateLine(); draw(); };
     deck.onLoopLevel((v) => { if (!L?.loop) return; L.lv = Math.max(L.lv * 0.82, Math.min(1, v * 3)); if (v > 0.02) { L.lvoiced += 80; L.last = performance.now(); } });
 
     // Aufnahme mit automatischem Ende nach einer Sprechpause
@@ -1968,6 +1998,7 @@ let t = 20, amp = 0, lastF = 0, onF = 0; const spec = new Uint8Array(64), st = {
       if (mode === 'speak' && an) { an.getByteFrequencyData(spec); let s = 0; for (let i = 2; i < 40; i++) s += spec[i]; target = 0.14 + (s / 38 / 255) * 1.6; }
       amp += /* folgt der Stimme weich, nicht Silbe für Silbe */ (Math.min(1, target) - amp) * (1 - Math.exp(-dt * 3.2)); lit += ((mode === 'idle' && T.state?.paused ? 0.45 : 1) - lit) * 0.05;
       const m = mode === 'hear' ? 'think' : mode, ease = 1 - Math.exp(-dt * 2.6); for (const k in st) st[k] += ((k === m ? 1 : 0) - st[k]) * ease; onF += ((mode === 'idle' ? 0.13 : mode === 'think' || mode === 'hear' ? 0.74 + 0.26 * Math.sin(t * 2.4) : mode === 'speak' ? 0.62 + 0.55 * amp : 0.86 + 0.1 * Math.sin(t * 1.05)) - onF) * ease; // ein Atemzug dauert sechs Sekunden
+      { const s = api.who && cards.get(api.who)?.card; if (s) s.style.setProperty('--v', (reduced.matches ? 0.5 : amp).toFixed(2)); }
       const c = LIGHT[mode] || LIGHT.idle; for (let i = 0; i < 3; i++) K[i] += (c[i] - K[i]) * ease; t += dt;
       const calm = reduced.matches;
       if (SW) { const q = E.orb.getBoundingClientRect(), o = E.stage.getBoundingClientRect(), cv0 = E.canvas.getBoundingClientRect(); orb.paint({ low: E.scroll.getBoundingClientRect().bottom - o.top, t, dt, t0: now / 1000, x: q.left - o.left + q.width / 2, y: q.top - o.top + q.height / 2, calm, H: (E.orb.offsetWidth / 2) * (1 - 0.05 * Math.pow(1 - boot, 3)), amp, lit: lit * (0.2 + 0.8 * boot), on: onF, K, st, day: light() ? 1 : 0, ox: cv0.left - o.left, oy: cv0.top - o.top }); }
@@ -1975,7 +2006,7 @@ let t = 20, amp = 0, lastF = 0, onF = 0; const spec = new Uint8Array(64), st = {
       if (!reduced.matches || busy) raf = requestAnimationFrame(paint);
     }
     addEventListener('focus', orbKick); document.addEventListener('visibilitychange', orbKick);
-    api.repaint = orbKick; api.stateLine = stateLine; api._mode = setMode; api._level = (v) => { level = v; }; api._frames = (n, hold) => { let z = Math.max(lastF, performance.now()); held = false; for (let i = 0; i < n; i++) { cancelAnimationFrame(raf); paint(z += 33); } held = !!hold; }; // Prüfstand: unsichtbare Fenster zeichnen sonst kaum
+    api.repaint = orbKick; api.stateLine = stateLine; api._mode = setMode; api._who = (k) => { setMode(k ? 'speak' : 'idle'); setWho(k); }; api._level = (v) => { level = v; }; api._frames = (n, hold) => { let z = Math.max(lastF, performance.now()); held = false; for (let i = 0; i < n; i++) { cancelAnimationFrame(raf); paint(z += 33); } held = !!hold; }; // Prüfstand: unsichtbare Fenster zeichnen sonst kaum
     setMode('idle');
     return api;
   })();
@@ -2047,7 +2078,7 @@ let t = 20, amp = 0, lastF = 0, onF = 0; const spec = new Uint8Array(64), st = {
     else if (e.kind === 'wait') V.announce(e.why === 'permission prompt' ? `Hier ist ${e.name}. Ich brauche deine Erlaubnis: ${cut(e.text, 400)}` : `Hier ist ${e.name}. Ich brauche dich kurz. ${cut(e.text, 600)}`, { voice: a?.voice, who: e.key });
   });
   deck.onTeamOpen((key) => { show(true); select(key); });
-  setInterval(() => { if (!isOn() || document.hidden) return; tickTimes(); syncMeet(); if (T.tab === 'verlauf' && !T.sel && T.log !== 'berichte' && Date.now() % 2000 < 1000) loadSteps(); }, 1000);
+  setInterval(() => { if (!isOn() || document.hidden) return; tickTimes(); syncMeet(); if (T.tab === 'verlauf' && !T.sel && T.log !== 'berichte' && Date.now() % 2000 < 1000) (T.log ? loadSteps : loadRuns)(); }, 1000);
   (async () => {
     T.state = await deck.team('state'); T.chat = (await deck.zentraleHistory()).map((h) => ({ who: h.who, text: h.text, t: h.t }));
     if (localStorage.getItem('termdeck.view') === 'team') show(true); else draw();

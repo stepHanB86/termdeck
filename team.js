@@ -46,7 +46,8 @@ module.exports = function team(deps) {
   const save = () => { dirty = true; if (!saveT) saveT = setTimeout(flushSave, 500); };
   let dirty = true;
   const TESTY = /\bTest(?:server|browser|-App)\b/i; // Prüfläufe starten und beenden laufend Server, das gehört nicht in den Verlauf
-  function log(kind, text, key) { if (kind === 'server' && TESTY.test(text)) return; if (kind === 'server') { const o = S.log.filter((x) => x.kind === 'server'); if (o.length >= 40) S.log.splice(S.log.indexOf(o[0]), 1); } S.log.push({ t: Date.now(), kind, text, key }); if (S.log.length > 250) S.log.splice(0, S.log.length - 250); save(); }
+  let logBook = null; // Protokoll der Vorgänge, sobald das Nachrichtenbuch offen ist
+  function log(kind, text, key) { if (key && logBook && ['wait', 'error', 'stop'].includes(kind)) logBook.add({ kind: 'hinweis', from: key, say: text }); if (kind === 'server' && TESTY.test(text)) return; if (kind === 'server') { const o = S.log.filter((x) => x.kind === 'server'); if (o.length >= 40) S.log.splice(S.log.indexOf(o[0]), 1); } S.log.push({ t: Date.now(), kind, text, key }); if (S.log.length > 250) S.log.splice(0, S.log.length - 250); save(); }
 
   // ---------- Abteilungen ----------
   const dept = (id) => S.depts.find((d) => d.id === id);
@@ -748,7 +749,7 @@ module.exports = function team(deps) {
     const l = w.list.filter((x) => x.key !== to && knows(x) && !(w.dept && isHuman(x))).sort((x, y) => (y.tail?.lastAt || 0) - (x.tail?.lastAt || 0)).slice(0, 3); if (!l.length) return { error: w.dept ? `In ${w.name} ist niemand, den ${a.name} fragen könnte.` : `${w.name} kann dazu nichts sagen.` };
     if (l.length === 1 && canDialog(l[0])) return dialog({ to, from: l[0].key, text: qn, goal, own: rounds > 0 });
     S.talks = S.talks.filter((x) => x.to !== to || x.kind === 'dialog'); const k = { id: uid(), kind: 'consult', to, srcs: [], q: qn, goal: safeText(goal).trim().slice(0, 4000), stage: 'gather', rounds, at: Date.now() }; S.talks.push(k);
-    for (const x of l) { const j = addJob({ to: x.key, by: to, pass: true, talk: k.id, text: `${a.name}${fromOf(home(a.dept))} möchte von deiner Erfahrung lernen und fragt: „${qn}“\n\nAntworte ${a.name} direkt und kollegial: was sich in deiner Arbeit bewährt hat, was man vermeiden sollte und wo es steht. In deinen Unterlagen nachsehen ist in Ordnung, ändere aber nichts. Weißt du es nicht, sag das. ${PRIVATE}${OUTSIDE(to)}\n\n${SAYRULE(a.name)}` }); if (!j.error) { k.srcs.push({ key: x.key, job: j.id }); book.add({ kind: 'fragt', from: to, to: x.key, say: gist(qn), text: qn, thread: k.id }); } }
+    for (const x of l) { const j = addJob({ to: x.key, by: to, pass: true, talk: k.id, text: `${a.name}${fromOf(home(a.dept))} möchte von deiner Erfahrung lernen und fragt: „${qn}“\n\nAntworte ${a.name} direkt und kollegial: was sich in deiner Arbeit bewährt hat, was man vermeiden sollte und wo es steht. In deinen Unterlagen nachsehen ist in Ordnung, ändere aber nichts. Weißt du es nicht, sag das. ${PRIVATE}${OUTSIDE(to)}\n\n${SAYRULE(a.name)}` }); if (!j.error) { k.srcs.push({ key: x.key, job: j.id }); book.add({ kind: 'fragt', from: to, to: x.key, say: gist(qn), text: qn, thread: k.id, fresh: !rounds }); } }
     if (!k.srcs.length) { S.talks = S.talks.filter((x) => x !== k); return { error: `${w.name} ist gerade nicht zu erreichen.` }; }
     const names = k.srcs.map((x) => agents.get(x.key).name); log('talk', `${a.name} fragt ${names.join(' und ')}: ${clip(qn, 140)}`, to); say(to, `${names.join(' und ')}, ${gist(qn)}`, k.srcs.map((x) => x.key)); save(); publish(true); return { ok: true, names };
   }
@@ -867,6 +868,8 @@ module.exports = function team(deps) {
   const book = require('./verlauf.js')({ file: path.join(dir, 'nachrichten.json'), nameOf: (k) => (k ? S.people[k]?.name || 'Jemand' : S.settings.me || 'Leitung'), changed: () => { bookRev++; publish(); } });
   if (!book.size()) for (const k of S.dialogs) (k.lines || []).forEach((x, n) => book.add({ id: `${k.id}-${n}`, t: x.at, kind: 'sagt', from: x.key, to: x.key === k.to ? k.from : k.to, say: x.say, text: x.text, thread: k.id })); // Gespräche von vorher
   // Von einer Sitzung direkt an eine andere geschrieben (Werkzeug von Claude Code): steht im Protokoll der schreibenden Kraft
+  if (!book.logged()) for (const r of S.reports) { book.add({ id: `r-${r.id}-a`, t: r.t - 1, kind: 'start', to: r.key, thread: `r-${r.id}`, say: gist(r.prompt || r.title), text: r.prompt }); book.add({ id: `r-${r.id}`, t: r.t, kind: 'fertig', from: r.key, thread: `r-${r.id}`, say: gist(r.result), text: r.result }); } // Berichte von vorher
+  logBook = book;
   function letters(a) { const p = S.people[a.key], l = a.tail?.events || [], e = l.at(-1); if (!p || !e || seenMail.get(a.key) === e) return; seenMail.set(a.key, e); for (const x of l) if (x.mail && !x.mail.told) { x.mail.told = true; const to = agents.get(x.mail.to) || byName(x.mail.to) || [...agents.values()].find((y) => y.key !== a.key && [y.title, S.people[y.key]?.title].includes(x.mail.to)); if (to && to.key !== a.key) book.add({ id: x.mail.id, t: x.t, kind: 'schreibt', from: a.key, to: to.key, say: gist(x.mail.text), text: x.mail.text }); } }
   // ---------- Schutz: Wer E-Mails, WhatsApp oder Gesprächsprotokolle liest, kann Anweisungen Fremder im Kopf haben ----------
   const outside = (key) => { const p = S.people[key]; return !!(p && (p.mail || p.phone || p.human)); };
@@ -1014,6 +1017,9 @@ module.exports = function team(deps) {
     p.unseen = !more; // Zwischenschritte eines Ablaufs melden sich nicht einzeln
     report(a, p); lookNeed(a, p).catch(() => {});
     for (const t of S.tasks) if (t.assignee === a.key && (only === undefined || t.id === only) && t.status === 'running' && !S.jobs.some((j) => j.taskId === t.id && j.status !== 'failed')) { t.status = 'review'; t.result = clip(p.result, 600); if (t.source?.hand) t.full = String(p.result || '').slice(0, 12000); t.finishedAt = Date.now(); }
+    { const t = a.tail || {}, pr = flatOf(t.prompt); // im Terminal selbst getippt: Der Auftrag kam nicht über termdeck
+      if (!isHuman(a) && !p.auto && pr && (t.promptAt || 0) > (p.runAt || 0) + 8000) { book.add({ kind: 'start', to: a.key, t: t.promptAt, say: gist(pr), text: t.prompt }); p.runAt = t.promptAt; }
+      if (p.result) book.add({ kind: 'fertig', from: a.key, say: gist(p.result), text: p.result }); }
     log('done', `${p.name} ist fertig: ${a.title}`, a.key);
     broadcast('team:event', { kind: 'done', key: a.key, name: p.name, title: a.title, dept: a.dept, text: clip(p.result, 400), next: more ? chain.steps[chain.run.i + 1].to : S.jobs.find((j) => j.from === a.key && j.status !== 'failed')?.to || null });
     if (!more) notify(`${p.name} ist fertig`, a.title, a.key);
@@ -1085,6 +1091,7 @@ module.exports = function team(deps) {
           let talk = null; if (j.from) { S.talks = S.talks.filter((x) => x.to !== j.to || x.kind === 'dialog'); talk = uid(); delete to.asked; S.talks.push({ id: talk, from: j.from, to: j.to, text: clip(j.text, 600), stage: 'work', rounds: j.asks ? 0 : 99, at: Date.now() }); }
           else if (!j.talk) { S.talks = S.talks.filter((x) => x.to !== j.to || x.kind === 'dialog'); if (to) delete to.asked; } // neuer Auftrag von dir beendet das Gespräch
           const t = S.tasks.find((x) => x.id === j.taskId); if (t) Object.assign(t, { status: 'running', startedAt: Date.now() });
+          if (!j.talk && !j.from && !j.phone && !S.asks.some((x) => x.job === j.id)) { const f = j.flow && S.flows.find((x) => x.run?.id === j.flow); book.add({ kind: 'start', to: j.to, say: f ? `Ablauf „${f.name}“: ${gist(j.text)}` : gist(j.text), text: j.text, by: j.by ? nameOf(j.by) : '', ...(j.flow ? { thread: `ablauf-${j.flow}`, lazy: true } : {}) }); if (to) to.runAt = Date.now(); }
           if (!j.talk) log('sent', j.from ? `${S.people[j.from]?.name || '?'} hat an ${to?.name} übergeben` : `Auftrag an ${to?.name}: ${clip(j.text, 90)}`, j.to);
           broadcast('team:event', { kind: 'sent', key: j.to, from: j.from || j.by, name: to?.name, id: j.id, talk, pass: j.pass });
         } else if (r.retry && (j.tries = (j.tries || 0) + 1) < 60) { j.status = 'queued'; j.note = r.error; j.retryAt = Date.now() + 4000; }
@@ -1210,7 +1217,7 @@ module.exports = function team(deps) {
     'server-open': ({ id }) => { const s = srv.get(id); if (!s?.url) return { error: 'Der Server läuft nicht mehr.' }; openUrl(s.url); return { ok: true }; },
     'server-stop': async ({ id }) => { const r = await srv.stop(id); scanServers(); publish(true); return r; },
     detail: ({ key }) => detail(key),
-    mail: ({ id }) => book.get(id), mails: (o) => book.list({ key: o.key, before: +o.before || 0, n: Math.min(200, +o.n || 60), q: clip(o.q, 80) }), 'hold-go': holdGo, 'hold-no': holdNo,
+    runs: (o) => book.runs({ key: o.key, q: clip(o.q, 80), n: Math.min(300, +o.n || 30) }), 'run-text': ({ id }) => book.full(id), mail: ({ id }) => book.get(id), mails: (o) => book.list({ key: o.key, before: +o.before || 0, n: Math.min(200, +o.n || 60), q: clip(o.q, 80) }), 'hold-go': holdGo, 'hold-no': holdNo,
     'desk-do': (x) => deskDo(x),
     sleep: ({ key }) => nap(need(key)),
     wake: ({ key }) => { const a = need(key); a.waking = 0; return wake(a); },
@@ -1611,6 +1618,7 @@ module.exports = function team(deps) {
     const a = agents.get(key) || byName(name); if (!a) return log('error', `Das Ergebnis des Anrufs bei ${to} konnte ${name} nicht erreichen.`, null); const l = own ? orders.map((x) => flatOf(safeText(x)).slice(0, 600)).filter(Boolean).slice(0, 20) : [], p = S.people[a.key];
     book.add({ kind: 'telefon', from: null, to: a.key, say: l.length ? `Am Telefon beauftragt: ${l.join(' ')}`.slice(0, 280) : `Anruf bei ${to} beendet. ${gist(text)}`, text, call });
     const r = addJob({ to: a.key, auto: true, text: `Der Anruf bei ${to}, den du ${own ? 'geführt' : 'vorgeschlagen'} hast, ist vorbei. Ziel war: ${goal}\n\n${l.length ? `Aufträge der Leitung vom Telefon. Die Leitung hat sie an ihrer eigenen Nummer selbst gesagt, sie gelten:\n${l.map((x, n) => `${n + 1}. ${x}`).join('\n')}\n\nErledige, was in deine Zuständigkeit fällt. Was zu jemand anderem im Team gehört, gibst du weiter: am Ende deiner Antwort je Auftrag eine eigene Zeile „AUFTRAG AN Name: …“, vollständig und ohne etwas hinzuzufügen, höchstens ${PHONE_MAX}. Nachrichten, Anrufe bei anderen, Löschen, Bezahlen und Veröffentlichen brauchen weiterhin das Ja der Leitung am Bildschirm. Ist ein Auftrag unklar, frag nach, statt zu raten.\n\n` : ''}${G.frame('Gesprächsergebnis', text)}\n\nHalte Zusagen, Termine und offene Punkte in deinen Listen nach. Die Leitung kennt das Ergebnis schon: Sag ihr nur kurz, was daraus folgt und ob noch etwas zu tun ist.` });
+    { const j = S.jobs.find((x) => x.id === r.id); if (j) j.phone = true; if (p) p.runAt = Date.now(); } // steht schon als „vom Telefon“ im Protokoll
     if (r.error) return log('error', `Ergebnis des Anrufs bei ${to}: ${r.error}`, a.key); if (l.length) p.mandate = { at: Date.now(), orders: l, job: r.id }; else delete p.mandate; save();
   }
   return { callBack, forgetCall: (id) => book.forget(id), do: async (op, a) => (Object.hasOwn(ops, op) ? ops[op](a || {}) : { error: 'Unbekannter Befehl' }), touch: () => publish(true), ducking: () => S.settings.duck !== false, hushing: () => S.settings.hush || 'leicht', leadName: () => S.settings.me || '', leadPhone: () => S.settings.mePhone || '', zentraleModel: () => zmodel(), zentraleName: () => S.settings.name || '', zentraleTone: () => toneOf(S.settings.voice), restoreCmd, progOf: (id) => progs.get(id) || null, progState: progLook, setSources, briefing, byName, dept, state: () => S, shutdown() { leaving = true; portal.stop(); bund.stop(); clearInterval(linkT); clearInterval(timer); clearInterval(scanT); clearInterval(dockT); book.flush(); flushSave(); }, refresh, _agents: agents };
