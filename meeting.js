@@ -38,7 +38,7 @@ const HALLUCINATION = /untertitel|amara\.org|zdf|swr|copyright|vielen dank für(
 module.exports = function setupMeetings(ctx) {
   const { ipcMain, baseDir, transcribe, voiceAvailable, broadcast, getLimits, mail, renderPdf, pickFolder } = ctx;
   const DIR = path.join(baseDir, 'meetings');
-  fs.mkdirSync(DIR, { recursive: true });
+  fs.mkdirSync(DIR, { recursive: true, mode: 0o700 }); try { fs.chmodSync(DIR, 0o700); } catch {} // Protokolle liest nur, wer an diesem Konto angemeldet ist
 
   const validId = (id) => typeof id === 'string' && /^\d{4}-\d{2}-\d{2}_\d{6}(-\d+)?$/.test(id);
   const mdir = (id) => path.join(DIR, id);

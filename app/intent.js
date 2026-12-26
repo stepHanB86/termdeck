@@ -176,6 +176,12 @@ const TeamIntent = (() => {
     if (['send', 'handover', 'consult', 'dialog', 'assign'].includes(s.op)) { if (risky(said)) return false; const who = [s.to, s.from, s.with].filter(Boolean).map((x) => findAgent(x, agents)); if (who.some((a) => a?.human) || (s.op !== 'consult' && who.some((a) => !a))) return false; }
     return true;
   }
+  // Passt der Schritt zu dem, was gesagt wurde? Genannt sein muss die Person oder ein Teil des Inhalts. Sonst könnte er aus einem fremden Text stammen
+  function tied(s, said, agents = []) {
+    const words = (t) => norm(t).split(' ').filter((w) => w.length > 3), have = norm(said).split(' ').filter(Boolean), near = (a, b) => a === b || (Math.min(a.length, b.length) > 4 && a.slice(0, 5) === b.slice(0, 5));
+    const names = [s.to, s.from, s.with, s.name, s.dept].filter((x) => typeof x === 'string' && x); if (names.some((n) => { const w = norm(n).split(' '); return w.some((x) => x.length > 1 && have.includes(x)) || (sound(n).length > 1 && have.some((h) => h.length > 2 && sound(h) === sound(n))); })) return true;
+    const own = words([s.text, s.title, s.goal, s.q].filter((x) => typeof x === 'string').join(' ')); if (!own.length) return true; const hit = own.filter((w) => have.some((h) => near(w, h))).length; return hit >= Math.min(3, Math.ceil(own.length / 4));
+  }
   // Hörfehler: Gelerntes ersetzen und Namen finden, die gleich klingen (Kölner Phonetik)
   function sound(w) {
     const s = norm(w).replace(/ae/g, 'e').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/ph/g, 'f').replace(/[^a-z]/g, ''); let o = '';
@@ -216,6 +222,6 @@ const TeamIntent = (() => {
     let who = null; const rest = []; for (const x of w) { const n = norm(x), a = FILL.has(n) || GO.has(n) ? null : findAgent(x, agents); if (a && !who) who = a; else rest.push(n); } if (!rest.some((x) => GO.has(x)) || !rest.every((x) => GO.has(x) || FILL.has(x) || ALLOW.has(x) || NUM[1].includes(x))) return null;
     if (who) { const x = l.find((y) => y.key === who.key); return x ? { key: x.key, n: 1, label: x.options[0].label } : null; } return l.length === 1 ? { key: l[0].key, n: 1, label: l[0].options[0].label } : { say: `Wen meinst du, ${l.map((x) => x.name).join(' oder ')}?` };
   }
-  return { goOn, hint, plea, order, risky, harmless, mend, sound, grant, sendIt, question, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
+  return { goOn, hint, plea, order, risky, harmless, tied, mend, sound, grant, sendIt, question, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
 })();
 if (typeof module !== 'undefined') module.exports = TeamIntent;

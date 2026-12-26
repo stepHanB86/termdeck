@@ -145,6 +145,7 @@ class Tail {
         if (x.name === 'Bash') e.detail = String(x.input?.command || '').slice(0, 1500);
         else if (x.name === 'AskUserQuestion') e.questions = (x.input?.questions || []).slice(0, 4).map((q) => ({ q: q.question, options: (q.options || []).map((o) => ({ label: o.label, d: o.description })), multi: !!q.multiSelect }));
         else if (x.input?.file_path) e.detail = String(x.input.file_path).replace(HOME, '~');
+        if (x.name === 'SendMessage' && x.input?.to && typeof x.input.message === 'string') e.mail = { id: x.id, to: String(x.input.to), text: x.input.message.slice(0, 16000) };
         if (x.name === 'SubagentHandback' && x.input?.message) { this.result = String(x.input.message); this.resultAt = t; this.handback = true; }
         if (x.name === 'TodoWrite' && Array.isArray(x.input?.todos)) this.todos = x.input.todos.map((y, n) => ({ id: String(n + 1), text: clip(y.content, 160), status: y.status }));
         if (x.name === 'TaskCreate') { const td = { id: String(++this.todoSeq), text: clip(x.input?.subject, 160), status: 'pending' }; this.todos.push(td); e.todo = td; }

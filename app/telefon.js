@@ -47,7 +47,7 @@
   const delBtn = (d) => { const l = loc() ? 'Löschen' : 'Auch in TARVI löschen'; return `<button type="button" class="ph-red" data-do="${d}" data-hold="${l}">${l}</button>`; };
 
   // ---------- Stimmen: dieselbe Auswahl wie im Team, je Anruf frei wählbar ----------
-  const voices = () => (O?.local ? O.local.voices : VO.state === 'da' ? VO.voices.map((v) => ({ ...v, id: 'deck:' + v.id, own: v.id })) : LEGACY.map(([v, n]) => ({ id: v, name: n, note: '' })));
+  const voices = () => (O?.local ? O.local.voices : VO.state === 'haus' ? VO.voices : VO.state === 'da' ? VO.voices.map((v) => ({ ...v, id: 'deck:' + v.id, own: v.id })) : LEGACY.map(([v, n]) => ({ id: v, name: n, note: '' })));
   const voiceName = (v) => voices().find((x) => x.id === v)?.name || LEGACY.find(([k]) => k === v)?.[1] || (v || '').replace(/^deck:/, '');
   const voiceField = (l, n, v, none = '') => `<div class="ph-voice" data-none="${esc(none)}"><span>${l}</span><input type="hidden" name="${n}" value="${esc(v || '')}"><button type="button" data-voice>${voiceFace(v, none)}</button><button type="button" class="ic" data-hear="${esc(v || '')}" title="Hörprobe" aria-label="Hörprobe anhören"${/^deck:/.test(v || '') ? '' : ' hidden'}>${ico('play')}</button></div>`;
   const voiceFace = (v, none) => { const x = voices().find((y) => y.id === v); return `${ico('wave')}<b>${esc(v ? voiceName(v) : none || 'Stimme wählen')}</b><small>${esc(x?.note || '')}</small>${ico('down')}`; };

@@ -68,6 +68,11 @@ function saveWindowState(w) {
   } catch {}
 }
 
+// Hinweise auf dem Schreibtisch räumen sich selbst weg. Liegen gebliebene zählt das Dock sonst als rote Zahl am Symbol, das sieht nach mehreren Fenstern aus
+const notes = new Set(); function brief(n, ms = 10000) { notes.add(n); const end = () => { if (!notes.delete(n)) return; clearTimeout(t); try { n.close(); } catch {} }, t = setTimeout(end, ms); n.end = end; n.on('click', end); n.show(); }
+app.on('browser-window-focus', () => { for (const n of [...notes]) n.end(); });
+// Eigene Fenster zeigen nur termdeck: keine fremde Seite, kein weiteres Fenster aus einem angezeigten Text heraus
+const fixed = (w) => { w.webContents.on('will-navigate', (e) => e.preventDefault()); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); return w; };
 function createWindow() {
   const ws = SHOT || HIDDEN ? { bounds: null } : loadWindowState();
   win = new BrowserWindow({
@@ -98,6 +103,7 @@ function createWindow() {
     if (!HIDDEN) win.show();
     win.on('close', () => saveWindowState(win));
   }
+  fixed(win);
   win.on('closed', () => { win = null; for (const w of allWins()) w.close(); });
   if (SHOT) {
     win.webContents.on('console-message', (_e, _l, msg) => console.log('[renderer]', msg));
@@ -156,6 +162,7 @@ function openDetached(id, payload, bounds) {
     icon: path.join(__dirname, 'assets', 'termdeck.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  fixed(w);
   w.loadFile(path.join(__dirname, 'app', 'index.html'), { query: { single: String(id), ...(SHOT ? { shot: '1' } : {}) } });
   if (SHOT) {
     w.webContents.on('console-message', (_e, _l, msg) => console.log('[single]', msg));
@@ -981,7 +988,7 @@ team = require('./team.js')({
   // Hinweis auf dem Schreibtisch nur, wenn termdeck gerade nicht im Vordergrund ist
   notify: (title, body, key) => {
     if (SHOT || HIDDEN || allWins().some((w) => w.isFocused())) return;
-    try { const n = new Notification({ title, body: String(body || '').slice(0, 180), icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); n.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('team:open', key); }); n.show(); } catch {}
+    try { const n = new Notification({ title, body: String(body || '').slice(0, 180), icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); n.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('team:open', key); }); brief(n); } catch {}
   },
 });
 zentrale = require('./zentrale.js')({ oc, dir: path.join(TEAM_BASE, 'team'), which: whichBin, briefing: team.briefing, broadcast, model: () => team.zentraleModel(), name: () => team.zentraleName(), lead: () => team.leadName(), tone: () => team.zentraleTone() });
@@ -1008,11 +1015,11 @@ ipcMain.on('team:focus-window', (_e, id) => { const o = owners.get(id); const w 
 ipcMain.handle('team:pick-folder', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Projektordner auswählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; });
 
 ipcMain.on('open:link', (_e, u) => { if (!/^(https?:\/\/|mailto:)[^\s]+$/i.test(String(u))) return; if (HIDDEN) console.log('LINK', u); else require('electron').shell.openExternal(u); });
-const phone = require('./telefon.js')({ ipcMain, session, back: (r) => team.callBack(r), own: () => ({ phone: team.leadPhone(), name: team.leadName() }), fishKey: () => { try { return speech.fishKey() || ''; } catch { return ''; } }, dir: TEAM_BASE, send: (m) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('phone:audio', m); }, safeStorage, savePdf: async (md, name) => {
+const phone = require('./telefon.js')({ ipcMain, session, back: (r) => team.callBack(r), forgot: (id) => team.forgetCall(id), own: () => ({ phone: team.leadPhone(), name: team.leadName() }), fishKey: () => { try { return speech.fishKey() || ''; } catch { return ''; } }, dir: TEAM_BASE, send: (m) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('phone:audio', m); }, safeStorage, savePdf: async (md, name) => {
   const buf = await require('./pdf.js').protocolPdf(md, { fallbackTitle: name, kicker: 'Gesprächsprotokoll' }); let f = path.join(app.getPath('downloads'), name + '.pdf');
   if (HIDDEN) f = path.join(TEAM_BASE, name + '.pdf'); else { const r = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow() || undefined, { defaultPath: f, filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled || !r.filePath) return { canceled: true }; f = r.filePath; }
   fs.writeFileSync(f, buf); return { ok: true, file: path.basename(f) };
-}, notify: (m) => { if (HIDDEN) return; const x = new Notification({ title: `Anruf von ${m.name}`, body: m.auto ? 'Der Assistent nimmt gleich an. Unter „Telefon“ kannst du selbst annehmen.' : 'Unter „Telefon“ kannst du annehmen.' }); x.on('click', () => { const w = BrowserWindow.getAllWindows()[0]; w?.show(); w?.focus(); w?.webContents.send('phone:audio', { a: 'show' }); }); x.show(); }, ...(process.env.TERMDECK_WA_LIB ? { lib: process.env.TERMDECK_WA_LIB } : {}) });
+}, notify: (m) => { if (HIDDEN) return; const x = new Notification({ title: `Anruf von ${m.name}`, body: m.auto ? 'Der Assistent nimmt gleich an. Unter „Telefon“ kannst du selbst annehmen.' : 'Unter „Telefon“ kannst du annehmen.' }); x.on('click', () => { const w = BrowserWindow.getAllWindows()[0]; w?.show(); w?.focus(); w?.webContents.send('phone:audio', { a: 'show' }); }); brief(x, 45000); }, ...(process.env.TERMDECK_WA_LIB ? { lib: process.env.TERMDECK_WA_LIB } : {}) });
 
 app.on('will-quit', () => { phone.stop(); for (const p of ptys.values()) reap(p, true); team?.shutdown(); zentrale.stop(); speech.stop(); meetings?.shutdown(); try { voice?.proc.kill(); } catch {} stopLoop(); });
 
@@ -1032,7 +1039,7 @@ app.whenReady().then(createWindow);
 // Räume mit Kollegen und Kunden
 let raeume = null;
 app.whenReady().then(() => { raeume = require('./raeume.js')({ ipcMain, session, WebContentsView, desktopCapturer, clipboard, shell: HIDDEN ? { openExternal: (u) => console.log('OPEN', u) } : require('electron').shell, dir: TEAM_BASE, getWin: () => win, broadcast, team: () => team, meetings, hidden: HIDDEN, notify: (title, body, id) => {
-  if (HIDDEN || SHOT || (win && !win.isDestroyed() && win.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('raum:event', { kind: 'open', id }); }); x.show(); } }); });
+  if (HIDDEN || SHOT || (win && !win.isDestroyed() && win.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('raum:event', { kind: 'open', id }); }); brief(x); } }); });
 app.on('will-quit', () => raeume?.stop());
 // Abmelden/Herunterfahren (SIGTERM) oder Strg+C: regulär beenden, damit Fensterzustand und laufende Meetings gesichert werden
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => app.quit());
