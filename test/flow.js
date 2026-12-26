@@ -1016,6 +1016,17 @@ assert.match((await got(L, (m) => m.sid === ID(0) && /Gespräch/.test(m.text)))[
       assert.deepEqual(L.errors, []);
     } finally { await L.close(); }
   },
+  // Lange Fragen an Kollegen kommen an, bei besetztem Kollegen später, und nichts geht unbemerkt verloren
+  async langfrage() {
+    const o = mk({ n: 3 }), L = await lab(o);
+    try {
+      await L.until(`window.teamUi._T.state?.agents.length===3`); await L.click('#view-team'); const D = `window.teamUi._T.state.dialogs`;
+      await team(L, 'send', { to: ID(1), text: 'LANGFRAGE' }); assert.match((await got(L, (m) => m.sid === ID(0) && /WICHTIG/.test(m.text), 20000))[0].text, /Jonas/); await L.until(`${D}.some(k=>k.live&&k.lines[0]?.text.length>1000)`); await L.until(`/WICHTIG|neue Ansicht/.test(document.querySelector('.ml')?.textContent)`); ok('Eine lange Frage startet das Gespräch');
+      await team(L, 'dialog-stop', { id: await L.ev(`return ${D}.find(k=>k.live).id`) }); await L.until(`!${D}.some(k=>k.live)&&window.teamUi._T.state.agents.every(a=>['done','idle'].includes(a.state))&&!window.teamUi._T.state.jobs.length`, 25000);
+      const g = await team(L, 'dialog', { to: ID(0), from: 'Clara', text: 'Anderes Thema', turns: 20 }); assert.ok(g.ok, g.error); await team(L, 'send', { to: ID(1), text: 'LANGFRAGE' }); await (async () => { for (let i = 0; i < 150; i++) { if (L.saved().later?.length === 1) return; await sleep(100); } throw new Error('nicht vorgemerkt'); })(); await team(L, 'dialog-stop', { id: g.id }); await L.until(`${D}.some(k=>k.live&&k.names.includes('Jonas'))`, 15000); ok('Ist der Kollege im Gespräch, geht die Frage danach von selbst raus');
+      await team(L, 'dialog-stop', { id: await L.ev(`return ${D}.find(k=>k.live).id`) }); await L.until(`window.teamUi._T.state.agents.every(a=>['done','idle'].includes(a.state))&&!window.teamUi._T.state.jobs.length`, 25000); await team(L, 'send', { to: ID(2), text: 'FALSCHFRAGE' }); await (async () => { for (let i = 0; i < 150; i++) { if (L.saved().log.some((x) => /ging nicht raus: So heißt niemand/.test(x.text))) return; await sleep(100); } throw new Error('keine Meldung'); })(); ok('Geht eine Frage nicht raus, wird das gesagt'); assert.deepEqual(L.errors, []);
+    } finally { await L.close(); }
+  },
   // Ein laufendes Gespräch zwischen Kollegen beenden
   async gespraechende() {
     const o = mk({ n: 3 }), L = await lab(o);

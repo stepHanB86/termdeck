@@ -743,7 +743,7 @@ module.exports = function team(deps) {
   const whoIs = (n) => { const x = String(n || '').replace(/^(der |die |dem |den )?(abteilung |bereich )?/i, '').trim().toLowerCase(), a = byName(x), d = !a && deptBy(n); return a ? { list: [a], name: a.name } : d ? { dept: d, name: d.name, list: [...agents.values()].filter((y) => chain(dept(y.dept)).includes(d)) } : null; };
   function consult({ to, from, text, goal = '', rounds = 0, guest }) {
     if (guest) goal = `${goal}\n\n${GUEST}`;
-    const a = agents.get(to), w = whoIs(agents.get(from)?.name || from), qn = safeText(text).trim().slice(0, 2000); if (!a) return { error: 'Diese Person ist gerade nicht im Dienst.' }; if (a.kind === 'prog') return { error: `${a.name} kann keine Gespräche führen.` }; if (isHuman(a)) return { error: `${a.name} ist ein Mensch. Schick lieber einen Auftrag.` };
+    const a = agents.get(to), w = whoIs(agents.get(from)?.name || from), qn = safeText(text).trim().slice(0, 4000); if (!a) return { error: 'Diese Person ist gerade nicht im Dienst.' }; if (a.kind === 'prog') return { error: `${a.name} kann keine Gespräche führen.` }; if (isHuman(a)) return { error: `${a.name} ist ein Mensch. Schick lieber einen Auftrag.` };
     if (!w) return { error: `„${clip(from, 40)}“ gibt es im Team nicht.` }; if (!qn) return { error: 'Was soll gefragt werden?' };
     const l = w.list.filter((x) => x.key !== to && knows(x) && !(w.dept && isHuman(x))).sort((x, y) => (y.tail?.lastAt || 0) - (x.tail?.lastAt || 0)).slice(0, 3); if (!l.length) return { error: w.dept ? `In ${w.name} ist niemand, den ${a.name} fragen könnte.` : `${w.name} kann dazu nichts sagen.` };
     if (l.length === 1 && canDialog(l[0])) return dialog({ to, from: l[0].key, text: qn, goal, own: rounds > 0 });
@@ -850,7 +850,7 @@ module.exports = function team(deps) {
       }
     }
   }
-  const ASK = /(?:^|\n)[\s*>„"]*(?:RÜCK)?FRAGE AN ([^:\n]{2,40}):[\s*]*([\s\S]{5,500}?)\s*$/;
+  const ASK = /(?:^|\n)[\s*>„"]*(?:RÜCK)?FRAGE AN ([^:\n]{2,40}):[\s*]*([\s\S]{5,8000}?)\s*$/;
   const canTalk = (from, to) => { const f = agents.get(from), t = agents.get(to); return !!f && !!t && (f.ptyId || f.asleep) && f.kind !== 'prog' && t.kind !== 'prog' && !!f.tail?.promptAt; };
   const say = (key, text, to) => broadcast('team:event', { kind: 'talk', key, text, voice: voiceFor(key), to: [].concat(to || []) }); // to: wem der Ball zugeworfen wird
   // Aufträge aus einem Gespräch tragen pass: Den Ball wirft schon der Kollege, nicht die Zentrale
@@ -950,6 +950,13 @@ module.exports = function team(deps) {
     }
   }
   // Gibt true zurück, wenn das gerade nur ein Teil des Gesprächs war und keine fertige Arbeit
+  function lost(a, name, why) { log('error', `Die Frage von ${a.name} an ${name} ging nicht raus: ${why}`, a.key); broadcast('team:event', { kind: 'stuck', key: a.key, name: a.name, dept: a.dept, text: `Die Frage an ${name} ging nicht raus. ${why}` }); }
+  function askLater() {
+    for (const x of S.later || []) {
+      const a = agents.get(x.key), w = whoIs(agents.get(x.to)?.name || x.to); if (a && w && Date.now() - x.at < 2 * 36e5 && [a, ...w.list].some((y) => inDialog(y.key))) continue;
+      S.later = S.later.filter((y) => y !== x); if (!a) continue; const r = Date.now() - x.at >= 2 * 36e5 ? { error: `${x.name} war zwei Stunden lang nicht frei.` } : consult({ to: x.key, from: x.to, text: x.text, goal: x.goal, rounds: x.rounds }); if (r.error) lost(a, x.name, r.error); save(); publish(true);
+    }
+  }
   function talkStep(a, p) {
     const at = a.tail?.resultAt || 0, res = String(a.tail?.result || '').trim();
     { const g = S.talks.find((k) => k.kind === 'dialog' && k.turn === a.key && k.sentAt && at >= k.sentAt); if (g) { p.sideAt = at; heard(g, a, res); return true; } }
@@ -958,7 +965,12 @@ module.exports = function team(deps) {
     if (want && !open && whoIs(want[1].trim().replace(/\*/g, ''))) { const n = mine ? mine.rounds + 1 : (p.asked || 0) + 1, w = whoIs(want[1].trim().replace(/\*/g, '')), q = want[2].replace(/\s+/g, ' ').trim();
       // Wer Texte von außen liest, fragt andere nur, wenn die Leitung das selbst so gesagt hat oder jetzt Ja sagt
       if (n <= 3 && outside(a.key) && !wished(a, w.name) && !(mine && mine.srcs.some((x) => w.list.some((y) => y.key === x.key)))) { p.asked = n; if (mine) S.talks = S.talks.filter((k) => k !== mine); p.sideAt = at; return hold({ kind: 'ask', key: a.key, to: want[1].trim().replace(/\*/g, ''), name: w.name, text: q, goal: mine?.goal || '', rounds: n }); }
-      if (n <= 3 && !consult({ to: a.key, from: want[1].trim().replace(/\*/g, ''), text: want[2].replace(/\s+/g, ' ').trim(), goal: mine?.goal, rounds: n }).error) { p.asked = n; if (mine) S.talks = S.talks.filter((k) => k !== mine); p.sideAt = at; return true; } }
+      const r = n > 3 ? { error: 'Es waren schon drei Rückfragen in Folge.' } : consult({ to: a.key, from: want[1].trim().replace(/\*/g, ''), text: q, goal: mine?.goal, rounds: n });
+      // Ist jemand gerade in einem anderen Gespräch, geht die Frage danach von selbst raus. Verloren geht keine, und nichts scheitert unbemerkt
+      const busy = r.error && n <= 3 && [a, ...w.list].some((x) => inDialog(x.key)); if (busy) { S.later = [...(S.later || []).filter((x) => x.key !== a.key), { key: a.key, to: w.list.length === 1 && !w.dept ? w.list[0].key : w.name, name: w.name, text: q, goal: mine?.goal || '', rounds: n, at: Date.now() }]; log('talk', `${a.name} fragt ${w.name}, sobald beide frei sind: ${clip(q, 140)}`, a.key); }
+      else if (r.error) lost(a, w.name, r.error);
+      if (!r.error || busy) { p.asked = n; if (mine) S.talks = S.talks.filter((k) => k !== mine); p.sideAt = at; return true; } }
+    if (want && !open && !whoIs(want[1].trim().replace(/\*/g, ''))) lost(a, clip(want[1].trim().replace(/\*/g, ''), 40), 'So heißt niemand im Team.');
     if (mine) { S.talks = S.talks.filter((k) => k !== mine); return false; }
     const asked = S.talks.find((k) => k.from === a.key && k.stage === 'wait' && k.sentAt && at >= k.sentAt);
     if (asked) {
@@ -992,7 +1004,7 @@ module.exports = function team(deps) {
   function finished(a, p, only) {
     p.fin = (p.fin || 0) + 1; p.finishedAt = Date.now();
     const stopped = !!a.tail?.interrupted; p.stopped = stopped;
-    if (stopped) { delete p.mandate; S.holds = S.holds.filter((h) => h.key !== a.key); { const k = lastAsk(a.key, isHuman(a)); if (k) answered(k, '', k.desk ? `Angehalten: „${clip(k.q, 90)}“.` : 'Wurde angehalten, bevor die Antwort da war.', k.desk); } for (const k of S.talks) if (k.kind === 'consult' && k.to !== a.key) for (const x of k.srcs) if (x.key === a.key && x.text === undefined && x.sentAt) x.text = ''; { const g = inDialog(a.key); if (g) endDialog(g, `${p.name} wurde angehalten.`, true); } S.talks = S.talks.filter((k) => k.from !== a.key && k.to !== a.key); log('stop', `${p.name} wurde angehalten`, a.key); flows.stopped(a.key, isHuman(a) ? a.itemFlow || '' : undefined); return save(); }
+    if (stopped) { delete p.mandate; S.later = (S.later || []).filter((x) => x.key !== a.key); S.holds = S.holds.filter((h) => h.key !== a.key); { const k = lastAsk(a.key, isHuman(a)); if (k) answered(k, '', k.desk ? `Angehalten: „${clip(k.q, 90)}“.` : 'Wurde angehalten, bevor die Antwort da war.', k.desk); } for (const k of S.talks) if (k.kind === 'consult' && k.to !== a.key) for (const x of k.srcs) if (x.key === a.key && x.text === undefined && x.sentAt) x.text = ''; { const g = inDialog(a.key); if (g) endDialog(g, `${p.name} wurde angehalten.`, true); } S.talks = S.talks.filter((k) => k.from !== a.key && k.to !== a.key); log('stop', `${p.name} wurde angehalten`, a.key); flows.stopped(a.key, isHuman(a) ? a.itemFlow || '' : undefined); return save(); }
     if (talkStep(a, p)) { p.fin--; save(); publish(true); return; }
     if (p.mandate) passOn(a, p);
     { const at = a.tail?.resultAt || 0, res = String(a.tail?.result || '').trim(), k = res && (isHuman(a) ? S.asks.find((x) => x.key === a.key && x.sentAt && at >= x.sentAt && a.itemTalk === x.id) : lastAsk(a.key, false, at)); if (k) { p.fin--; p.sideAt = at; answered(k, res); return; } }
@@ -1593,7 +1605,7 @@ module.exports = function team(deps) {
   const hereT = setInterval(() => { try { watchTrouble(); presence(); } catch (e) { console.error('anwesend', e); } }, process.env.TERMDECK_AWAY || process.env.TERMDECK_STILL ? 500 : 5000); hereT.unref?.();
   const scanT = setInterval(() => { try { scanServers(); measure(); } catch (e) { console.error('servers', e); } }, 3000);
   srv.docker(); const dockT = setInterval(() => srv.docker(), 30000);
-  const timer = setInterval(() => { try { refresh(); } catch (e) { console.error('team', e); } }, 1000);
+  const timer = setInterval(() => { try { refresh(); askLater(); } catch (e) { console.error('team', e); } }, 1000);
   // Ergebnis eines freigegebenen Anrufs an die Kraft, die ihn vorgeschlagen hat (auch wenn ihre Sitzung inzwischen eine andere ist)
   function callBack({ key, name, to, goal, text, own, orders = [], call }) {
     const a = agents.get(key) || byName(name); if (!a) return log('error', `Das Ergebnis des Anrufs bei ${to} konnte ${name} nicht erreichen.`, null); const l = own ? orders.map((x) => flatOf(safeText(x)).slice(0, 600)).filter(Boolean).slice(0, 20) : [], p = S.people[a.key];

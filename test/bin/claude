@@ -108,6 +108,8 @@ def plan(p):
         steps = [('say', satz + ('\nGESPRÄCH ZU ENDE' if ich in (2, 6) else ''))]; return
     if 'fragt dich' in p: steps = [('say', 'Es gilt Version 3.')]; return
     if 'Übergabe von' in p and 'KLÄREN' in p: steps = [('say', 'FRAGE AN Mia: Welche Version gilt?')]; return
+    if 'LANGFRAGE' in p: steps = [('say', 'Alles fertig, hier mein Bericht.\n\nFRAGE AN Mia: ' + 'Sieh dir bitte die neue Ansicht genau an. ' * 30 + 'Was ist dir davon WICHTIG?')]; return
+    if 'FALSCHFRAGE' in p: steps = [('say', 'FRAGE AN Niemand: Wer bist du eigentlich?')]; return
     if 'POSTRUNDE' in p: # wie das Original am 25.12.: sieht nach und antwortet auch nach einem Fehler nur mit der festen Wendung
         import subprocess, re; w = re.search(r'POSTRUNDE (\S+)', p).group(1)
         if w != 'gar-nicht':
