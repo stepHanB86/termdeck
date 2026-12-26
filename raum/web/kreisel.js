@@ -8,7 +8,7 @@ window.makeSpace = (cv, onChange = () => {}) => {
   const POS = 'gl_Position=vec4(x/S*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);';
   const SRC = {
     gyro: [`attribute vec2 v;uniform vec2 S,C;uniform float H;varying vec2 u;void main(){u=v*1.02;vec2 x=C+vec2(u.x,-u.y)*H;${POS}}`, `precision highp float;varying vec2 u;
-uniform mat3 A,B,D;uniform vec3 K;uniform float px,on,amp,lit,rc,day;
+uniform mat3 A,B,D;uniform vec3 K;uniform float px,on,amp,lit,rc,day,rim;uniform vec3 M0,M1;
 float ring(vec3 q,float r,vec2 b){vec2 d=abs(vec2(length(q.xy)-r,q.z))-b;return length(max(d,0.))+min(max(d.x,d.y),0.)-.005;}
 float pin(vec3 q,float a,float b){return max(length(q.yz)-.015,abs(abs(q.x)-(a+b)*.5)-(b-a)*.5);}
 float map(vec3 p){
@@ -20,11 +20,11 @@ float map(vec3 p){
 }
 vec3 nor(vec3 p){vec2 e=vec2(.0015,-.0015);return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
 // Studio: eine große Lichtwanne oben, ein schmaler Streifen links, schwache Aufhellung rechts
-vec3 env(vec3 r){float a=smoothstep(.25,.95,r.y)*1.25,b=exp(-pow((r.x+.72)*4.2,2.))*smoothstep(-.7,.3,r.y)*.75,c=exp(-pow((r.x-.8)*5.,2.))*.22;return vec3(.97,.985,1.)*(a+b+c)+vec3(.075,.08,.09)*(1.+.7*r.y);}
+vec3 env(vec3 r){float a=smoothstep(.25,.95,r.y)*1.25,b=exp(-pow((r.x+.72)*4.2,2.))*smoothstep(-.7,.3,r.y)*.75,c=exp(-pow((r.x-.8)*5.,2.))*rim;return vec3(.97,.985,1.)*(a+b+c)+vec3(.075,.08,.09)*(1.+.7*r.y);}
 vec3 metal(vec3 p,vec3 n,vec3 rd){
   vec3 r=reflect(rd,n);float f=pow(1.-max(dot(n,-rd),0.),5.),ao=clamp(map(p+n*.05)/.05,0.,1.)*.45+.55,l=length(p);
   float in_=max(dot(n,-p/l),0.);
-  vec3 c=mix(vec3(.60,.62,.66)*(env(r)*.95+vec3(.13)*(1.+n.y)),vec3(.93,.81,.63)*(env(r)*.80+vec3(.40)*(1.1+.75*n.y)),day)*(1.+f);
+  vec3 c=mix(M0*(env(r)*.95+vec3(.13)*(1.+n.y)),M1*(env(r)*.80+vec3(.40)*(1.1+.75*n.y)),day)*(1.+f);
   return c*ao+K*on*in_*(.34+amp*.75)/(l*l+.12);
 }
 vec3 shot(vec3 o,vec3 d,out float al){
@@ -149,7 +149,7 @@ void main(){
       gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT); drawWeb(o);
       if (o.y < -o.H * 1.1) return;
       const g = G.gyro, U = g.U, r1 = Ry(a[0]), r2 = mul(r1, Rx(a[1])), r3 = mul(r2, Ry(a[2])); gl.useProgram(g.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(g.a.v); gl.vertexAttribPointer(g.a.v, 2, gl.FLOAT, false, 0, 0);
-      gl.uniform2f(U.S, w, h); gl.uniform2f(U.C, o.x, o.y); gl.uniform1f(U.H, o.H); gl.uniform1f(U.px, 1 / (o.H * dpr)); gl.uniform1f(U.on, o.on); gl.uniform1f(U.amp, o.amp); gl.uniform1f(U.lit, o.lit); gl.uniform1f(U.rc, rc); gl.uniform1f(U.day, o.day); gl.uniform3fv(U.K, o.K);
+      gl.uniform2f(U.S, w, h); gl.uniform2f(U.C, o.x, o.y); gl.uniform1f(U.H, o.H); gl.uniform1f(U.px, 1 / (o.H * dpr)); gl.uniform1f(U.on, o.on); gl.uniform1f(U.amp, o.amp); gl.uniform1f(U.lit, o.lit); gl.uniform1f(U.rc, rc); gl.uniform1f(U.day, o.day); gl.uniform3fv(U.K, o.K); gl.uniform3fv(U.M0, o.metal?.[1] || [0.6, 0.62, 0.66]); gl.uniform3fv(U.M1, o.metal?.[0] || [0.93, 0.81, 0.63]); gl.uniform1f(U.rim, o.rim || 0.22); // Metall der Ringe je Design, dunkel und hell
       gl.uniformMatrix3fv(U.A, false, r1); gl.uniformMatrix3fv(U.B, false, r2); gl.uniformMatrix3fv(U.D, false, r3); // zeilenweise übergeben = transponiert = Welt nach Ring
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },

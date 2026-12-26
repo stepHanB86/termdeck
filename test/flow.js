@@ -604,7 +604,7 @@ assert go([(lang, -.3), ('Bit & Bohne, Bit & Bohne, Bit & Bohne', -.4)], [(lang,
       // Stimmen und Bearbeiten kennen sie auch
       const press = (act, key = '') => L.ev(`const b=document.createElement('button');b.dataset.a='${act}';b.dataset.key='${key}';document.getElementById('team').append(b);b.click();b.remove()`), M = `document.querySelector('.tm-modal form')`;
       await press('voices'); await L.until(`/Für alle Abteilungen[^]*Justus/.test(${M}?.textContent||'')`); await press('modal-x'); await press('agent-edit', j.key); await L.until(`${M}?.elements.dept?.value==='*'`); await L.ev(`${M}.elements.dept.value='l';${M}.requestSubmit()`); await L.until(`window.teamUi._T.state.agents.find(a=>a.name==='Justus').dept==='l'&&document.querySelector('.tm-modal').hidden`); await team(L, 'move', { key: j.key, dept: '*' }); await sleep(1800); ok('Im Bearbeiten-Fenster zurück in eine Abteilung');
-      const y1 = await L.ev(`return document.querySelector('.tm-depts').offsetTop`); assert.ok(y1 - y0 < 260, `Abteilungen rutschen ${y1 - y0} Punkte`); await pic('voll'); await L.ev(`document.querySelector('[data-a=theme]').click()`); await sleep(2600); await pic('hell');
+      const y1 = await L.ev(`return document.querySelector('.tm-depts').offsetTop`); assert.ok(y1 - y0 < 260, `Abteilungen rutschen ${y1 - y0} Punkte`); await pic('voll'); await L.ev(`document.querySelector('[data-a=theme]').click();document.querySelector('[data-tm=light]').click()`); await sleep(2600); await L.ev(`teamUi.closeModal()`); await pic('hell');
       // Abteilungen lassen sich weiter ordnen, Fenster bleibt ohne Querrollen
       assert.ok(await L.ev(`const s=document.querySelector('.tm-scroll');return s.scrollWidth<=s.clientWidth+1`)); assert.deepEqual(L.errors, []);
     } finally { await L.close(); fs.rmSync(o.dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); }
@@ -1362,7 +1362,7 @@ assert.match((await got(L, (m) => m.sid === ID(0) && /Gespräch/.test(m.text)))[
       const ax = await L.ev(`await new Promise(r=>setTimeout(r,700));const o=document.querySelector('.tm-canvas').getBoundingClientRect(),row=document.querySelector('.tm-depts > .dept').offsetTop,ends=[...document.querySelectorAll('.w-base path')].map(p=>{const q=p.getPointAtLength(p.getTotalLength());return q.x});return [...document.querySelectorAll('.tm-depts > .dept')].filter(d=>d.offsetTop===row).map(d=>{const r=d.querySelector('.d-head').getBoundingClientRect(),m=r.left-o.left+r.width/2;return Math.min(...ends.map(e=>Math.abs(e-m)))})`); assert.ok(ax.length && ax.every((d) => d < 1.5), 'Abstand zur Mitte ' + ax); ok('Bahnen kommen mittig an den Abteilungen an');
       // Zwei Designs: lesbar, sofort umgeschaltet, nach dem Neustart unverändert
       const look = () => L.ev(`const v=(c)=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;x.fillRect(0,0,1,1);const d=x.getImageData(0,0,1,1).data;return (d[0]+d[1]+d[2])/3};return [v(getComputedStyle(document.querySelector('#team')).backgroundColor),v(getComputedStyle(document.querySelector('.c-top b')).color)]`), d0 = await look(); assert.ok(d0[0] < 70 && d0[1] > 200, 'dunkel ' + d0);
-      await L.ev(`document.querySelector('[data-a=theme]').click()`); await sleep(500); const d1 = await look(); assert.ok(d1[0] > 165 && d1[0] < 215 && d1[1] < 70, 'hell ' + d1); ok('Helles und dunkles Design, beide mit klarem Kontrast');
+      await L.ev(`document.querySelector('[data-a=theme]').click();document.querySelector('[data-tm=light]').click()`); await sleep(500); await L.ev(`teamUi.closeModal()`); const d1 = await look(); assert.ok(d1[0] > 165 && d1[0] < 215 && d1[1] < 70, 'hell ' + d1); ok('Helles und dunkles Design, beide mit klarem Kontrast');
       // Hinweis: steht mittig unter dem Knopf und ist beim Wegfahren sofort weg, ohne zu wandern
       for (const id of ['btn-take', 'btn-meetings', 'btn-new']) {
         const [x, y] = await L.ev(`const r=document.getElementById('${id}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]`); await L.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); await L.until(`document.querySelector('#tip:popover-open')`);
@@ -1449,6 +1449,8 @@ assert.match((await got(L, (m) => m.sid === ID(0) && /Gespräch/.test(m.text)))[
       const N = await lab({ dir: o.dir, w: 1000, h: 800 }); try { await N.until(`window.teamUi._T.state?.agents.length===1`); const s = await N.ev(`return window.teamUi._T.state`); assert.equal(s.agents[0].name, 'Mia'); assert.equal(s.tasks[0].status, 'done'); assert.ok(s.reports.length); ok('Nach Neustart: gleiche Namen, Aufgaben und Berichte'); assert.deepEqual(N.errors, []); } finally { await N.close(); }
     } catch (e) { await L.close(); throw e; } finally { fs.rmSync(o.dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); }
   },
+  design: () => require('./design.js')({ lab, mk, A }),
+  handyton: () => require('./handyton.js')(),
   handy: () => require('./handy.js')({ lab, mk, ID, got }),
   handystimme: () => require('./handy.js')({ lab, mk, ID, got, stimme: true }),
   handyhell: () => require('./handyformate.js')({ light: true }),

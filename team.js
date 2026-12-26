@@ -759,6 +759,8 @@ module.exports = function team(deps) {
     if (q) { if (p.lastQ?.at !== q.at) { p.lastQ = q; n = n.filter((x) => alike(x.text, q.text) < Math.max(2, 0.6 * Math.min(wordsOf(x.text).size, wordsOf(q.text).size))); } }
     else if (p.lastQ && (p.askOff === p.lastQ.at || p.sideAt === p.lastQ.at)) p.lastQ = null;
     else if (p.lastQ && (t?.promptAt || 0) > p.lastQ.at) { const s = String(t.prompt || ''), said = !p.auto && (/Antwort auf deine Frage/.test(s) || /^\W*(ja|jo|jawohl|nein|nee|ok|okay|mach|gerne?|klar|passt|genau|noch nicht|später|einverstanden|lass)\b/i.test(s) || alike(s, p.lastQ.text) >= 2); if (!said) n = [...n, p.lastQ].slice(-5); p.lastQ = null; }
+    // „Wähle bitte …, dann arbeite ich weiter“: Hast du danach selbst wieder etwas beauftragt, ist die Bitte überholt
+    if (!p.auto) n = n.filter((x) => !(x.need && (t?.promptAt || 0) > x.at && I.moot(x.text)));
     if (n.length !== l.length || n.some((x, i) => x !== l[i])) { p.openQs = n; save(); publish(); }
   }
   function askOld({ key, at, say }) { // Ja, Nein oder weglegen

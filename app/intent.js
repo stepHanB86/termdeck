@@ -229,6 +229,8 @@ const TeamIntent = (() => {
     let who = null; const rest = []; for (const x of w) { const n = norm(x), a = FILL.has(n) || GO.has(n) ? null : findAgent(x, agents); if (a && !who) who = a; else rest.push(n); } if (!rest.some((x) => GO.has(x)) || !rest.every((x) => GO.has(x) || FILL.has(x) || ALLOW.has(x) || NUM[1].includes(x))) return null;
     if (who) { const x = l.find((y) => y.key === who.key); return x ? { key: x.key, n: 1, label: x.options[0].label } : null; } return l.length === 1 ? { key: l[0].key, n: 1, label: l[0].options[0].label } : { say: `Wen meinst du, ${l.map((x) => x.name).join(' oder ')}?` };
   }
-  return { goOn, hint, plea, order, risky, harmless, tied, mend, sound, grant, sendIt, question, reply, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
+  // „Wähl bitte …, dann arbeite ich weiter“: Diese Bitte ist überholt, sobald danach ein neuer Auftrag kommt
+  const moot = (t) => /(^|\s)(dann|danach|damit ich|sobald du)\s.*\sweiter|\sweiter(\s|,).*\s(sobald|wenn) du\s/i.test(String(t || ''));
+  return { moot, goOn, hint, plea, order, risky, harmless, tied, mend, sound, grant, sendIt, question, reply, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
 })();
 if (typeof module !== 'undefined') module.exports = TeamIntent;

@@ -122,6 +122,9 @@ def plan(p):
             aus = dict(weg=f"No agent named '{an}' is reachable.\nUse ListAgents to see everyone you can message.", alt=f"Failed to send to {an}: ENOENT: no such file or directory, lstat '{an[4:]}'", nein='Message held: the user declined this message.', gut='in that session\'s inbox')[wie]
             steps.append(('tool', 'SendMessage', dict(to=an, summary='Frage', message=text.strip()), .3, json.dumps(dict(success=wie == 'gut', message=aus))))
         steps.append(('say', 'Ich habe geschrieben.')); return
+    if 'BITTE ABWARTEN' in p: steps = [('say', 'Alles vorbereitet.\n\nIch arbeite weiter, sobald du bestätigst, dass das Design passt.')]; return
+    if 'FRAGE STELLEN' in p: steps = [('say', 'Fertig.\n\nSoll ich die Startseite auch gleich für das Handy anpassen?')]; return
+    if 'LANGE ARBEIT' in p: steps = [tool('Bash', dict(command='sleep 1', description='Prüft die Startseite'), 6.0), ('say', 'Geprüft.')]; return
     if 'LANGFRAGE' in p: steps = [('say', 'Alles fertig, hier mein Bericht.\n\nFRAGE AN Mia: ' + 'Sieh dir bitte die neue Ansicht genau an. ' * 30 + 'Was ist dir davon WICHTIG?')]; return
     if 'FALSCHFRAGE' in p: steps = [('say', 'FRAGE AN Niemand: Wer bist du eigentlich?')]; return
     if 'POSTRUNDE' in p: # wie das Original am 25.12.: sieht nach und antwortet auch nach einem Fehler nur mit der festen Wendung

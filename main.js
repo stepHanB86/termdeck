@@ -1005,6 +1005,7 @@ ipcMain.on('zentrale:warm', (_e, me) => zentrale.warm(me));
 ipcMain.on('zentrale:cancel', () => zentrale.cancel());
 ipcMain.on('zentrale:clear', () => zentrale.clear());
 ipcMain.handle('speech:say', (_e, text, voice) => speech.say(text, voice));
+ipcMain.on('themes', (e, id) => { try { e.returnValue = id ? require('./themen.js').css(id) : require('./themen.js').list(); } catch (err) { console.error('Design', err.message); e.returnValue = []; } });
 ipcMain.handle('speech:sample', (_e, id) => speech.sample(id));
 ipcMain.handle('speech:status', () => { const own = !!settings().speech?.sealed, s = speech.status(); return { ...s, own, lost: own && !s.key }; });
 ipcMain.handle('speech:key', async (_e, k) => {
@@ -1047,7 +1048,7 @@ app.whenReady().then(() => { raeume = require('./raeume.js')({ ipcMain, session,
 app.on('will-quit', () => raeume?.stop());
 // TermDeck am Handy
 let handy = null;
-app.whenReady().then(() => { handy = require('./mobil.js')({ ipcMain, dir: TEAM_BASE, broadcast, team: () => team, getWin: () => win, transcribe, prepare: () => startVoice(), say: (t, v) => speech.say(t, v), idleSec, drop: writeDrop, outs,
+app.whenReady().then(() => { handy = require('./mobil.js')({ ipcMain, dir: TEAM_BASE, broadcast, team: () => team, getWin: () => win, transcribe, prepare: () => startVoice(), say: (t, v) => speech.say(t, v), sample: (id) => speech.sample(id), idleSec, drop: writeDrop, outs,
   ...(HIDDEN && process.env.TERMDECK_PUSH_LOG ? { sendPush: async (sub, m) => { fs.appendFileSync(process.env.TERMDECK_PUSH_LOG, JSON.stringify(m) + '\n'); return { ok: true }; } } : {}),
   notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); }); brief(x); } });
   team.do('state').then((s) => handy.state(s), () => {}); });

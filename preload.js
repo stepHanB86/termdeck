@@ -80,6 +80,8 @@ contextBridge.exposeInMainWorld('deck', {
   restart: () => ipcRenderer.invoke('app:restart'), outThumb: (id) => ipcRenderer.invoke('out:thumb', id), outOpen: (id, folder) => ipcRenderer.invoke('out:open', id, folder),
   duck: (ms, hush) => ipcRenderer.invoke('speech:duck', ms, hush),
   say: (text, voice) => ipcRenderer.invoke('speech:say', text, voice),
+  themes: () => ipcRenderer.sendSync('themes'),
+  themeCss: (id) => ipcRenderer.sendSync('themes', String(id)),
   saySample: (id) => ipcRenderer.invoke('speech:sample', id),
   sayKey: (k) => ipcRenderer.invoke('speech:key', k),
   sayStatus: () => ipcRenderer.invoke('speech:status'),
