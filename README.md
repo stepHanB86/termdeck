@@ -233,6 +233,10 @@ The first start opens with six short steps in which you try things yourself: giv
 allow a message. The last step shows what is already set up on your computer (AI, voice input, voices) and lets you fix the
 rest. You can skip it, and replay it any time from the help menu.
 
+### What needs you
+
+**Für dich** in the top bar shows in every view how many decisions are waiting. It opens one list with everything to decide, everything still open and everything finished but not looked at, all clickable. A question you skipped stays there until you answer it or mark it as done. The chat of an agent shows in order what you wrote, what it answered and the messages between agents.
+
 ### Mute everything
 
 The button at the top right silences all agents and the command centre at once, even in the middle of a sentence, in every view. It turns red and says "Alle stumm" while muted. **Ctrl+Shift+M** (⇧⌘M on a Mac) does the same, and so does saying "alle stumm schalten" or "Ton wieder an". What would have been spoken stays readable in the conversations and is not read out later.

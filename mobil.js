@@ -1,6 +1,6 @@
 // termdeck – Fürs Handy: Jedes Handy hat einen eigenen, Ende-zu-Ende verschlüsselten Raum auf dem Raum-Server. Der Rechner öffnet dafür keinen Zugang.
 // Hereinkommen kann nur, wer hier am Rechner angenommen wurde. Danach verlangt TermDeck bei jedem Öffnen Face ID oder Fingerabdruck und prüft das selbst.
-const fs = require('fs'), path = require('path'), C = require('crypto'), R = require('./raum/web/core.js'), push = require('./mitteilung.js'), qr = require('./qr.js');
+const fs = require('fs'), path = require('path'), C = require('crypto'), R = require('./raum/web/core.js'), I = require('./app/intent.js'), push = require('./mitteilung.js'), qr = require('./qr.js');
 const PART = 150e3, QUIET = 10 * 60000, INVITE = 15 * 60000, b64 = (x) => Buffer.from(x).toString('base64url'), un = (s) => Buffer.from(String(s || ''), 'base64url'), sha = (x) => C.createHash('sha256').update(x).digest(), clip = (t, n) => { t = String(t ?? ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const code = (id, mid) => String(sha(`${id}:${mid}`).readUInt32BE(0) % 10000).padStart(4, '0'); // vier Ziffern, die an Handy und Rechner gleich sein müssen
 
@@ -17,7 +17,7 @@ function view(s) {
 const diff = (was, now) => { const o = {}; let n = 0; for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) { const a = JSON.stringify(was[k]), b = JSON.stringify(now[k]); if (a !== b) { o[k] = now[k] === undefined ? null : now[k]; n++; } } return n ? o : null; };
 // Gespräch einer Kraft: Aufträge und Antworten im Wortlaut, Arbeitsschritte nur in Worten
 function talk(d) {
-  const l = []; for (const e of d?.log || []) { if (e.k === 'prompt' || e.k === 'text') l.push({ t: e.t, k: e.k === 'prompt' ? 'me' : 'say', x: clip(e.full || e.text, 6000), ...(e.msg ? { st: e.msg.st } : {}) }); else if (e.k === 'tool' || e.k === 'stop' || e.k === 'note') l.push({ t: e.t, k: e.k, i: e.icon, x: clip(e.text, 200), d: e.done ? 1 : 0, e: e.err ? 1 : 0 }); }
+  const l = []; for (const e of d?.log || []) { const re = e.k === 'prompt' && I.reply(e.full || e.text); if (re) l.push({ t: e.t, k: 'me', x: clip(re.a, 6000), q: clip(re.q, 400), ...(e.msg ? { st: e.msg.st } : {}) }); else if (e.k === 'prompt' || e.k === 'text') l.push({ t: e.t, k: e.k === 'prompt' ? 'me' : 'say', x: clip(e.full || e.text, 6000), ...(e.msg ? { st: e.msg.st } : {}) }); else if (e.k === 'tool' || e.k === 'stop' || e.k === 'note') l.push({ t: e.t, k: e.k, i: e.icon, x: clip(e.text, 200), d: e.done ? 1 : 0, e: e.err ? 1 : 0 }); else if (e.k === 'mail') l.push({ t: e.t, k: 'mail', x: clip(e.full || e.text, 6000), w: clip(e.who, 60), o: e.dir === 'out' ? 1 : 0 }); else if (e.k === 'answer') l.push({ t: e.t, k: 'me', x: clip((e.qa || []).map((q) => q.a).join('\n') || e.text, 2000), q: clip((e.qa || []).map((q) => q.q).join(' '), 400) }); }
   let n = 0, i = l.length; while (i > 0 && l.length - i < 90 && n < 120e3) { i--; n += l[i].x.length; } const no = new Map(); return l.map((e) => { const k = `${e.t}.${e.k}`, j = no.get(k) || 0; no.set(k, j + 1); return { id: `${k}.${j}`, ...e }; }).slice(i); // Nummer hängt nicht vom Ausschnitt ab
 }
 

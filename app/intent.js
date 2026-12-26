@@ -153,9 +153,14 @@ const TeamIntent = (() => {
   // Endet eine Antwort mit einer Frage an die Leitung? Dann wartet jemand, auch ohne Rückfrage-Fenster
   function question(text) {
     const t = String(text || '').replace(/```[\s\S]*?(```|$)/g, '\n').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/(\*\*|__|`)/g, '').trim(), p = t.split(/\n\s*\n/).at(-1)?.split('\n').filter((x) => x.trim()).map((x) => x.replace(/^\s*(?:[-*>#]+|\d+\.)\s+/, '').trim()) || [], last = p.at(-1) || '';
-    if (!/\?["“”)\s]*$/.test(last)) return null; const all = p.join(' ').replace(/\s+/g, ' '), s = all.split(/(?<=[.!?:])\s+/).at(-1);
-    return { text: all.length > 600 ? s.slice(-600) : all, yes: /^(soll|sollen|darf|dürfen|möchtest|magst|willst|wollen|kann|können|passt|ist|sind|hast|gibst|should|shall|may|can|do|does|is|are|want|would)\b/i.test(s) && !/\s(oder|or)\s/i.test(s) };
+    if (!/\?["“”)\s]*$/.test(last)) { // Die Frage steht weiter oben, danach kommt noch eine Erklärung
+      for (const q of t.split(/\n\s*\n/).slice(-4).reverse()) { const x = q.replace(/^\s*(?:[-*>#]+|\d+\.)\s+/gm, '').replace(/\s+/g, ' ').trim(), s = x.split(/(?<=[.!?:])\s+/).filter((y) => /^(?:(?:und|oder|also),? )?(?:(?:soll|darf|sollen|dürfen) (?:ich|wir)|(?:möchtest|willst|magst) du|(?:ist|wäre) (?:das|es|dir das) (?:für dich |so )?(?:ok|okay|in ordnung|recht)|passt (?:das|dir das)|bist du (?:damit )?einverstanden|gibst du)\b[^“”„]*\?$/i.test(y)).at(-1); if (s) return { text: x.length > 420 ? s : x, ask: s.replace(/^[^:.!?]{0,60}:\s+/, ''), yes: !/^(?:und|oder|also)?,? ?\S+ (?:ich|wir|du)\b.*\s(?:oder|or)\s/i.test(s) }; }
+      return null;
+    } const all = p.join(' ').replace(/\s+/g, ' '), s = all.split(/(?<=[.!?:])\s+/).at(-1);
+    return { text: all.length > 600 ? s.slice(-600) : all, ask: s.slice(-600), yes: /^(soll|sollen|darf|dürfen|möchtest|magst|willst|wollen|kann|können|passt|ist|sind|hast|gibst|should|shall|may|can|do|does|is|are|want|would)\b/i.test(s) && !/\s(oder|or)\s/i.test(s) };
   }
+  // Deine Antwort auf eine Frage: Der Agent bekommt die Frage im Wortlaut mit, angezeigt werden nur Fragesatz und Antwort
+  function reply(text) { const m = /^([\s\S]+?)\n\n\(Antwort auf deine Frage: „([\s\S]*)“\)\s*$/.exec(String(text || '')); if (!m) return null; const a = m[1].trim(); return { q: question(m[2])?.ask || m[2], a: a.length < 60 && !/[.!?].*\.$/.test(a) ? a.replace(/\.$/, '') : a }; }
   // Woran arbeitet jemand? Überschrift aus dem letzten Auftrag. Rückfragen nach dem Stand, Befehle und Dank sind keiner (null)
   const NOD = W('ja jo jawohl ok okay genau passt gut super danke prima perfekt einverstanden bitte mach mache das so es weiter weitermachen los gerne gern klar in ordnung ist sehr und dann auch alles meinte ich nein nee stimmt richtig jetzt du kannst machen tun fang an leg');
   const LEAD = /^(?:(?:ja|nein|ok|okay|also|so|gut|super|und|außerdem|dann|jetzt|bitte|noch|mal|ach|hey|hallo|danke|genau)[\s,.!:]+)+/i, POLITE = /^(?:(?:du )?(?:kannst|könntest|sollst|musst|solltest) (?:du )?|(?:ich )?(?:möchte|will|würde gern|hätte gern)(?: ich)?,? dass (?:du )?|(?:soll|darf|kann|möchtest du, dass) ich (?:dafür |dazu |dir )?|(?:\p{L}{2,20}|die leitung) (?:beauftragt dich|möchte)\s*:?\s*|neuer auftrag(?: von [\p{L}]+)?\s*:?\s*|auftrag\s*:\s*)/iu;
@@ -224,6 +229,6 @@ const TeamIntent = (() => {
     let who = null; const rest = []; for (const x of w) { const n = norm(x), a = FILL.has(n) || GO.has(n) ? null : findAgent(x, agents); if (a && !who) who = a; else rest.push(n); } if (!rest.some((x) => GO.has(x)) || !rest.every((x) => GO.has(x) || FILL.has(x) || ALLOW.has(x) || NUM[1].includes(x))) return null;
     if (who) { const x = l.find((y) => y.key === who.key); return x ? { key: x.key, n: 1, label: x.options[0].label } : null; } return l.length === 1 ? { key: l[0].key, n: 1, label: l[0].options[0].label } : { say: `Wen meinst du, ${l.map((x) => x.name).join(' oder ')}?` };
   }
-  return { goOn, hint, plea, order, risky, harmless, tied, mend, sound, grant, sendIt, question, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
+  return { goOn, hint, plea, order, risky, harmless, tied, mend, sound, grant, sendIt, question, reply, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
 })();
 if (typeof module !== 'undefined') module.exports = TeamIntent;

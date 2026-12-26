@@ -1022,7 +1022,7 @@ meetBtn.onclick = () => {
 document.getElementById('btn-meetings').onclick = () => showMeetingList();
 
 // Strichsymbole für die Meeting-Fenster
-const ICONS = { vol: '<path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>', mute: '<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>',
+const ICONS = { you: '<path d="M4 13l2.6-7.2A1.3 1.3 0 0 1 7.800 5h8.400a1.300 1.300 0 0 1 1.200.8L20 13v4.500A1.500 1.500 0 0 1 18.500 19h-13A1.500 1.500 0 0 1 4 17.500zM4 13h4.500l1.300 2.500h4.400l1.300-2.500H20"/>', vol: '<path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>', mute: '<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>',
   grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   take: '<path d="M12 4v10M8 10.5l4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   play: '<path d="M8 5.5v13l10-6.5z"/>', pause: '<path d="M9 6v12M15 6v12"/>', hour: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -1552,6 +1552,6 @@ glide(document.querySelector('.view-switch'));
 }
 // Obere Leiste: nimmt sich so viel zurück, wie nötig ist, damit rechts nie etwas aus dem Fenster ragt (Limits, Meldungen und Fensterbreite wechseln)
 { const bar = document.getElementById('bar'), last = document.getElementById('btn-full'); let due = 0;
-  const fit = () => { clearTimeout(due); due = 0; for (const e of [bar, document.body, document.documentElement]) if (e.scrollLeft) e.scrollLeft = 0; /* beim Tabben seitlich gerutscht */ for (let i = 0; i <= 6; i++) { bar.dataset.fit = i; if (last.getBoundingClientRect().right - bar.getBoundingClientRect().left <= bar.clientWidth - 6) return; } };
+  const fit = () => { clearTimeout(due); due = 0; for (const e of [bar, document.body, document.documentElement]) if (e.scrollLeft) e.scrollLeft = 0; /* beim Tabben seitlich gerutscht */ for (const [i, w] of [[0, 1], [1, 1], [2, 1], [3, 1], [3, 0], [4, 0], [5, 0], [6, 0]]) { bar.dataset.fit = i; bar.dataset.you = w; /* „Für dich“ behält sein Wort, bis alles andere kurz ist */ if (last.getBoundingClientRect().right - bar.getBoundingClientRect().left <= bar.clientWidth - 6) return; } };
   const soon = () => { if (!due) due = setTimeout(fit, 16); };
   if (!SINGLE) { window.addEventListener('resize', fit); new ResizeObserver(soon).observe(bar); new MutationObserver(soon).observe(bar, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] }); document.fonts?.ready.then(soon); soon(); } }

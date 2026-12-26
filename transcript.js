@@ -47,7 +47,17 @@ function cleanPrompt(t) {
 }
 
 const FIRST_READ = 4e6, MORE_READ = 24e6; // Protokolle können mehrere hundert MB groß sein: nur das Ende lesen
-const MAX_EVENTS = 80;
+const MAX_TOOLS = 90, MAX_TALK = 500; // Gesagtes bleibt, auch wenn dazwischen Hunderte Arbeitsschritte lagen
+const isTool = (e) => e.k === 'tool' && !e.mail && !e.questions;
+// Nachricht einer anderen Sitzung oder Bericht eines Unteragenten
+function peerMsg(raw) {
+  const m = /<(cross-session-message|agent-message|teammate-message)\b([^>]*)>\n?([\s\S]*?)(?:<\/\1>|$)/.exec(String(raw || '')); if (!m) return null;
+  const at = (k) => (new RegExp(`\\b${k}="([^"]*)"`).exec(m[2]) || [])[1] || '', sub = m[1] === 'agent-message';
+  const body = (sub ? m[3].replace(/^\s*\[Subagent hand-back\][\s\S]*?The report follows:\s*\n/, '').replace(/^ {2}/gm, '') : m[3]).trim(); if (!body) return null;
+  return { k: 'mail', dir: 'in', icon: 'say', sub, from: at('from'), who: sub ? 'Unteragent' : at('from-name') || at('teammate_id'), text: clip(body.replace(/[*#`]/g, ''), 400), full: body.slice(0, 6000) };
+}
+// Was du bei einer Rückfrage angeklickt hast
+function picked(o, s) { const l = []; for (const q of o.questions || []) { const i = s.indexOf(`"${q.q}"="`); if (i < 0) continue; const m = /^([\s\S]*?)"(?=[,.\s]|$)/.exec(s.slice(i + q.q.length + 4)); if (m) l.push({ q: q.q, a: m[1] }); } return l; }
 
 // Ausgabe eines Werkzeugs, gekürzt wie im Terminal: Anfang und Ende
 function outText(c) {
@@ -59,10 +69,10 @@ const diffText = (i) => { const f = (s, p) => String(s || '').split('\n').slice(
 class Tail {
   constructor(file, kind = 'claude') {
     this.file = file; this.kind = kind; this.offset = null; this.rest = Buffer.alloc(0);
-    this.reset();
+    this.first = 0; this.old = []; this.show = 120; this.reset();
   }
   reset() {
-    Object.assign(this, { events: [], open: new Map(), todos: [], todoSeq: 0, prompt: '', promptAt: 0, result: '', resultAt: 0, model: null, ctx: 0, cwd: null, title: null, lastAt: 0, peerAt: 0, interrupted: false, thinking: false, msgId: null, handback: false, alarmAt: 0, orders: [], fault: null });
+    Object.assign(this, { events: [], nTool: 0, open: new Map(), todos: [], todoSeq: 0, prompt: '', promptAt: 0, result: '', resultAt: 0, model: null, ctx: 0, cwd: null, title: null, lastAt: 0, peerAt: 0, interrupted: false, thinking: false, msgId: null, handback: false, alarmAt: 0, orders: [], fault: null });
   }
   // Die letzten Aufträge im Wortlaut; re = womit der Agent zuletzt aufgehört hat, damit ein bloßes „Ja“ verständlich bleibt
   order(text, t) { this.orders.push({ t, text: text.slice(0, 4000), re: this.result.slice(-900) }); if (this.orders.length > 12) this.orders.shift(); }
@@ -84,6 +94,7 @@ class Tail {
     if (cont && this.rest.length) buf = Buffer.concat([this.rest, buf]);
     let start = 0;
     if (!cont && from > 0) { start = buf.indexOf(10) + 1; if (!start) start = buf.length; } // angeschnittene erste Zeile
+    if (!cont) this.first = from + start;
     let i;
     while ((i = buf.indexOf(10, start)) >= 0) {
       const line = buf.toString('utf8', start, i); start = i + 1;
@@ -92,12 +103,24 @@ class Tail {
     }
     this.rest = Buffer.from(buf.subarray(start)); // unvollständige Zeile (Bytes, damit Umlaute nicht zerreißen)
   }
-  push(e) { this.events.push(e); if (this.events.length > MAX_EVENTS) this.events.shift(); }
+  push(e) {
+    this.events.push(e);
+    if (isTool(e) && ++this.nTool > MAX_TOOLS) { const l = this.events, i = l.findIndex(isTool); this.nTool--; if (l[i - 1]?.k === 'gone') { l[i - 1].n++; l.splice(i, 1); } else l[i] = { t: l[i].t, k: 'gone', icon: 'done', n: 1, text: '' }; }
+    if (this.events.length > MAX_TALK + MAX_TOOLS) { this.old.push(this.events.shift()); if (isTool(this.old.at(-1))) this.nTool--; if (this.old.length > 2000) this.old.shift(); }
+  }
+  // Weiter zurück im Gespräch: liest das Stück davor nach
+  older() {
+    this.show += 80; let all = [...this.old, ...this.events], n = all.filter((e) => e.k !== 'tool' && e.k !== 'gone').length;
+    for (let i = 0; i < 3 && this.first > 0 && n < this.show; i++) { const t = new Tail(this.file, this.kind); t.read(Math.max(0, this.first - 8e6), this.first); this.old = [...t.old, ...t.events, ...this.old].slice(-2000); n += t.events.filter((e) => e.k !== 'tool' && e.k !== 'gone').length; this.first = t.first >= this.first ? Math.max(0, this.first - 8e6) : t.first; }
+    return this.view().more;
+  }
+  // Der Ausschnitt fürs Gespräch: die letzten Äußerungen und alles, was dazwischen geschah
+  view() { const all = [...(this.old || []), ...this.events]; let i = all.length, n = 0; while (i > 0 && n < this.show) { i--; if (all[i].k !== 'tool' && all[i].k !== 'gone') n++; } return { list: all.slice(i), more: i > 0 || this.first > 0 }; }
   claude(line) {
     if (line.startsWith('{"type":"ai-title"')) { this.title = JSON.parse(line).aiTitle || this.title; return; }
     // Nachricht, während der Agent arbeitet: steht nur als Anhang im Protokoll
     if (line.includes('"queued_command"') && line.includes('"type":"attachment"')) {
-      const d = JSON.parse(line), a = d.attachment; if (a?.origin?.kind === 'peer') this.peerAt = Date.parse(d.timestamp) || Date.now(); if (d.type !== 'attachment' || a?.type !== 'queued_command' || a.commandMode !== 'prompt' || a.isMeta || d.isSidechain || (a.origin && a.origin.kind !== 'human')) return;
+      const d = JSON.parse(line), a = d.attachment; if (a?.origin?.kind === 'peer') { this.peerAt = Date.parse(d.timestamp) || Date.now(); const pm = !d.isSidechain && peerMsg(typeof a.prompt === 'string' ? a.prompt : (a.prompt || []).map?.((x) => x.text || '').join('\n')); if (pm) this.push({ t: this.peerAt, ...pm }); } if (d.type !== 'attachment' || a?.type !== 'queued_command' || a.commandMode !== 'prompt' || a.isMeta || d.isSidechain || (a.origin && a.origin.kind !== 'human')) return;
       const p = cleanPrompt(typeof a.prompt === 'string' ? a.prompt : (a.prompt || []).map?.((x) => x.text || '').join('\n')), t = Date.parse(d.timestamp) || Date.now(); if (!p) return;
       this.order(p, t); this.push({ t, k: 'prompt', icon: 'user', text: clip(p, 400), full: p.slice(0, 3000) }); return;
     }
@@ -111,12 +134,12 @@ class Tail {
     if (d.type === 'user') {
       if (Array.isArray(c)) for (const x of c) if (x.type === 'tool_result') {
         const o = this.open.get(x.tool_use_id);
-        if (o) { o.out = outText(x.content); o.done = true; o.err = !!x.is_error; o.t2 = t; this.open.delete(x.tool_use_id); }
+        if (o) { o.out = outText(x.content); o.done = true; o.err = !!x.is_error; o.t2 = t; this.open.delete(x.tool_use_id); if (o.questions && !x.is_error) { const l = picked(o, typeof x.content === 'string' ? x.content : (x.content || []).map((y) => y.text || '').join('\n')); if (l.length) this.push({ t, k: 'answer', icon: 'user', text: clip(l.map((y) => y.a).join('; '), 400), qa: l }); } }
         if (o?.todo) { const id = /#(\d+)/.exec(typeof x.content === 'string' ? x.content : x.content?.map?.((y) => y.text || '').join(' ') || ''); if (id) o.todo.id = id[1]; }
       }
       const raw = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x) => x.type === 'text').map((x) => x.text).join('\n') : '';
       if (/^\[Request interrupted by user/.test(raw.trim())) { this.interrupted = true; this.open.clear(); this.push({ t, k: 'stop', icon: 'stop', text: 'Angehalten' }); return; }
-      if (d.origin?.kind === 'peer') this.peerAt = t; // Nachricht einer anderen Sitzung: kein Auftrag der Leitung
+      if (d.origin?.kind === 'peer') { this.peerAt = t; const pm = !d.isSidechain && peerMsg(raw); if (pm) { this.push({ t, ...pm }); return; } } // Nachricht einer anderen Sitzung: kein Auftrag der Leitung
       if (d.isMeta || (Array.isArray(c) && c.some((x) => x.type === 'tool_result'))) return;
       const p = cleanPrompt(raw);
       if (!p) { if (/<task-notification>/.test(raw)) this.push({ t, k: 'note', icon: 'team', text: 'Rückmeldung aus dem Hintergrund' }); return; }
@@ -203,4 +226,4 @@ class Tail {
     return { icon: 'think', text: 'Denkt nach', t: e.t2 || e.t };
   }
 }
-module.exports = { outText, Tail, clip, describeTool, cleanPrompt };
+module.exports = { peerMsg, outText, Tail, clip, describeTool, cleanPrompt };
