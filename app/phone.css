@@ -157,3 +157,7 @@ body.light.phone-on { color-scheme: light; } #phone .pi.i-dots { stroke-width: 3
 #phone .wa-write textarea::placeholder { white-space: nowrap; } #phone .wa-write textarea:placeholder-shown { overflow: hidden; } #phone > :first-child { min-height: 0; }
 @media (max-height: 560px) { #phone .ph-state { display: none; } #phone .ph-tabs button { min-height: 48px; } #phone .ph-tabs button span { display: none; } }
 @media (max-width: 420px) { #phone .wa-write { padding-inline: 8px; gap: 2px; } }
+
+/* Im geöffneten Chat zählt auf dem Handy jede Breite und quer jede Zeile: Bereichsleiste weg, Zurück-Pfeil bleibt */
+@media (max-width: 640px) { #phone[data-on=chat]:has(.wa.open) { grid-template-columns: minmax(0, 1fr); } #phone[data-on=chat]:has(.wa.open) > .ph-rail { display: none; } }
+@media (max-height: 480px) { .wa-room > header { height: 44px; } #phone .wa-who { height: 42px; } #phone .wa-room > header .av { width: 32px; height: 32px; } #phone .wa-who small { display: none; } #phone .wa-write { padding-block: 4px; } #phone .wa-write textarea { min-height: 36px; padding-block: 7px; } #phone .wa-write .ic { height: 36px; min-height: 36px; } #bar { min-height: 0; } }

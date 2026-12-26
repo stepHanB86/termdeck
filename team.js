@@ -876,7 +876,8 @@ module.exports = function team(deps) {
   const ENDE = /\s*[*„"]*GESPRÄCH ZU ENDE[*“".]*\s*$/i, MIN_TURNS = 3;
   S.dialogs = S.dialogs || []; S.holds = (S.holds || []).filter((x) => Date.now() - x.at < 3 * 864e5);
   // ---------- Nachrichtenbuch: alles, was Kräfte einander sagen, chronologisch und auf Dauer ----------
-  const book = require('./verlauf.js')({ file: path.join(dir, 'nachrichten.json'), nameOf: (k) => (k ? S.people[k]?.name || 'Jemand' : S.settings.me || 'Leitung'), changed: () => { bookRev++; publish(); } });
+  let up = false; setImmediate(() => { up = true; }); // Beim Laden übernommene Einträge noch nicht anzeigen: Der Rest von team.js ist da noch nicht bereit
+  const book = require('./verlauf.js')({ file: path.join(dir, 'nachrichten.json'), nameOf: (k) => (k ? S.people[k]?.name || 'Jemand' : S.settings.me || 'Leitung'), changed: () => { bookRev++; if (up) publish(); } });
   if (!book.size()) for (const k of S.dialogs) (k.lines || []).forEach((x, n) => book.add({ id: `${k.id}-${n}`, t: x.at, kind: 'sagt', from: x.key, to: x.key === k.to ? k.from : k.to, say: x.say, text: x.text, thread: k.id })); // Gespräche von vorher
   // Von einer Sitzung direkt an eine andere geschrieben (Werkzeug von Claude Code): steht im Protokoll der schreibenden Kraft
   if (!book.logged()) for (const r of S.reports) { book.add({ id: `r-${r.id}-a`, t: r.t - 1, kind: 'start', to: r.key, thread: `r-${r.id}`, say: gist(r.prompt || r.title), text: r.prompt }); book.add({ id: `r-${r.id}`, t: r.t, kind: 'fertig', from: r.key, thread: `r-${r.id}`, say: gist(r.result), text: r.result }); } // Berichte von vorher
