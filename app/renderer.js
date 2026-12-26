@@ -98,7 +98,7 @@ async function createPane(cwd, cmd, attach) {
   if (!SHOT) try { const gl = new WebglAddon.WebglAddon(); gl.onContextLoss(() => gl.dispose()); term.loadAddon(gl); } catch {}
 
   term.attachCustomKeyEventHandler((e) => handleKey(e, pane));
-  term.onData((d) => pane.ptyId && deck.write(pane.ptyId, d));
+  if (cmd) pane.ran = Date.now(); term.onData((d) => { if (!pane.ptyId) return; if (d[0] !== '\x1b') pane.typed = Date.now(); deck.write(pane.ptyId, d); });
   term.onResize(({ cols, rows }) => pane.ptyId && deck.resize(pane.ptyId, cols, rows));
   term.onTitleChange((t) => { pane.title = t; updateTitle(pane); });
   term.onBell(() => { if (focusedId !== id) el.classList.add('bell'); });
@@ -813,7 +813,9 @@ function updateWaiting() {
   waitEl.title = [...waiting.values()].join('\n');
 }
 waitEl.onclick = openTakeover;
+const flashEars = new Set(), heardFlash = (f) => { flashEars.add(f); return () => flashEars.delete(f); };
 function flash(msg, stay) {
+  for (const f of flashEars) f(String(msg));
   const f = document.createElement('div'); f.className = 'flash'; f.textContent = msg;
   let box = document.getElementById('flashes');
   if (!box) { box = document.createElement('div'); box.id = 'flashes'; document.body.appendChild(box); }
@@ -927,6 +929,19 @@ window.addEventListener('mousedown', (e) => { if (!e.target.closest('#help, #btn
 document.getElementById('btn-take').onclick = openTakeover;
 document.getElementById('btn-new').onclick = newTerminal;
 document.getElementById('btn-balance').onclick = balance;
+// ---------- Leere Terminals ----------
+// Ist ein Agent fertig und beendet, bleibt eine leere Eingabezeile zurück. Solche Kacheln schließen sich nach drei Minuten selbst.
+// Wer dort selbst getippt oder das Terminal selbst geöffnet hat, behält es; dafür gibt es oben „Leere schließen“.
+const btnTidy = document.getElementById('btn-tidy'), REST = +deck.idleTile || 180000;
+async function emptyPanes() { const l = new Set(await deck.emptyPtys()); for (const p of panes.values()) { if (p.ai) { p.ran = Date.now(); p.typed = 0; } if (!l.has(p.ptyId) || p.ai) p.bare = 0; else p.bare ||= Date.now(); } return [...panes.values()].filter((p) => p.bare && rec?.paneId !== p.id && Date.now() - (p.typed || 0) > 20000); }
+function closeEmpty(l) { l = l.filter((p) => panes.has(p.id)); if (l.length && l.length === panes.size) l = l.filter((p) => p.id !== (focusedId ?? l[0].id)); for (const p of l) closePane(p.id); return l.length; }
+async function tidy() {
+  if (SINGLE || !tree) return; const l = await emptyPanes(), seen = !document.body.classList.contains('team-mode') && document.hasFocus();
+  const n = closeEmpty(l.filter((p) => p.ran && !p.typed && Date.now() - Math.max(p.ran, p.bare) > REST && !(seen && p.id === focusedId))); if (n) balance();
+  const k = (await emptyPanes()).length, can = Math.min(k, panes.size - 1); btnTidy.hidden = can < 1; if (can > 0) btnTidy.querySelector('.lbl').textContent = can === 1 ? 'Leeres schließen' : `${can} leere schließen`;
+}
+btnTidy.onclick = async () => { const n = closeEmpty(await emptyPanes()); if (n) { balance(); flash(n === 1 ? 'Ein leeres Terminal geschlossen.' : `${n} leere Terminals geschlossen.`); } tidy(); };
+if (!SINGLE) setInterval(() => tidy().catch(() => {}), REST < 60000 ? 700 : 5000);
 document.getElementById('btn-full').onclick = () => deck.toggleFullscreen();
 document.getElementById('btn-meeting').onclick = () => {
   setMeeting(!meeting);

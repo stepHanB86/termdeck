@@ -14,7 +14,11 @@
     const n = S.rooms.reduce((a, r) => a + r.unread + r.wait, 0), run = S.rooms.some((r) => r.meet); badge.hidden = !n && !S.live.on && !run; badge.textContent = S.live.on || run ? '' : n > 99 ? '99+' : n; badge.classList.toggle('live', S.live.on || run); btn.title = S.live.on ? `Du bist im Meeting „${S.live.title}“` : run ? 'Ein Meeting läuft' : 'Räume: mit Kollegen und Kunden arbeiten';
   }
   // Hört das Meeting die Agenten, gelten dieselben Regeln wie bei Meetings in anderen Programmen: nichts Privates vorlesen
-  deck.onRaum((d) => { S = d; const m = T()?.meet; if (m) { const was = m.room; m.room = !!(d.live.on && d.live.hear); if (was && !m.room) m.keys.clear(); } draw(); });
+  const waited = new Set();
+  deck.onRaum((d) => { S = d;
+    // Wartet jemand nicht mehr, verschwinden die Knöpfe zum Hereinlassen in der Zentrale
+    const still = new Set(d.rooms.flatMap((r) => (r.waits || []).map((m) => r.id + ' ' + m))); let less = false; for (const m of T()?.chat || []) if (m.go?.some((g) => g.mid && g.raum && waited.has(g.raum + ' ' + g.mid) && !still.has(g.raum + ' ' + g.mid))) { m.go = m.go.filter((g) => !(g.mid && g.raum)); less = true; } waited.clear(); for (const k of still) waited.add(k); if (less) window.teamUi.redraw();
+    const m = T()?.meet; if (m) { const was = m.room; m.room = !!(d.live.on && d.live.hear); if (was && !m.room) m.keys.clear(); } draw(); });
   deck.onRaumEvent((e) => {
     if (e.kind === 'back') return void show(false); if (e.kind === 'open') return void show(true, { a: 'open', id: e.id }); const t = T(); if (!t?.chat) return;
     if (e.kind === 'say' && on) return; const go = e.kind === 'wait' ? [{ raum: e.id, mid: e.mid, label: 'Hereinlassen' }, { raum: e.id, mid: e.mid, fest: 1, label: 'Dauerhaft Zutritt geben' }, { raum: e.id, label: 'Raum öffnen' }] : e.kind === 'ready' ? [{ raum: e.id, task: e.task, label: 'Ergebnis senden' }, { raum: e.id, label: 'Erst ansehen' }] : [{ raum: e.id, label: e.kind === 'meet' ? 'Zum Meeting' : 'Raum öffnen', meet: e.kind === 'meet' }];

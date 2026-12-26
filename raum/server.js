@@ -29,7 +29,8 @@ module.exports = function raumServer({ dir, createKey, web = path.join(__dirname
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
   const CSP = "default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' ws: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   function page(q, r, p) {
-    const f = p === '/' || /^\/[rm]\//.test(p) ? 'index.html' : decodeURIComponent(p.slice(1)), full = path.join(web, f), ext = path.extname(full); if (!full.startsWith(web + path.sep) || !TYPES[ext] || !fs.existsSync(full)) { r.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Diese Seite gibt es nicht.'); }
+    if (p === '/handy' || (p === '/' && /^deck\./i.test(q.headers.host || ''))) { r.writeHead(302, { location: '/handy/', 'cache-control': 'no-store' }); return r.end(); } // TermDeck fürs Handy
+    const f = p === '/handy/' ? 'handy/index.html' : p === '/' || /^\/[rm]\//.test(p) ? 'index.html' : decodeURIComponent(p.slice(1)), full = path.join(web, f), ext = path.extname(full); if (!full.startsWith(web + path.sep) || !TYPES[ext] || !fs.existsSync(full)) { r.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Diese Seite gibt es nicht.'); }
     const st = fs.statSync(full), tag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, h = { 'content-type': TYPES[ext], 'cache-control': 'no-cache', etag: tag, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow', 'content-security-policy': CSP, 'permissions-policy': 'camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), geolocation=(), payment=()', 'strict-transport-security': 'max-age=31536000' };
     if (q.headers['if-none-match'] === tag) { r.writeHead(304, h); return r.end(); } r.writeHead(200, { ...h, 'content-length': st.size }); if (q.method === 'HEAD') return r.end(); fs.createReadStream(full).pipe(r);
   }
@@ -71,6 +72,7 @@ module.exports = function raumServer({ dir, createKey, web = path.join(__dirname
       }
       if (what === 'blob' && m[3]) {
         const f = at(room.id, 'dateien', m[3]); if (q.method === 'GET') { if (!fs.existsSync(f)) no(404, 'Diese Datei gibt es nicht mehr.'); r.writeHead(200, { ...cors, 'content-type': 'application/octet-stream', 'content-length': fs.statSync(f).size, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' }); return fs.createReadStream(f).pipe(r); }
+        if (q.method === 'DELETE') { if (!me.host) no(403, 'Das darf nur, wer den Raum leitet.'); fs.rmSync(f, { force: true }); return send(200, { ok: true }); }
         if (q.method !== 'PUT') no(405, 'So geht das nicht.'); if (fs.existsSync(f)) no(409, 'Gibt es schon.'); if (+q.headers['content-length'] > LIM.blob) no(413, 'Die Datei ist größer als 95 MB.'); if (du(at(room.id)) > LIM.room || du(dir) > LIM.all) no(507, 'Der Speicher des Raums ist voll.');
         const d = await body(q, LIM.blob).catch((e) => { throw e.code === 413 ? Object.assign(e, { message: 'Die Datei ist größer als 95 MB.' }) : e; }); fs.writeFileSync(f + '.t', d, { mode: 0o600 }); fs.renameSync(f + '.t', f); return send(200, { ok: true });
       }

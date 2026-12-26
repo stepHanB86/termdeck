@@ -8,9 +8,11 @@ function parse(t) {
   const m = /termdeck:([\w-]{40,400})/.exec(String(t || '')); if (!m) return null; let a; try { a = JSON.parse(Buffer.from(m[1], 'base64url').toString()); } catch { return null; }
   return Array.isArray(a) && /^https:\/\/[\w.-]+(:\d+)?$|^http:\/\/127\.0\.0\.1:\d+$/.test(a[0]) && /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(a[1]) && /^[\w-]{22}$/.test(a[2]) ? { base: a[0], id: a[1], secret: a[2] } : null;
 }
-module.exports = function verbund({ dir, box, S, uid, clip, safeText, take, onBound, onGone, say, changed }) {
+module.exports = function verbund({ dir, box, S, uid, clip, safeText, take, onBound, onGone, say, changed, here = () => ({}), onMsg = () => {}, onMark = () => {}, onUp = () => {} }) {
+  // Anwesenheit: Beide Seiten sagen sich flüchtig, ob jemand am Rechner sitzt und wie viele Agenten arbeiten. Nie Namen, nie Inhalte
+  const mood = new Map(), hail = (x) => { const c = run.get(x.id); if (x.key && c?.state().up) c.send({ t: 'deck', k: 'hier', v: 2, ...here() }, { eph: true }).catch(() => {}); };
   const F = path.join(dir, 'verbund.json'), run = new Map(); let l = []; try { l = JSON.parse(fs.readFileSync(F, 'utf8')); } catch {}
-  const save = () => { fs.writeFileSync(F + '.t', JSON.stringify(l, null, 1), { mode: 0o600 }); fs.renameSync(F + '.t', F); };
+  const save = () => { fs.writeFileSync(F + '.t', JSON.stringify(l, (k, v) => (k[0] === '_' ? undefined : v), 1), { mode: 0o600 }); fs.renameSync(F + '.t', F); };
   const server = () => { try { const c = JSON.parse(fs.readFileSync(path.join(box, 'zugang.json'), 'utf8')); return c.base && c.key ? c : null; } catch { return null; } };
   const byId = (id) => l.find((x) => x.id === id), of = (key) => l.find((x) => x.key === key && !x.gone), clean = (n) => clip(safeText(n).replace(/\s+/g, ' ').trim(), 40);
   let t = 0; const push = () => { clearTimeout(t); t = setTimeout(changed, 60); };
@@ -26,12 +28,16 @@ module.exports = function verbund({ dir, box, S, uid, clip, safeText, take, onBo
           for (const y of p) if (y.state === 'wartet' && y.mid !== s.me) { if (x.peer) { c.host('kick', { mid: y.mid }).catch(() => {}); continue; } if (asked !== y.mid) { asked = y.mid; say({ ask: x.id, mid: y.mid, name: y.name, text: `${y.name} möchte sich mit deinem TermDeck verbinden.` }); } }
           if (x.peer && s.up && p.length && !s.live[x.peer]) return end(x, `${x.name} hat die Verbindung beendet.`);
         } else if (s.info.state === 'da' && !x.key) { const h = p.find((y) => y.host); if (h) { x.peer = h.mid; x.name = clean(h.name); onBound(x); save(); } }
+        if (x.key && x.peer && s.up) { const there = !!s.live[x.peer]?.on; if (there !== !!x._there) { x._there = there; x.seen = Date.now(); if (there) hail(x); else mood.delete(x.id); } if (!x._up) { x._up = true; hail(x); onUp(x); } } else x._up = false;
         const on = `${s.up}|${p.map((y) => y.mid + y.state + y.on)}`; if (on !== told) { told = on; push(); }
       },
+      onFlash: ({ from, d }) => { if (d?.t !== 'deck' || d.k !== 'hier' || !x.key || x.peer && from !== x.peer) return; const was = JSON.stringify(mood.get(x.id)), now = { away: !!d.away, n: Math.max(0, Math.min(99, d.n | 0)), quiet: !!d.quiet }; mood.set(x.id, now); x.seen = Date.now(); if (x.v !== 2) { x.v = 2; save(); hail(x); onUp(x); } if (was !== JSON.stringify(now)) push(); },
       onAll: (e) => { chain = chain.then(async () => {
         if (e.seq <= (x.seq || 0)) return; const mine = e.from === c.state().me || e.from === x.room.mid, d = e.d;
         if (!mine && d?.t === 'deck' && x.key && (!x.peer || e.from === x.peer)) {
           if (d.k === 'da') take(x, { got: String(d.id || '') });
+          else if (d.k === 'marke') onMark(x, { ids: (Array.isArray(d.ids) ? d.ids : []).slice(0, 200).map(String), read: !!d.read });
+          else if (d.k === 'msg' && typeof d.id === 'string') { let m = d; if (d.file) try { m = { ...d, ...JSON.parse(Buffer.from(await c.download(d.file)).toString('utf8')) }; } catch { m = { ...d, text: '(Die Nachricht ließ sich nicht laden.)' }; } if (await onMsg(x, { id: d.id.slice(0, 40), text: String(m.text || '').slice(0, 100000), files: (Array.isArray(m.files) ? m.files : []).slice(0, 20), load: (f) => c.download(f) })) c.send({ t: 'deck', k: 'marke', ids: [d.id.slice(0, 40)] }).catch(() => {}); }
           else if (d.k === 'hand') { let b = d.body; if (d.file) for (let i = 0; ; i++) try { b = JSON.parse(Buffer.from(await c.download(d.file)).toString('utf8')); break; } catch (err) { if (!err.net || i > 4 || run.get(x.id) !== c) { b = null; break; } await new Promise((ok) => setTimeout(ok, 2000)); } if (b && await take(x, { body: b, load: (f) => c.download(f) })) c.send({ t: 'deck', k: 'da', id: String(b.id || '').slice(0, 40) }).catch(() => {}); }
         }
         x.seq = e.seq; save();
@@ -61,7 +67,15 @@ module.exports = function verbund({ dir, box, S, uid, clip, safeText, take, onBo
       if (c) { await (x.host ? c.api('', { method: 'DELETE' }) : c.leave()).catch(() => {}); c.stop(); } if (x.key) onGone(x, ''); push(); return { ok: true };
     },
   };
-  return { ops, parse, of, byKey: (key) => { const x = of(key); if (!x) return null; const c = run.get(x.id), s = c?.state(); return { id: x.id, on: !!s?.live[x.peer]?.on, up: !!s?.up }; },
+  return { ops, parse, of, byKey: (key) => { const x = of(key); if (!x) return null; const c = run.get(x.id), s = c?.state(); const on = !!s?.live[x.peer]?.on; return { id: x.id, on, up: !!s?.up, v: x.v || 1, seen: x.seen || 0, ...(on ? mood.get(x.id) : {}) }; },
+    hail: () => { for (const x of l) if (x.key && !x.gone) { if (x._there) x.seen = Date.now(); hail(x); } },
+    mark: (key, ids, read) => { const x = of(key), c = x && run.get(x.id); return c && ids.length ? c.send({ t: 'deck', k: 'marke', ids, ...(read ? { read: true } : {}) }) : Promise.resolve(); },
+    async msg(key, m) {
+      const x = of(key), c = x && run.get(x.id); if (!c) return { error: 'Die Verbindung zu diesem TermDeck besteht nicht mehr.' }; if (!c.state().up) return { wait: true };
+      try { const up = []; for (const f of m.files) { const st = fs.statSync(f); if (!st.isFile() || st.size > FILE) return { error: `„${path.basename(f)}“ ist keine Datei oder größer als 90 MB.` }; up.push(await c.upload(path.basename(f), '', await fs.promises.readFile(f))); }
+        const raw = Buffer.from(JSON.stringify({ text: m.text, files: up })); await c.send({ t: 'deck', k: 'msg', id: m.id, ...(raw.length > BIG ? { file: await c.upload('nachricht', 'application/json', raw) } : { text: m.text, files: up }) }); return { ok: true };
+      } catch (e) { return e.net ? { wait: true } : { error: e.code === 507 ? 'Der Speicher dieser Verbindung ist voll. Trennt und verbindet euch neu.' : String(e.message || e) }; }
+    },
     // Große Übergaben und Dateien liegen verschlüsselt auf dem Server, die Nachricht nennt nur, wo
     async send(key, body, files = []) {
       const x = of(key), c = x && run.get(x.id); if (!c) return { error: 'Die Verbindung zu diesem TermDeck besteht nicht mehr.' };

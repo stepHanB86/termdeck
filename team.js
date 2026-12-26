@@ -271,7 +271,7 @@ module.exports = function team(deps) {
       if (a.asleep) { const back = S.asleep[key]?.back && !a.waking; Object.assign(a, { asleep: false, waking: 0, wakes: 0, wakeErr: '', wakePty: null, prev: null, here: Date.now(), lastState: null }); delete S.asleep[key]; if (!back) log('wake', `${p.name} ist wieder wach`, key); save(); }
       const t = kind === 'opencode' ? oc.tail(s.id) : kind === 'prog' ? progs.get(s.ptyId)?.tail : file ? tail(file, kind) : null;
       Object.assign(a, { ptyId: s.ptyId || null, pid: s.pid, kind, raw, waitingFor: sess?.waitingFor || null, name: p.name, startCwd: sess?.cwd || t?.cwd || null, cwd: t?.cwd || sess?.cwd || null,
-        session: sess?.name || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', title: headline(a.key, t) || sess?.name || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', model: kind === 'prog' ? s.name : t?.model || null, ctx: t?.ctx || 0, tail: t, file,
+        session: topic(sess?.name, p, a.key) || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', title: headline(a.key, t) || topic(sess?.name, p, a.key) || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', model: kind === 'prog' ? s.name : t?.model || null, ctx: t?.ctx || 0, tail: t, file,
         subs: kind === 'claude' && file ? subAgents(file, sess, true) : [] });
       a.dept = (p.fixed && home(p.dept)) ? p.dept : classify(a);
       a.project = projectOf(a);
@@ -403,13 +403,17 @@ module.exports = function team(deps) {
   }
   // Startbefehl für eine Sitzung, die nach einem Neustart von TermDeck wieder aufgeht (null: wie gewohnt)
   const restoreCmd = (key, cwd) => { const p = S.people[key]; if (!(p?.mail || p?.phone || p?.skills?.length) || !UU.test(key)) return null; const c = p.last?.kind === 'claude' && p.last.cmd?.includes(`--resume ${key}`) ? p.last.cmd : `claude --resume ${key}`; return dirsCmd(briefCmd(c, key, cwd || p.last?.cwd), key); };
+  // Jede Kraft läuft unter ihrem Namen: Sonst stehen in der Liste der Sitzungen nur Gesprächsthemen, und Kollegen finden sich dort nicht
+  const nameArg = (n) => { const x = String(n || '').replace(/[^\p{L}\p{N} .-]/gu, '').replace(/\s+/g, ' ').trim(); return x ? ` '--name=${x}'` : ''; };
+  const named = (cmd, key) => String(cmd).replace(/ '--name=[^']*'| --name=\S+/g, '').replace(/^(\s*claude)\b/, (m) => m + nameArg(S.people[key]?.name));
+  const topic = (n, p, key) => (n && (n === p.name || S.renames?.some((r) => r.key === key && r.from === n)) ? '' : n);
   // Rolle und Wissen als feste Anweisung; bei jedem Start frisch geschrieben
   function briefCmd(cmd, key, cwd) {
     const p = S.people[key], d = p?.dept, has = know.relevant(d).length > 0;
     cmd = cmd.replace(/ --append-system-prompt-file ('[^']*'|\S+)/g, (m, f) => (f.replace(/^'|'$/g, '').startsWith(dir) ? '' : m));
     know.write(); let f = know.fileOf(d); const main = cwd || agents.get(key)?.startCwd || S.asleep[key]?.cwd || p.last?.cwd || HOME, also = [S.settings.me ? `Die Leitung heißt ${S.settings.me}. Sprich ${S.settings.me} direkt an und nenne den Namen ab und zu, wo es im Gespräch natürlich klingt, nie in jeder Nachricht.` : '', alsoText(key, main), p.mail ? post.text(key) : '', p.phone ? post.phoneText(key, !!S.settings.mePhone) : '', skill.text(p.skills, p.mail || p.phone)].filter(Boolean).join('\n\n'), base = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; cmd = skill.strip(cmd.replace(/ --disallowedTools=WebFetch,WebSearch/g, '')); const lib = p.mail || p.phone ? null : skill.folder(key, p.skills); if (cmd.includes('/postfach/schutz-')) cmd = cmd.replace(/ --settings=('[^']*\/postfach\/schutz-[^']*'|\S*\/postfach\/schutz-\S+)/g, '').replace(/ --(strict-mcp-config|tools=Bash)(?=\s|$)/g, ''); const char = CH.rule(charOf(key)); if (!base && !p.role && !also && !char) return cmd; if (p.mail || p.phone) cmd = cmd.replace(/ --(chrome|ide)(?=\s|$)/g, ''); const shut = p.mail || p.phone ? ` --disallowedTools=WebFetch,WebSearch ${post.shield(key, [main, ...outer(key)]).map(q).join(' ')}` : ''; // Wer fremde E-Mails liest, soll nichts davon ins Netz geben können
     if (p.role || also || char) { fs.mkdirSync(ROLES, { recursive: true }); f = path.join(ROLES, `${key.replace(/[^\w-]/g, '_')}.md`); fs.writeFileSync(f, `# Deine Rolle\n\n${p.role ? `Du heißt ${p.name} und hast im Team eine feste Zuständigkeit:\n\n${p.role}\n\n` : `Du heißt im Team ${p.name}.\n\n`}${also ? `${also}\n\n` : ''}${char ? `${char}\n\n` : ''}${base}`, { mode: 0o600 }); }
-    return cmd.replace(/^(\s*claude)\b/, (m) => `${m} --append-system-prompt-file ${q(f)}${shut}${lib ? ` ${q(`--add-dir=${lib}`)}` : ''}`);
+    return named(cmd, key).replace(/^(\s*claude)\b/, (m) => `${m} --append-system-prompt-file ${q(f)}${shut}${lib ? ` ${q(`--add-dir=${lib}`)}` : ''}`);
   }
   function standby({ name, dep, folder, model, voice, role, also, quiet }) {
     const key = require('crypto').randomUUID(), full = path.resolve(folder);
@@ -527,6 +531,7 @@ module.exports = function team(deps) {
   const isHuman = (a) => a?.kind === 'mensch', openItems = (p) => (p.human?.items || []).filter((x) => !x.doneAt);
   function humanTail(p) {
     const l = p.human.items, o = openItems(p).at(-1), d = l.filter((x) => x.doneAt && !x.no).sort((a, b) => a.doneAt - b.doneAt).at(-1), last = l.at(-1), ask = openItems(p).find((x) => x.ask), ev = [];
+    for (const m of (p.human.chat || []).slice(-80)) ev.push({ t: m.t, k: m.me ? 'prompt' : 'text', icon: 'say', text: clip(m.text || 'Datei', 400), full: `${m.text}${m.files?.length ? `${m.text ? '\n\n' : ''}Datei${m.files.length > 1 ? 'en' : ''}:\n${m.files.join('\n')}` : ''}`, msg: { id: m.id, st: m.st, fail: m.fail } });
     for (const x of l.slice(-20)) { if (!x.own) ev.push({ t: x.at, k: 'prompt', icon: 'user', text: clip(x.text, 400), full: x.text.slice(0, 4000) }); for (const y of x.thread || []) ev.push({ t: y.t, k: y.me ? 'text' : 'prompt', icon: 'say', text: clip(y.text, 400), full: y.text }); if (x.doneAt) ev.push({ t: x.doneAt, k: 'text', icon: x.no ? 'x' : 'done', text: clip(x.answer, 400), full: x.answer }); }
     return { events: ev.sort((a, b) => a.t - b.t), open: new Map(ask ? [['f', { text: ask.thread.filter((y) => y.me).at(-1)?.text || '' }]] : []), todos: [], prompt: (o || last)?.text || '', promptAt: (o || last)?.at || 0, result: d?.answer || '', resultAt: d?.doneAt || 0, lastAt: Math.max(0, ...ev.map((e) => e.t)), model: null, ctx: 0, interrupted: false,
       activity: () => (o ? { icon: 'clock', text: clip(o.text, 110), t: o.at } : null) };
@@ -552,6 +557,18 @@ module.exports = function team(deps) {
     const m = mailText(p, x), r = await mail().send({ to: p.human.mail, subject: clip(safeText(o.subject || m.subject), 160), text: safeText(o.text || m.text).slice(0, 30000) });
     if (!r.ok) { x.fail = r.error; save(); publish(true); return { error: r.error }; } delete x.fail; x.sent = { how: 'E-Mail', at: Date.now() }; log('sent', `E-Mail an ${p.name}: ${clip(x.text, 80)}`, key); save(); publish(true); return { ok: true };
   }
+  // ---------- Nachrichten an andere TermDecks: wie in einem Messenger. Kein Auftrag, nichts bleibt offen, nichts wird geprüft oder zurückgehalten ----------
+  const sendingTo = new Set();
+  async function flushChat(key) {
+    const p = S.people[key], d = p?.human?.deck && bund.byKey(key); if (!d?.up || sendingTo.has(key)) return; sendingTo.add(key);
+    try { for (const m of (p.human.chat || []).filter((x) => x.me && x.st === 'wait')) { const r = d.v >= 2 ? await bund.msg(key, m) : await hand.ops['share-send']({ key, title: 'Nachricht', text: m.text, files: m.files, me: S.settings.linkMe || S.settings.me || '', checked: true }); if (r.wait) break; if (r.ok) { m.st = 'sent'; delete m.fail; } else { m.st = 'fail'; m.fail = r.error || 'Das hat nicht geklappt.'; } } }
+    catch (e) { log('error', `Nachricht an ${p.name}: ${e.message}`, key); } finally { sendingTo.delete(key); people(); save(); publish(true); }
+  }
+  function message(key, text, files = []) {
+    const p = S.people[key]; if (!p?.human?.deck) return { error: 'Diese Person ist nicht über TermDeck verbunden.' }; text = safeText(text).trim().slice(0, 100000); const s = splitDocs(text); text = s.text; files = [...s.files, ...files].slice(0, 20); if (!text && !files.length) return { error: 'Die Nachricht ist leer.' };
+    const m = { id: uid() + uid(), me: true, t: Date.now(), text, files, st: 'wait' }; (p.human.chat ||= []).push(m); p.human.chat = p.human.chat.slice(-400); people(); save(); publish(true); flushChat(key); return { ok: true, id: m.id, msg: true };
+  }
+  const splitDocs = (t) => { const m = /(?:^|\n\n)Datei(?:en)?:\n((?:\/[^\n]+\n?)+)$/.exec(t); const l = m ? m[1].trim().split('\n') : []; return m && l.every((f) => fs.existsSync(f)) ? { text: t.slice(0, m.index).trim(), files: l } : { text: t, files: [] }; };
   function toHuman(j) {
     const p = S.people[j.to], c = compose(j), x = { id: uid(), text: c.text.replace(/\n\nErgebnis von [^\n]*:\n$/, '').trim().slice(0, 12000), material: c.material || '', by: j.from || j.by || null, at: Date.now(), taskId: j.taskId || null, talk: j.talk || null, flow: j.flow || null, sent: null, thread: [], ...(!j.from && !j.by && !j.flow && !j.talk ? { mine: true } : {}) };
     const done = p.human.items.filter((y) => y.doneAt); if (done.length > 60) p.human.items.splice(p.human.items.indexOf(done[0]), 1);
@@ -582,6 +599,13 @@ module.exports = function team(deps) {
       x.key = key; x.name = S.people[key].name; S.people[key].human.deck = x.id; people(); save(); broadcast('team:event', { kind: 'link', key, text: `Verbunden: ${x.name} ist jetzt in deinem Team. Du kannst Aufträge geben und Ergebnisse austauschen.` });
     },
     onGone: (x, why) => { const p = S.people[x.key]; if (p?.human) { delete p.human.deck; save(); } if (why) { broadcast('team:event', { kind: 'link', text: x.key ? `${x.name}: ${why}` : why }); log('stop', x.key ? `${x.name}: ${why}` : why, x.key || null); } },
+    here: () => (S.settings.presence === false ? { quiet: true } : { away: idleSec() > 300, n: [...agents.values()].filter((a) => !isHuman(a) && (a.state === 'working' || a.state === 'background')).length }), onUp: (x) => { if (x.key) flushChat(x.key); },
+    onMark: (x, { ids, read }) => { const l = (S.people[x.key]?.human?.chat || []).filter((m) => m.me && ids.includes(m.id) && m.st !== 'read'); if (!l.length) return; for (const m of l) m.st = read ? 'read' : 'got'; people(); save(); publish(true); },
+    onMsg: async (x, m) => {
+      const p = S.people[x.key]; if (!p?.human) return false; const chat = (p.human.chat ||= []); if (chat.some((y) => y.id === m.id)) return true; const files = []; let text = safeText(m.text).trim();
+      for (const f of m.files) try { const d = path.join(dir, 'eingang', x.key.replace(/\W/g, '_')); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); const to = path.join(d, `${String(f.id).replace(/\W/g, '').slice(0, 6)}-${inName(f.name)}`); if (!fs.existsSync(to)) fs.writeFileSync(to, await m.load(f), { mode: 0o600 }); files.push(to); } catch { text += `\n\n(Die Datei „${clip(safeText(f.name), 80)}“ kam nicht an.)`; }
+      chat.push({ id: m.id, me: false, t: Date.now(), text, files }); p.human.chat = chat.slice(-400); p.human.unread = (p.human.unread || 0) + 1; people(); save(); publish(true); broadcast('team:event', { kind: 'msg', key: x.key, name: p.name, text: clip(text || 'Datei', 300) }); notify(p.name, 'hat dir eine Nachricht geschrieben', x.key); return true;
+    },
     take: async (x, { body, got, load }) => {
       const p = S.people[x.key]; if (!p?.human) return false; if (got) { for (const it of p.human.items) if (it.sent?.pack === got) it.sent.got = Date.now(); save(); publish(true); return true; }
       const j = hand.ops['hand-take']({ path: body, key: x.key }); if (j.error) { log('error', `Übergabe von ${p.name} nicht lesbar: ${j.error}`, x.key); return false; }
@@ -595,7 +619,7 @@ module.exports = function team(deps) {
   const busyLink = new Set();
   async function toDeck(key, pick) {
     const p = S.people[key]; if (!p?.human?.deck || busyLink.has(key) || !bund.byKey(key)?.up) return; const l = hand.rows(key).filter(pick); if (!l.length) return; busyLink.add(key);
-    try { for (const x of l) { const at = x.kind === 'punkt' ? p.human.items.find((y) => y.id === x.id) : S.tasks.find((y) => y.id === x.id)?.hand || p.human.items.find((y) => y.id === x.id); const r = await hand.ops['hand-send']({ key, rows: [{ k: x.k }], how: 'deck', me: S.settings.linkMe || S.settings.me || 'TermDeck' }).catch((e) => ({ error: e.message })); if (r.ok) { if (at) { delete at.held; delete at.fail; } continue; }
+    try { for (const x of l) { const at = x.kind === 'punkt' ? p.human.items.find((y) => y.id === x.id) : S.tasks.find((y) => y.id === x.id)?.hand || p.human.items.find((y) => y.id === x.id); const r = await hand.ops['hand-send']({ key, rows: [{ k: x.k }], how: 'deck', checked: !!at?.mine, me: S.settings.linkMe || S.settings.me || 'TermDeck' }).catch((e) => ({ error: e.message })); if (r.ok) { if (at) { delete at.held; delete at.fail; } continue; }
       if (!at) continue; if (r.risk) { at.held = x.k; at.fail = `Noch nicht geschickt, bitte prüfen: Der Text enthält vielleicht ${r.risk.join(' und ')}.`; broadcast('team:event', { kind: 'link', key, hand: true, text: `Etwas für ${p.name} ist noch nicht verschickt: Der Text enthält vielleicht ${r.risk.join(' und ')}. Bitte sieh ihn dir an.` }); } else at.fail = r.error; } }
     finally { busyLink.delete(key); save(); publish(true); }
   }
@@ -603,7 +627,7 @@ module.exports = function team(deps) {
     const auto = !!p.human.auto, held = (x) => (S.tasks.find((y) => y.id === x.id)?.hand || p.human.items.find((y) => y.id === x.id))?.held === x.k; toDeck(key, (x) => !held(x) && (auto || ['auskunft', 'frage', 'nein'].includes(x.kind) || x.kind === 'punkt' && !!p.human.items.find((y) => y.id === x.id)?.mine));
     if (!auto) for (const x of hand.rows(key)) if (x.kind === 'fertig') { const t = S.tasks.find((y) => y.id === x.id); if (t && !t.hand?.told) { (t.hand ||= {}).told = Date.now(); save(); broadcast('team:event', { kind: 'link', key, hand: true, text: `„${clip(t.title, 100)}“ ist fertig. Soll das Ergebnis an ${p.name}?` }); } }
   } }, process.env.TERMDECK_HIDDEN ? 500 : 3000);
-  setTimeout(() => bund.start(), 400);
+  setTimeout(() => bund.start(), 400); let hailWas = ''; const hailT = setInterval(() => { const h = JSON.stringify([idleSec() > 300, [...agents.values()].filter((a) => !isHuman(a) && (a.state === 'working' || a.state === 'background')).length]), full = Date.now() - (hailT.at || 0) > 45000; if (h !== hailWas || full) { hailWas = h; hailT.at = Date.now(); bund.hail(); } for (const [k, p] of Object.entries(S.people)) if (p.human?.deck && p.human.chat?.some((m) => m.st === 'wait')) flushChat(k); }, process.env.TERMDECK_HIDDEN ? 500 : 4000);
   // ---------- Abläufe ----------
   const flows = require('./ablaeufe.js')({ outside: (k) => outside(k), S, save, publish: (x) => publish(x), log, notify, broadcast, agents, addJob: (j) => addJob(j), newId: uid,
     // E-Mail-Schritt: Hat die Kraft das Postfach wirklich gelesen? Das weiß TermDeck selbst, ihre Antwort allein genügt nicht
@@ -1017,6 +1041,17 @@ module.exports = function team(deps) {
     if (S.reports.length > 150) S.reports.splice(0, S.reports.length - 150);
     save();
   }
+  // Eine Kraft gibt im Auftrag der Leitung eine Aufgabe an eine Kollegin weiter; wer schläft, wird dabei geweckt. Nur aus einem Auftrag der Leitung heraus,
+  // nie weiter als eine Station und nie von Kräften, die Post oder Nachrichten von außen lesen: Sonst könnte ein fremder Text das Team steuern
+  const HAND = /(?:^|\n)[\s*>]*AUFTRAG AN ([^:\n]{2,40}):[\s*]*([\s\S]{5,8000}?)\s*$/;
+  function passTask(a, p, res) {
+    const m = HAND.exec(res); if (!m) return; const to = byName(m[1].replace(/[*_„“"]|\(.*?\)/g, '')) || byName(m[1].trim().split(/\s/)[0]), no = (t) => { log('error', t, a.key); broadcast('team:event', { kind: 'failed', key: a.key, name: a.name, text: t }); };
+    if (!to || to.key === a.key || isHuman(to)) return no(`${a.name} wollte einen Auftrag an „${clip(m[1], 40)}“ geben. ${to ? 'Das geht nur an Kolleginnen und Kollegen im Team.' : 'Diese Person gibt es im Team nicht.'}`);
+    const pr = flatOf(a.tail?.prompt), mine = !(p.auto && pr.startsWith(p.auto)) && !((a.tail?.peerAt || 0) > (a.tail?.promptAt || 0));
+    if (outside(a.key) || !mine) return no(`${a.name} darf hier keinen Auftrag an ${to.name} weitergeben: ${!mine ? 'Der eigene Auftrag kam nicht von dir.' : `${a.name} liest Nachrichten von außen.`} Gib ihn ${to.name} bitte selbst.`);
+    const r = addJob({ to: to.key, by: a.key, auto: true, text: `Auftrag der Leitung, weitergegeben von ${a.name}:\n${m[2].trim()}\n\n(Löschen, Bezahlen, Verschicken und Veröffentlichen nur nach einem direkten Ja der Leitung. Berichte wie immer.)` }); if (r.error) return no(r.error);
+    log('sent', `${a.name} gibt an ${to.name}: ${clip(m[2], 120)}`, to.key);
+  }
   function finished(a, p, only) {
     p.fin = (p.fin || 0) + 1; p.finishedAt = Date.now();
     const stopped = !!a.tail?.interrupted; p.stopped = stopped;
@@ -1028,7 +1063,7 @@ module.exports = function team(deps) {
     if (flows.quiet(a.key, a.tail?.result) || flows.trouble(a.key, a.tail?.result, fid)?.again) { p.result = a.tail.result; p.reportedAt = a.tail.resultAt; flows.done(a.key, a.tail.result, fid); if (p.mailBad?.at === a.tail.resultAt) p.result = p.mailBad.text; watchTrouble(); return save(); } // nichts zu tun: keine Meldung
     const chain = flows.running(a.key, fid), more = !!chain?.steps[chain.run.i + 1];
     p.unseen = !more; // Zwischenschritte eines Ablaufs melden sich nicht einzeln
-    report(a, p); lookNeed(a, p).catch(() => {});
+    report(a, p); lookNeed(a, p).catch(() => {}); if (!isHuman(a)) passTask(a, p, String(a.tail?.result || ''));
     for (const t of S.tasks) if (t.assignee === a.key && (only === undefined || t.id === only) && t.status === 'running' && !S.jobs.some((j) => j.taskId === t.id && j.status !== 'failed')) { t.status = 'review'; t.result = clip(p.result, 600); if (t.source?.hand) t.full = String(p.result || '').slice(0, 12000); t.finishedAt = Date.now(); }
     { const t = a.tail || {}, pr = flatOf(t.prompt); // im Terminal selbst getippt: Der Auftrag kam nicht über termdeck
       if (!isHuman(a) && !p.auto && pr && (t.promptAt || 0) > (p.runAt || 0) + 8000) { book.add({ kind: 'start', to: a.key, t: t.promptAt, say: gist(pr), text: t.prompt }); p.runAt = t.promptAt; }
@@ -1176,7 +1211,7 @@ module.exports = function team(deps) {
       const p = S.people[a.key] || {}, t = a.tail;
       const turn = t?.promptAt || 0;
       const vis = a.subs.filter((s) => s.status === 'working' || (s.end > turn && Date.now() - s.end < RECENT)).sort((x, y) => (x.status === 'working' ? 0 : 1) - (y.status === 'working' ? 0 : 1) || y.start - x.start).slice(0, 8);
-      return { tel: !!p.phone || undefined, mail: !!p.mail || undefined, boxes: p.mail && p.boxes || undefined, ...(isHuman(a) ? { human: { deck: bund.byKey(a.key), mail: p.human.mail, phone: p.human.phone, auto: p.human.auto, link: linkOf(p), items: openItems(p).map((x) => ({ id: x.id, text: x.text, material: !!x.material, at: x.at, from: senderOf(x), sent: x.sent, fail: x.fail, ask: x.ask, thread: x.thread, point: !!x.point, state: x.point ? clip(x.material, 600) : '', project: x.project, branch: x.branch, source: x.source })), out: hand.waiting(a.key), inbox: hand.inbox(a.key) } } : {}), desk: p.desk || undefined, also: isHuman(a) ? [] : alsoOf(a.key).map(projOf), projs: isHuman(a) || p.desk ? [] : dutyDirs(a.key).map((d) => ({ name: projOf(d).name, dir: d })).filter((x, i, l) => l.findIndex((y) => y.name === x.name && (y.dir === x.dir || x.dir.startsWith(y.dir + '/'))) === i), duty: p.desk ? '' : dutyOf(p), ownDuty: p.duty || '', char: charOf(a.key), skills: p.skills || [], locked: isHuman(a) ? [] : lockedOf(a).map((d) => ({ name: projOf(d).name, path: d })), voice: voiceFor(a.key), ownVoice: voiceFor(a.key) === p.voice ? p.voice : null, talk: (() => { const g = inDialog(a.key); if (g) return { dialog: true, with: nameOf(other(g, a.key)), asks: g.turn === a.key, q: g.lines.at(-1)?.say || g.lines.at(-1)?.text || g.q }; const c = S.talks.find((x) => x.kind === 'consult' && x.stage === 'gather' && (x.to === a.key || x.srcs.some((y) => y.key === a.key && y.text === undefined))); if (c) return { with: c.to === a.key ? c.srcs.map((y) => S.people[y.key]?.name).join(', ') : S.people[c.to]?.name, asks: c.to === a.key, q: c.q }; const k = S.talks.find((x) => x.stage === 'wait' && (x.to === a.key || x.from === a.key)); return k ? { with: S.people[k.to === a.key ? k.from : k.to]?.name, asks: k.to === a.key, q: k.q } : null; })(), brief: p.brief?.at === work(a, p).at ? p.brief.text : null, hasReport: !!(t?.result || p.result), ord: p.ord, asleep: !!a.asleep, fresh: !!S.asleep[a.key]?.fresh, role: p.role || '', look: p.look || null, waking: !!a.waking, awake: !!p.awake, key: a.key, ptyId: a.ptyId, kind: a.kind, name: a.name, title: a.title, dept: a.dept, project: a.project, cwd: short(a.cwd), state: a.state, since: a.since, model: a.model, modelId: modelNow(a), modelSoon: !!p.wish, ctx: a.ctx,
+      return { tel: !!p.phone || undefined, mail: !!p.mail || undefined, boxes: p.mail && p.boxes || undefined, ...(isHuman(a) ? { human: { deck: bund.byKey(a.key), unread: p.human.unread || 0, said: (() => { const m = p.human.chat?.at(-1); return m ? { me: m.me, t: m.t, st: m.st, text: clip(m.text || (m.files?.[0] ? path.basename(m.files[0]).replace(/^[a-z0-9]{6}-/i, m.me ? '$&' : '') : 'Datei'), 160) } : null; })(), mail: p.human.mail, phone: p.human.phone, auto: p.human.auto, link: linkOf(p), items: openItems(p).map((x) => ({ id: x.id, text: x.text, material: !!x.material, at: x.at, from: senderOf(x), sent: x.sent, fail: x.fail, ask: x.ask, thread: x.thread, point: !!x.point, state: x.point ? clip(x.material, 600) : '', project: x.project, branch: x.branch, source: x.source })), out: hand.waiting(a.key), inbox: hand.inbox(a.key) } } : {}), desk: p.desk || undefined, also: isHuman(a) ? [] : alsoOf(a.key).map(projOf), projs: isHuman(a) || p.desk ? [] : dutyDirs(a.key).map((d) => ({ name: projOf(d).name, dir: d })).filter((x, i, l) => l.findIndex((y) => y.name === x.name && (y.dir === x.dir || x.dir.startsWith(y.dir + '/'))) === i), duty: p.desk ? '' : dutyOf(p), ownDuty: p.duty || '', char: charOf(a.key), skills: p.skills || [], locked: isHuman(a) ? [] : lockedOf(a).map((d) => ({ name: projOf(d).name, path: d })), voice: voiceFor(a.key), ownVoice: voiceFor(a.key) === p.voice ? p.voice : null, talk: (() => { const g = inDialog(a.key); if (g) return { dialog: true, with: nameOf(other(g, a.key)), asks: g.turn === a.key, q: g.lines.at(-1)?.say || g.lines.at(-1)?.text || g.q }; const c = S.talks.find((x) => x.kind === 'consult' && x.stage === 'gather' && (x.to === a.key || x.srcs.some((y) => y.key === a.key && y.text === undefined))); if (c) return { with: c.to === a.key ? c.srcs.map((y) => S.people[y.key]?.name).join(', ') : S.people[c.to]?.name, asks: c.to === a.key, q: c.q }; const k = S.talks.find((x) => x.stage === 'wait' && (x.to === a.key || x.from === a.key)); return k ? { with: S.people[k.to === a.key ? k.from : k.to]?.name, asks: k.to === a.key, q: k.q } : null; })(), brief: p.brief?.at === work(a, p).at ? p.brief.text : null, hasReport: !!(t?.result || p.result), ord: p.ord, asleep: !!a.asleep, fresh: !!S.asleep[a.key]?.fresh, role: p.role || '', look: p.look || null, waking: !!a.waking, awake: !!p.awake, key: a.key, ptyId: a.ptyId, kind: a.kind, name: a.name, title: a.title, dept: a.dept, project: a.project, cwd: short(a.cwd), state: isHuman(a) && a.state === 'working' ? 'idle' : a.state, /* Menschen „arbeiten“ nicht für uns sichtbar: Offenes steht als Zahl da, nie als Dauerbetrieb */ since: a.since, model: a.model, modelId: modelNow(a), modelSoon: !!p.wish, ctx: a.ctx,
         activity: a.state === 'working' || a.state === 'background' ? t?.activity() || null : null, last: clip(work(a, p).text, 220), prog: progress(a), out: outs && !isHuman(a) && (a.state === 'done' || a.state === 'idle' || a.state === 'asleep') ? outs.of(a.key, work(a, p).at, work(a, p).text, a.cwd || a.startCwd) : [], lastAt: t?.lastAt || 0, todos: t?.todos?.length ? { done: t.todos.filter((x) => x.status === 'completed').length, all: t.todos.length, now: t.todos.find((x) => x.status === 'in_progress')?.text || '' } : null,
         waiting: waitOf(a), question: questionOf(a, p), trouble: troubles.get(a.key) || null,
         subs: vis.map((s) => ({ id: s.id, parent: s.parent, title: s.title, type: s.type, model: s.model, status: s.status, start: s.start, end: s.end, activity: s.status === 'working' ? tail(s.file).activity() : null })), subsTotal: a.subs.length, subsNow: a.subs.filter((s) => s.status === 'working').length, servers: found.agents[a.key]?.servers || [], cmds: found.agents[a.key]?.cmds || [] };
@@ -1195,7 +1230,7 @@ module.exports = function team(deps) {
     const a = agents.get(key); if (!a) return null;
     const t = a.tail, p = S.people[key];
     return { key, prompt: t?.prompt || '', promptAt: t?.promptAt || 0, result: work(a, p).text, resultAt: work(a, p).at, todos: t?.todos || [],
-      log: (t?.events || []).slice(-140).map(({ t: at, k, icon, text, tool, full, detail: dt, diff, out, done, err }) => ({ t: at, k, icon, text, tool, full, cmd: dt, diff, out, done, err })),
+      log: (t?.events || []).slice(-140).map(({ t: at, k, icon, text, tool, full, detail: dt, diff, out, done, err, msg }) => ({ ...(msg ? { msg } : {}), t: at, k, icon, text, tool, full, cmd: dt, diff, out, done, err })),
       events: (t?.events || []).slice(-14).map(({ t: at, k, icon, text, done, err, t2 }) => ({ t: at, k, icon, text, done, err, t2 })),
       subs: a.subs.sort((x, y) => y.start - x.start).slice(0, 12).map((s) => { const live = s.status === 'working' ? tail(s.file) : null; return { ...s, file: undefined, activity: live?.activity() || null }; }), subsTotal: a.subs.length, external: !a.ptyId && !a.asleep && !isHuman(a) };
   }
@@ -1427,7 +1462,11 @@ module.exports = function team(deps) {
         const c = found.agents[key]?.cmds || []; if (!c.length) return { error: `Bei ${a.name} läuft nur noch ein Unteragent. Bitte im Terminal anhalten.` };
         const r = await Promise.all(c.map((x) => srv.stop(x.id))); log('stop', `Hintergrundbefehle von ${a.name} beendet`, key); return r.some((x) => x.ok) ? { ok: true } : r[0];
       } if (st !== 'busy') return { error: st === 'waiting' ? `${a.name} wartet auf deine Antwort, läuft also nicht.` : `${a.name} arbeitet gerade nicht.` }; if (!a.ptyId) return { error: 'Läuft außerhalb von TermDeck.' }; if (a.kind === 'opencode') return oc.interrupt(key.slice(9)).then(() => ({ ok: true })); ptys.get(a.ptyId)?.write('\x1b'); return { ok: true }; },
-    seen: ({ key }) => { const p = S.people[key]; if (p?.unseen) { p.unseen = false; save(); refreshState(key); } return { ok: true }; },
+    'person-msg': ({ key, text, files }) => message(key, text, Array.isArray(files) ? files.map(String).filter((f) => path.isAbsolute(f)) : []),
+    'msg-again': ({ key, id }) => { const m = S.people[key]?.human?.chat?.find((x) => x.id === id && x.st === 'fail'); if (m) { m.st = 'wait'; delete m.fail; people(); save(); publish(true); flushChat(key); } return { ok: true }; },
+    'msg-drop': ({ key, id }) => { const h = S.people[key]?.human; if (h?.chat) { h.chat = h.chat.filter((x) => x.id !== id || !['wait', 'fail'].includes(x.st)); people(); save(); publish(true); } return { ok: true }; },
+    presence: ({ on }) => { S.settings.presence = !!on; save(); bund.hail(); publish(true); return { ok: true }; },
+    seen: ({ key }) => { const p = S.people[key]; if (p?.human?.unread) { const l = p.human.chat.filter((m) => !m.me && !m.read); for (const m of l) m.read = true; delete p.human.unread; save(); bund.mark(key, l.map((m) => m.id), true).catch(() => {}); publish(true); } if (p?.unseen) { p.unseen = false; save(); refreshState(key); } return { ok: true }; },
     'name-zentrale': ({ name }) => {
       const n = clip(safeText(name), 24).trim(); if (n && !/^[\p{L}][\p{L}\d .-]*$/u.test(n)) return { error: 'Bitte nur Buchstaben verwenden.' };
       if ([...agents.values()].some((a) => a.name.toLowerCase() === n.toLowerCase())) return { error: `${n} heißt schon jemand im Team.` };
@@ -1461,6 +1500,7 @@ module.exports = function team(deps) {
       let first = null, ses = null; const alsoCmd = also.filter((d) => !d.startsWith(path.resolve(folder) + '/') && (ai || trusted(d))).map((d) => ` ${q(`--add-dir=${d}`)}`).join('');
       if (via) { if (!(await openModels()).some((m) => m.id === via[1])) return { error: `Das Modell ${clip(via[1], 60)} ist in OpenCode nicht verfügbar.` }; ses = await oc.create({ cwd: folder, model: via[1] }); if (ses.error) return ses; if (full) first = full; }
       let cmd = ai ? ` codex -c ${NO_UPDATE}${ai[1] ? ` --model ${ai[1]}` : ''}${alsoCmd}` : ' claude';
+      if (!ai && !via && !pg) cmd += nameArg(n);
       if (via) cmd = ` ${q(which('opencode') || 'opencode')} -s ${ses.id}`; else if (pg) { cmd = ' ' + pg.cmd; first = full || null; }
       if (!ai && !via && !pg && /^[\w.[\]-]+$/.test(model || '')) cmd += ` --model ${model}`;
       // Claude bekommt das Wissen als feste Anweisung (übersteht auch das Kürzen langer Verläufe), alle anderen im ersten Auftrag
@@ -1634,6 +1674,6 @@ module.exports = function team(deps) {
     { const j = S.jobs.find((x) => x.id === r.id); if (j) j.phone = true; if (p) p.runAt = Date.now(); } // steht schon als „vom Telefon“ im Protokoll
     if (r.error) return log('error', `Ergebnis des Anrufs bei ${to}: ${r.error}`, a.key); if (l.length) p.mandate = { at: Date.now(), orders: l, job: r.id }; else delete p.mandate; save();
   }
-  return { callBack, forgetCall: (id) => book.forget(id), do: async (op, a) => (Object.hasOwn(ops, op) ? ops[op](a || {}) : { error: 'Unbekannter Befehl' }), touch: () => publish(true), ducking: () => S.settings.duck !== false, hushing: () => S.settings.hush || 'leicht', leadName: () => S.settings.me || '', leadPhone: () => S.settings.mePhone || '', zentraleModel: () => zmodel(), zentraleName: () => S.settings.name || '', zentraleTone: () => toneOf(S.settings.voice), restoreCmd, progOf: (id) => progs.get(id) || null, progState: progLook, setSources, briefing, byName, dept, state: () => S, shutdown() { leaving = true; portal.stop(); bund.stop(); clearInterval(linkT); clearInterval(timer); clearInterval(scanT); clearInterval(dockT); book.flush(); flushSave(); }, refresh, _agents: agents };
+  return { callBack, forgetCall: (id) => book.forget(id), do: async (op, a) => (Object.hasOwn(ops, op) ? ops[op](a || {}) : { error: 'Unbekannter Befehl' }), has: (k) => agents.has(k), touch: () => publish(true), ducking: () => S.settings.duck !== false, hushing: () => S.settings.hush || 'leicht', leadName: () => S.settings.me || '', leadPhone: () => S.settings.mePhone || '', zentraleModel: () => zmodel(), zentraleName: () => S.settings.name || '', zentraleTone: () => toneOf(S.settings.voice), named: (c, k) => (S.people[k] ? named(c, k) : c), restoreCmd, progOf: (id) => progs.get(id) || null, progState: progLook, setSources, briefing, byName, dept, state: () => S, shutdown() { leaving = true; portal.stop(); bund.stop(); clearInterval(linkT); clearInterval(hailT); clearInterval(timer); clearInterval(scanT); clearInterval(dockT); book.flush(); flushSave(); }, refresh, _agents: agents };
 };
 module.exports.safeText = safeText;

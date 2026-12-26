@@ -36,9 +36,10 @@ name = os.environ.get('TEST_NAME', '')
 sc = {}
 try: sc = json.load(open(f'{D}/szenen.json')).get(sid, {})
 except Exception: pass
-name = sc.get('name', name)
+name = next((a[7:] for a in args if a.startswith('--name=')), None) or sc.get('name', name)
 S = dict(pid=os.getpid(), sessionId=sid, cwd=cwd, startedAt=int(time.time() * 1000), kind='interactive', status='idle')
 if name: S['name'] = name
+if any(a.startswith('--name=') for a in args): S['nameSource'] = 'user'
 def status(st, why=None):
     S['status'] = st; S['statusUpdatedAt'] = int(time.time() * 1000); S.pop('waitingFor', None)
     if why: S['waitingFor'] = why

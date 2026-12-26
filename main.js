@@ -218,6 +218,8 @@ ipcMain.on('pty:kill', (_e, id) => {
   const p = ptys.get(id);
   if (p) { reap(p); try { p.kill(); } catch {} ptys.delete(id); }
 });
+// Terminals, in denen gerade gar nichts läuft: kein Agent, kein Programm, kein Befehl im Hintergrund
+ipcMain.handle('pty:empty', () => { const t = procTable(); return [...ptys].filter(([id, p]) => !t.kids.get(p.pid)?.length && !team?.progOf(id) && !inTransit.has(id)).map(([id]) => id); });
 ipcMain.handle('pty:cwd', (_e, id) => cwdOf(id));
 
 let testClip = ''; // Tests fassen die echte Zwischenablage nicht an
@@ -299,8 +301,10 @@ ipcMain.on('session:save', (_e, state) => {
 ipcMain.handle('session:load', () => {
   try {
     const s = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')); // Wer E-Mails oder Nachrichten liest, geht gleich abgeschottet wieder auf, sonst bliebe das Postfach gesperrt
-    (function walk(n) { if (!n) return; if (n.type !== 'leaf') { walk(n.a); walk(n.b); return; } try { const c = n.claude && team?.restoreCmd(n.claude, n.cwd); if (c) n.start = ' ' + c; } catch (e) { console.error('restore', e); } })(s.tree);
-    return s;
+    (function walk(n) { if (!n) return; if (n.type !== 'leaf') { walk(n.a); walk(n.b); return; } try { const c = n.claude && team?.restoreCmd(n.claude, n.cwd); if (c) n.start = ' ' + c; else if (n.claude && team) n.start = team.named(n.start || ` claude --resume ${n.claude}`, n.claude); } catch (e) { console.error('restore', e); } })(s.tree);
+    // Leere Terminals kommen nicht wieder: Darin lief nichts, und mit jedem Neustart würden es mehr
+    const run = (n) => n.claude || n.codex || n.prog, keep = (n) => { if (!n || n.type === 'leaf') return n && run(n) ? n : null; const a = keep(n.a), b = keep(n.b); return a && b ? { ...n, a, b } : a || b; }, first = (n) => (n?.type === 'split' ? first(n.a) : n);
+    s.tree = keep(s.tree) || first(s.tree); return s;
   } catch { return null; }
 });
 
@@ -404,7 +408,7 @@ function pollAi() {
     try {
       const sess = JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, 'sessions', `${cpid}.json`), 'utf8'));
       info.status = sess.status;
-      info.name = sess.name;
+      info.name = sess.nameSource === 'user' ? '' : sess.name; // selbst vergebene Namen sind Personen, kein Gesprächsthema
       const f = transcriptPath(sess);
       seen.claude.push(f);
       if (f) {
@@ -984,7 +988,7 @@ team = require('./team.js')({
   closePty: (ptyId) => { const p = ptys.get(ptyId); if (p) { reap(p); try { p.kill(); } catch {} } },
   memory: (pid) => { let kb = 0; for (const p of [pid, ...kidsOfPid(pid)]) kb += proz.kb(p); return Math.round(kb / 1024); },
   openUrl: (u) => { if (HIDDEN || SHOT) console.log('OPEN', u); else require('electron').shell.openExternal(u); }, reveal: (f) => { if (HIDDEN || SHOT) console.log('REVEAL', f); else require('electron').shell.showItemInFolder(f); }, docker: !HIDDEN, mail: () => mail, seal: (p) => mail.seal(p), unseal: (c) => mail.unseal(c), zdefault: () => settings().team?.model || 'claude-sonnet-5-6',
-  ipcMain, baseDir: TEAM_BASE, claudeDir: CLAUDE_DIR, broadcast: (ch, ...a) => { broadcast(ch, ...a); if (ch === 'team:event') raeume?.onTeam(a[0]); }, ptys, owners, screenOf, transcriptPath, readSess, meetingsDir: path.join(TEAM_BASE, 'meetings'),
+  ipcMain, baseDir: TEAM_BASE, claudeDir: CLAUDE_DIR, broadcast: (ch, ...a) => { broadcast(ch, ...a); if (ch === 'team:event') { raeume?.onTeam(a[0]); handy?.event(a[0]); } else if (ch === 'team:state') handy?.state(a[0]); }, ptys, owners, screenOf, transcriptPath, readSess, meetingsDir: path.join(TEAM_BASE, 'meetings'),
   // Hinweis auf dem Schreibtisch nur, wenn termdeck gerade nicht im Vordergrund ist
   notify: (title, body, key) => {
     if (SHOT || HIDDEN || allWins().some((w) => w.isFocused())) return;
@@ -1041,6 +1045,13 @@ let raeume = null;
 app.whenReady().then(() => { raeume = require('./raeume.js')({ ipcMain, session, WebContentsView, desktopCapturer, clipboard, shell: HIDDEN ? { openExternal: (u) => console.log('OPEN', u) } : require('electron').shell, dir: TEAM_BASE, getWin: () => win, broadcast, team: () => team, meetings, hidden: HIDDEN, notify: (title, body, id) => {
   if (HIDDEN || SHOT || (win && !win.isDestroyed() && win.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('raum:event', { kind: 'open', id }); }); brief(x); } }); });
 app.on('will-quit', () => raeume?.stop());
+// TermDeck am Handy
+let handy = null;
+app.whenReady().then(() => { handy = require('./mobil.js')({ ipcMain, dir: TEAM_BASE, broadcast, team: () => team, getWin: () => win, transcribe, prepare: () => startVoice(), say: (t, v) => speech.say(t, v), idleSec, drop: writeDrop, outs,
+  ...(HIDDEN && process.env.TERMDECK_PUSH_LOG ? { sendPush: async (sub, m) => { fs.appendFileSync(process.env.TERMDECK_PUSH_LOG, JSON.stringify(m) + '\n'); return { ok: true }; } } : {}),
+  notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); }); brief(x); } });
+  team.do('state').then((s) => handy.state(s), () => {}); });
+app.on('will-quit', () => handy?.stop());
 // Abmelden/Herunterfahren (SIGTERM) oder Strg+C: regulär beenden, damit Fensterzustand und laufende Meetings gesichert werden
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => app.quit());
 app.on('window-all-closed', () => {

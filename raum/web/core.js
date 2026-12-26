@@ -36,7 +36,7 @@ const Raum = (() => {
   // ---------- Verbindung ----------
   // room: { base, id, secret, host?, mid?, token? } – mid und token kommen beim Eintreten und gelten für immer
   function client(room, { onState = () => {}, onEvent = () => {}, onFlash = () => {}, onLink = () => {}, onAll = null, since = 0, me = { name: 'Gast', kind: 'gast' } } = {}) {
-    let K, z = { ...blank(), seq: since }, live = {}, info = {}, stop = false, going = false, ctl = null, up = false, tries = 0, chain = Promise.resolve(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let K, z = { ...blank(), seq: since }, live = {}, info = {}, stop = false, going = false, ctl = null, up = false, tries = 0, chain = Promise.resolve(); let wakeUp = null, last = 0; const wait = (ms) => new Promise((r) => setTimeout(r, ms)), rest = (ms) => new Promise((r) => { const t = setTimeout(r, ms); wakeUp = () => { clearTimeout(t); r(); }; });
     const head = (x = {}) => ({ authorization: `Raum ${K.auth}`, ...(room.host ? { 'x-host': room.host } : {}), ...(room.token ? { 'x-member': room.token } : {}), ...x });
     async function api(p, o = {}) {
       K ||= await keys(room.secret, room.id); let r; const body = o.raw ?? (o.body === undefined ? undefined : JSON.stringify(o.body));
@@ -59,18 +59,20 @@ const Raum = (() => {
     async function run() {
       while (!stop) {
         try {
-          if (!room.token || !room.mid) await join(); ctl = new AbortController(); let last = Date.now(); const r = await api(`/stream?since=${z.seq}`, { stream: true, signal: ctl.signal }), rd = r.body.getReader(), dog = setInterval(() => { if (Date.now() - last > 50000) ctl.abort(); }, 5000); let buf = ''; const off = new Promise((_, no) => ctl.signal.addEventListener('abort', () => no(new Error('getrennt')))); off.catch(() => {});
+          if (!room.token || !room.mid) await join(); ctl = new AbortController(); last = Date.now(); const r = await api(`/stream?since=${z.seq}`, { stream: true, signal: ctl.signal }), rd = r.body.getReader(), dog = setInterval(() => { if (Date.now() - last > 50000) ctl.abort(); }, 5000); let buf = ''; const off = new Promise((_, no) => ctl.signal.addEventListener('abort', () => no(new Error('getrennt')))); off.catch(() => {});
           try { const dec = new TextDecoder(); while (true) { const { done, value } = await Promise.race([rd.read(), off]); if (done) break; last = Date.now(); buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l.startsWith('data: ')) await take(JSON.parse(l.slice(6))); } } } finally { clearInterval(dog); }
         } catch (e) { if (e.code === 410 || e.code === 404) { stop = true; info = { ...info, state: 'weg', why: e.message }; pub(); break; } if (e.code === 401) { if (room.token && !room.host) { room.token = ''; stop = true; info = { ...info, state: 'raus', why: 'Dein Zutritt ist abgelaufen oder wurde beendet.' }; pub(); break; } room.token = ''; if (tries > 3) { stop = true; info = { ...info, state: 'raus', why: e.message }; pub(); break; } } }
-        if (stop) break; if (up) { up = false; onLink(false); pub(); } await wait(Math.min(15000, 400 * 2 ** Math.min(tries++, 5)) * (0.7 + Math.random() * 0.6));
+        if (stop) break; if (up) { up = false; onLink(false); pub(); } await rest(Math.min(15000, 400 * 2 ** Math.min(tries++, 5)) * (0.7 + Math.random() * 0.6)); wakeUp = null;
       }
     }
     async function send(d, { eph = false } = {}) { K ||= await keys(room.secret, room.id); const body = { d: await K.pack(d), ...(eph ? { eph: true } : {}) }; for (let i = 0; ; i++) try { return await api('/send', { body }); } catch (e) { if (eph || !e.net || i > 3) throw e; await wait(500 * 2 ** i); } }
     return {
-      room, start: async () => { if (going) return; going = true; K ||= await keys(room.secret, room.id); if (!stop) run(); }, stop: () => { stop = true; ctl?.abort(); }, state: () => ({ ...z, live, info, me: room.mid, up }), api, send, join, keys: async () => (K ||= await keys(room.secret, room.id)),
+      room, start: async () => { if (going) return; going = true; K ||= await keys(room.secret, room.id); if (!stop) run(); }, stop: () => { stop = true; ctl?.abort(); wakeUp?.(); },
+      // Das Handy war gesperrt oder im Hintergrund: Der alte Strom ist dann meist tot, ohne dass es jemand merkt. Sofort neu verbinden
+      nudge: (force) => { tries = 0; if (wakeUp) wakeUp(); else if (force || Date.now() - last > 25000) ctl?.abort(); }, state: () => ({ ...z, live, info, me: room.mid, up }), api, send, join, keys: async () => (K ||= await keys(room.secret, room.id)),
       say: async (text, o = {}) => { const id = uid(); await send({ t: 'sagen', id, text, ...o }); return id; }, task: async (o) => { const id = uid(); await send({ t: 'aufgabe', id, ...o }); return id; }, setTask: (id, o) => send({ t: 'stand', id, ...o }),
       async upload(name, type, bytes) { K ||= await keys(room.secret, room.id); const id = uid() + uid(), c = await K.seal(bytes); await api(`/blob/${id}`, { method: 'PUT', raw: c }); return { id, name, type, size: bytes.length }; },
-      download: async (f) => (K ||= await keys(room.secret, room.id)).open(await api(`/blob/${f.id}`, { bytes: true })),
+      drop: (f) => api(`/blob/${f.id}`, { method: 'DELETE' }), download: async (f) => (K ||= await keys(room.secret, room.id)).open(await api(`/blob/${f.id}`, { bytes: true })),
       media: () => api('/media', { body: {} }), host: (what, o = {}) => api('/host', { body: { what, ...o } }), leave: () => api('/leave', { body: {} }),
     };
   }

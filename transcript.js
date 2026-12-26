@@ -62,7 +62,7 @@ class Tail {
     this.reset();
   }
   reset() {
-    Object.assign(this, { events: [], open: new Map(), todos: [], todoSeq: 0, prompt: '', promptAt: 0, result: '', resultAt: 0, model: null, ctx: 0, cwd: null, title: null, lastAt: 0, interrupted: false, thinking: false, msgId: null, handback: false, alarmAt: 0, orders: [], fault: null });
+    Object.assign(this, { events: [], open: new Map(), todos: [], todoSeq: 0, prompt: '', promptAt: 0, result: '', resultAt: 0, model: null, ctx: 0, cwd: null, title: null, lastAt: 0, peerAt: 0, interrupted: false, thinking: false, msgId: null, handback: false, alarmAt: 0, orders: [], fault: null });
   }
   // Die letzten Aufträge im Wortlaut; re = womit der Agent zuletzt aufgehört hat, damit ein bloßes „Ja“ verständlich bleibt
   order(text, t) { this.orders.push({ t, text: text.slice(0, 4000), re: this.result.slice(-900) }); if (this.orders.length > 12) this.orders.shift(); }
@@ -97,7 +97,7 @@ class Tail {
     if (line.startsWith('{"type":"ai-title"')) { this.title = JSON.parse(line).aiTitle || this.title; return; }
     // Nachricht, während der Agent arbeitet: steht nur als Anhang im Protokoll
     if (line.includes('"queued_command"') && line.includes('"type":"attachment"')) {
-      const d = JSON.parse(line), a = d.attachment; if (d.type !== 'attachment' || a?.type !== 'queued_command' || a.commandMode !== 'prompt' || a.isMeta || d.isSidechain || (a.origin && a.origin.kind !== 'human')) return;
+      const d = JSON.parse(line), a = d.attachment; if (a?.origin?.kind === 'peer') this.peerAt = Date.parse(d.timestamp) || Date.now(); if (d.type !== 'attachment' || a?.type !== 'queued_command' || a.commandMode !== 'prompt' || a.isMeta || d.isSidechain || (a.origin && a.origin.kind !== 'human')) return;
       const p = cleanPrompt(typeof a.prompt === 'string' ? a.prompt : (a.prompt || []).map?.((x) => x.text || '').join('\n')), t = Date.parse(d.timestamp) || Date.now(); if (!p) return;
       this.order(p, t); this.push({ t, k: 'prompt', icon: 'user', text: clip(p, 400), full: p.slice(0, 3000) }); return;
     }
@@ -116,6 +116,7 @@ class Tail {
       }
       const raw = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x) => x.type === 'text').map((x) => x.text).join('\n') : '';
       if (/^\[Request interrupted by user/.test(raw.trim())) { this.interrupted = true; this.open.clear(); this.push({ t, k: 'stop', icon: 'stop', text: 'Angehalten' }); return; }
+      if (d.origin?.kind === 'peer') this.peerAt = t; // Nachricht einer anderen Sitzung: kein Auftrag der Leitung
       if (d.isMeta || (Array.isArray(c) && c.some((x) => x.type === 'tool_result'))) return;
       const p = cleanPrompt(raw);
       if (!p) { if (/<task-notification>/.test(raw)) this.push({ t, k: 'note', icon: 'team', text: 'Rückmeldung aus dem Hintergrund' }); return; }

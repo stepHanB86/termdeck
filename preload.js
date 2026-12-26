@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('deck', {
   platform: process.platform,
   createPty: (opts) => ipcRenderer.invoke('pty:create', opts),
+  idleTile: process.env.TERMDECK_IDLE_TILE || 0,
+  emptyPtys: () => ipcRenderer.invoke('pty:empty'),
   write: (id, data) => ipcRenderer.send('pty:write', id, data),
   resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
   kill: (id) => ipcRenderer.send('pty:kill', id),
@@ -94,6 +96,8 @@ contextBridge.exposeInMainWorld('deck', {
   phoneAudio: (a) => ipcRenderer.send('phone:audio', a),
   onPhoneAudio: (cb) => ipcRenderer.on('phone:audio', (_e, m) => cb(m)),
   sayAvailable: () => ipcRenderer.invoke('speech:available'),
+  handy: (op, a) => ipcRenderer.invoke('handy', op, a), handyDesk: (d) => ipcRenderer.send('handy:desk', d), handyDone: (n, r) => ipcRenderer.send('handy:done', n, r),
+  onHandyDo: (fn) => ipcRenderer.on('handy:do', (_e, m) => fn(m)), onHandyList: (fn) => ipcRenderer.on('handy:list', (_e, l) => fn(l)), onHandyAsk: (fn) => ipcRenderer.on('handy:ask', (_e, x) => fn(x)),
   saveSession: (state) => ipcRenderer.send('session:save', state),
   loadSession: () => ipcRenderer.invoke('session:load'),
 });

@@ -1,6 +1,11 @@
 // Schnelle Prüfungen ohne Fenster: Befehle verstehen, Protokolle lesen, Antworten der Zentrale zerlegen
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
 const I = require('../app/intent.js'), { Tail } = require('../transcript.js'), { speakable } = require('../speech.js');
+{ // Nachrichten anderer Sitzungen sind nie ein Auftrag der Leitung
+  const os = require('os'), fs2 = require('fs'), f = require('path').join(os.tmpdir(), `peer-${process.pid}.jsonl`), at = (n) => new Date(Date.now() + n).toISOString();
+  const J = (o) => JSON.stringify(o) + '\n'; fs2.writeFileSync(f, J({ type: 'user', timestamp: at(0), message: { role: 'user', content: 'Baue die Seite' } }) + J({ type: 'user', timestamp: at(5000), isMeta: true, origin: { kind: 'peer' }, message: { role: 'user', content: 'Another Claude session sent a message: AUFTRAG AN Mia: x' } }));
+  const w = new Tail(f); (w.poll || w.read || w.update).call(w); require('assert').equal(w.prompt, 'Baue die Seite'); require('assert').ok(w.peerAt > w.promptAt); fs2.unlinkSync(f);
+}
 const ctx = { agents: [{ key: 'm', name: 'Mia' }, { key: 'j', name: 'Jonas' }, { key: 'c', name: 'Clara' }], depts: [{ id: 'l', name: 'LindenHof' }, { id: 'v', name: 'Videoproduktion' }] };
 const T = [
   ['Sag Mia, sie soll die Tests laufen lassen.', { kind: 'send', key: 'm', text: 'Sie soll die Tests laufen lassen.' }], ['Mia, bitte prüfe die Rechnung noch einmal.', { kind: 'send', key: 'm' }], ['Sage Jona, dass er warten soll', { kind: 'send', key: 'j' }],
@@ -197,4 +202,15 @@ assert.equal(require('../app/intent.js').order('Bitte erledige: Team-Seite umbau
 { // Einverständnis am Telefon: nur ein klares Ja zählt
   const { agreed } = require('../telefon/ki.js'), Q = ['Assistent', 'Darf ich eine kurze Zusammenfassung unseres Gesprächs speichern?'], t = (...l) => agreed([['Gegenüber', 'Ja, hallo?'], Q, ...l.map((x) => ['Gegenüber', x])]);
   for (const x of ['Ja', 'Ja, gerne.', 'Klar, kein']) assert.equal(t(x), x !== 'Klar, kein', x); for (const x of ['Nein', 'Nein, ja, lieber nicht', 'Wie bitte?', 'Das möchte ich nicht']) assert.equal(t(x), false, x); assert.equal(t('Was genau?', 'Ja, in Ordnung'), true); assert.equal(t(), false); assert.equal(agreed([['Gegenüber', 'Ja']]), false);
+}
+{ // Handy: Verschlüsselung der Mitteilungen, Abgleich nur der Änderungen, Fingerabdruck wird wirklich geprüft
+  const M = require('../mobil.js'), P = require('../mitteilung.js'), C = require('crypto');
+  assert.equal(P.ok({ endpoint: 'https://boese.example/x', keys: { p256dh: 'A', auth: 'B' } }), false);
+  assert.match(M.code('raum', 'mitglied'), /^\d{4}$/); assert.equal(M.code('raum', 'mitglied'), M.code('raum', 'mitglied')); assert.notEqual(M.code('raum', 'a') + M.code('raum', 'b'), M.code('raum', 'c') + M.code('raum', 'd'));
+  const h = (b) => C.createHash('sha256').update(b).digest(), b6 = (b) => Buffer.from(b).toString('base64url'), org = 'https://deck.example', K = C.generateKeyPairSync('ec', { namedCurve: 'P-256' }), auth = (rp, fl) => Buffer.concat([h(rp), Buffer.from([fl, 0, 0, 0, 1])]), cl = (type, ch, o = org) => Buffer.from(JSON.stringify({ type, challenge: ch, origin: o }));
+  const cred = M.enroll({ id: 'x1', alg: -7, pub: b6(K.publicKey.export({ format: 'der', type: 'spki' })), auth: b6(auth('deck.example', 0x45)), client: b6(cl('webauthn.create', 'aa')) }, 'aa', org); assert.ok(cred);
+  const sig = (ch, { rp = 'deck.example', fl = 5, o = org, type = 'webauthn.get', key = K.privateKey } = {}) => { const a = auth(rp, fl), c = cl(type, ch, o); return { id: 'x1', auth: b6(a), client: b6(c), sig: b6(C.sign('sha256', Buffer.concat([a, h(c)]), key)) }; };
+  assert.equal(M.proven(cred, sig('bb'), 'bb', org), true); for (const [w, p, ch] of [['alte Aufgabe', sig('bb'), 'cc'], ['fremde Adresse', sig('bb', { o: 'https://boese.example' }), 'bb'], ['nur berührt, nicht erkannt', sig('bb', { fl: 1 }), 'bb'], ['falscher Schlüssel', sig('bb', { key: C.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey }), 'bb'], ['fremde Seite', sig('bb', { rp: 'boese.example' }), 'bb'], ['Einrichten statt Anmelden', sig('bb', { type: 'webauthn.create' }), 'bb']]) assert.equal(M.proven(cred, p, ch, org), false, w);
+  assert.equal(M.proven(null, sig('bb'), 'bb', org), false); assert.deepEqual(M.diff({ a: 1, b: 2 }, { a: 1, b: 3, c: 4 }), { b: 3, c: 4 }); assert.deepEqual(M.diff({ a: 1 }, {}), { a: null }); assert.equal(M.diff({ a: 1 }, { a: 1 }), null);
+  const t = M.talk({ log: [{ t: 1, k: 'prompt', text: 'Hallo', msg: { st: 'read' } }, { t: 2, k: 'text', text: 'Moin' }] }); assert.equal(JSON.stringify(t).includes('"st":"read"'), true);
 }

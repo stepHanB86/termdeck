@@ -233,13 +233,31 @@ The first start opens with six short steps in which you try things yourself: giv
 allow a message. The last step shows what is already set up on your computer (AI, voice input, voices) and lets you fix the
 rest. You can skip it, and replay it any time from the help menu.
 
+### Empty terminals
+Terminals in which nothing runs are not reopened at the next start. When an agent has ended, its empty tile closes after three
+minutes. Terminals you opened yourself stay until you close them; **Leere schließen** in the tile view closes all empty ones.
+
+### TermDeck on your phone
+A small web app for your team: talk to the control room, chat with every agent, answer questions, see tasks. No app store.
+1. Set up a room server once (see *Rooms*). The phone app is served by it under `/handy/`.
+2. Choose **Handy** in the team view and scan the QR code with your phone.
+3. Put the page on the home screen, compare the four digits on both screens and accept at the computer.
+4. Set up Face ID, Touch ID or your fingerprint. TermDeck asks for it on every start and before anything is deleted or sent.
+
+Everything between phone and computer is end-to-end encrypted, your computer does the work and has to be running.
+Notifications only name the agent, never the content. A lost phone is locked with one click under **Handy**.
+
 ### Connect with someone else's TermDeck
 Choose **Verbinden** in the team view, or **Anderes TermDeck** when hiring. One side creates an invitation code, the other
 pastes it, and the first side confirms the request. Each person then appears as a member of the other's team.
-- Orders, questions and results travel directly between the two apps, with files. If the other side is offline, everything
-  arrives at its next start.
-- Results of your agents leave only after you have read them, unless you switch that off for a person. Texts that look like
-  passwords, patient or bank data are always held back until you confirm them.
+- Whatever you type in the chat is a plain message. It leaves at once, exactly as written, with files if you like, and shows
+  *sent*, *arrived* and *read*. Messages never start work and are never sent to an AI model.
+- Switch on **Als Auftrag** to send an order instead. It stays open until a result comes back.
+- If the other side is offline, everything arrives at its next start.
+- Results of your agents leave only after you have read them, unless you switch that off for a person. If such a text looks
+  like it contains passwords, patient or bank data, TermDeck asks first. What you typed yourself is never held back.
+- The card shows presence, not work: at the computer, away, or last seen, plus how many agents are working there (only the
+  number). You can switch this off for yourself under **Verbinden**.
 - Whatever arrives lands on your task list. No agent starts on it by itself, and nobody can see your agents, chats or files.
 - Messages are end-to-end encrypted and pass through a room server (see *Rooms*). Only the inviting side needs one.
 
