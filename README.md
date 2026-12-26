@@ -103,6 +103,10 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Waiting for you, top right:** permission requests, questions and answers that end in a question from any agent show
   up there with the command and matching buttons. Or say “Mia may do that”, “decline”, “option two”. A bare “yes” only
   counts if exactly one agent is waiting, and an answer never applies to a question that changed in the meantime.
+- **Fewer permission prompts (*Freigaben*):** choose once for the whole team whether Claude agents work on their own (Claude
+  Code's `auto` mode, which still checks and blocks risky steps), ask every time, or keep what Claude Code is set to
+  (the default). Tick areas such as deleting, publishing or installing, or add your own commands, that must always ask.
+  The choice survives waking, new hires and restarts. Agents with a mailbox or phone keep their stricter rules.
 - **Music steps back:** while an agent speaks (and almost to silence while you speak), audio from other programs is lowered smoothly and comes back afterwards
   (PipeWire). Volume sliders stay untouched, calls are left alone; switch it off under *Stimmen*.
 - **Nobody stalls unnoticed:** an agent that needs something from you (even without a question mark), was cut off, ran into
@@ -243,7 +247,7 @@ The button at the top right silences all agents and the command centre at once, 
 
 ### Agents giving work to each other
 
-Ask an agent to give a colleague a task and it ends its answer with a line `AUFTRAG AN Name: the task`. TermDeck delivers it and wakes the colleague if asleep. This only works out of an order you gave yourself, goes one step at most, and is not available to agents that read mail or messages from outside. Claude sessions carry the agent's name, so the list of sessions shows people instead of topics.
+Ask an agent to give a colleague a task and it ends its answer with a line `AUFTRAG AN Name: the task`. TermDeck delivers it and wakes the colleague if asleep. Agents can also message each other directly. If that fails because the colleague is asleep, TermDeck notices, wakes them, delivers the message and brings the answer back. Every such conversation can be read in full: open an agent's *Kollegen* tab, *Verlauf → Gespräche*, or *Ganzes Gespräch* on any message. This only works out of an order you gave yourself, goes one step at most, and is not available to agents that read mail or messages from outside. Claude sessions carry the agent's name, so the list of sessions shows people instead of topics.
 
 ### Empty terminals
 Terminals in which nothing runs are not reopened at the next start. When an agent has ended, its empty tile closes after three

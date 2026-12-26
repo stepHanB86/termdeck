@@ -134,7 +134,7 @@ class Tail {
     if (d.type === 'user') {
       if (Array.isArray(c)) for (const x of c) if (x.type === 'tool_result') {
         const o = this.open.get(x.tool_use_id);
-        if (o) { o.out = outText(x.content); o.done = true; o.err = !!x.is_error; o.t2 = t; this.open.delete(x.tool_use_id); if (o.questions && !x.is_error) { const l = picked(o, typeof x.content === 'string' ? x.content : (x.content || []).map((y) => y.text || '').join('\n')); if (l.length) this.push({ t, k: 'answer', icon: 'user', text: clip(l.map((y) => y.a).join('; '), 400), qa: l }); } }
+        if (o) { o.out = outText(x.content); o.done = true; o.err = !!x.is_error; if (o.mail && /^\s*\{\s*"success":\s*false/.test(o.out)) o.mail.lost = /is reachable|Failed to send|ENOENT|ECONNREFUSED|not running/i.test(typeof x.content === 'string' ? x.content : JSON.stringify(x.content)) ? 'weg' : 'nein'; o.t2 = t; this.open.delete(x.tool_use_id); if (o.questions && !x.is_error) { const l = picked(o, typeof x.content === 'string' ? x.content : (x.content || []).map((y) => y.text || '').join('\n')); if (l.length) this.push({ t, k: 'answer', icon: 'user', text: clip(l.map((y) => y.a).join('; '), 400), qa: l }); } }
         if (o?.todo) { const id = /#(\d+)/.exec(typeof x.content === 'string' ? x.content : x.content?.map?.((y) => y.text || '').join(' ') || ''); if (id) o.todo.id = id[1]; }
       }
       const raw = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x) => x.type === 'text').map((x) => x.text).join('\n') : '';

@@ -45,6 +45,14 @@ assert.equal(pretty(['/usr/bin/tool', '--password=geheim', 'postgres://u:pw@h/db
 }
 console.log('Einzelprüfungen: alles in Ordnung');
 // Startbefehle: beim Fortsetzen nie den ersten Auftrag wiederholen, Modell und Rechte behalten
+{ const F = require('../freigaben.js'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'fr-')), f = path.join(d, 'freigaben.json'), ap = (c, x, o) => F.apply(c, x, { dir: d, ...o }), auto = { mode: 'auto', areas: [], own: [] }, R = { mode: 'auto', areas: ['delete'], own: ['git merge'] };
+  assert.equal(ap('claude --resume x', undefined), 'claude --resume x'); assert.equal(ap('claude --permission-mode auto --resume x', undefined), 'claude --permission-mode auto --resume x'); // nie gewählt: nichts anfassen
+  assert.equal(ap('claude --resume x', auto), 'claude --permission-mode auto --resume x'); assert.equal(ap(' claude --permission-mode=plan --resume x', auto), ' claude --permission-mode auto --resume x');
+  const once = ap('claude --resume x', R); assert.equal(once, `claude --permission-mode auto --settings=${f} --resume x`); assert.equal(ap(once, R), once); const j = JSON.parse(fs.readFileSync(f)).permissions; assert.ok(j.ask.includes('Bash(rm *)') && j.ask.includes('Bash(git merge *)')); assert.equal(j.allow, undefined);
+  assert.equal(ap(once, { mode: 'ask' }), 'claude --permission-mode default --resume x'); assert.equal(ap(once, { mode: '' }), 'claude --resume x'); assert.equal(ap(once, auto), 'claude --permission-mode auto --resume x');
+  const mail = 'claude --settings=/x/postfach/schutz-1.json --tools=Bash --resume x'; assert.equal(ap(mail, R, { strict: true }), mail); assert.equal(ap(once, R, { strict: true }), 'claude --resume x'); assert.equal(ap(mail, R), mail); // eigene Einstellungen: nie ohne die Regeln lockern
+  assert.equal(ap('claude --dangerously-skip-permissions --resume x', { mode: 'ask' }), 'claude --dangerously-skip-permissions --resume x'); assert.equal(ap('codex resume x', auto), 'codex resume x'); assert.equal(ap('claude -- "nimm --permission-mode plan"', auto), 'claude --permission-mode auto -- "nimm --permission-mode plan"');
+  assert.ok(F.check({ mode: 'yolo' }).error && F.check({ mode: 'bypassPermissions' }).error && F.check({ mode: 'auto', own: ['rm) x'] }).error && F.check({ mode: 'auto', own: ['*'] }).error); assert.deepEqual(F.check({ mode: 'auto', areas: ['delete', 'quatsch'], own: ['git  merge *', '', 'git merge'] }).value, { mode: 'auto', areas: ['delete'], own: ['git merge'] }); fs.rmSync(d, { recursive: true }); }
 { const G = require('../agents.js'), id = '01a2a58f-f81c-7c23-9e47-e0cf222f6f50';
   assert.equal(G.resumeCmd({ kind: 'claude', id, args: ['--model', 'haiku', '--permission-mode', 'plan', '--', 'Lösche $(alles)'], model: 'claude-haiku-5-5' }), `claude --model haiku --permission-mode plan --resume ${id}`);
   assert.equal(G.resumeCmd({ kind: 'claude', id, args: ['--resume', 'alt', 'Auftrag'], model: 'claude-opus-5-6' }), `claude --resume ${id}`);
