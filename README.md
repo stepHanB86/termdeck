@@ -139,6 +139,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
   If a session ends or its terminal does not come back after a restart, the agent stays on call. TermDeck runs only once; a
   second start brings the open window to the front.
 - **Thrown jobs:** a job flies as a ball from the orb to the agent, a handover from agent to agent; the lines stay.
+- **Mute one agent or everybody:** while an agent speaks, a button with its name sits next to **Alle stumm** at the top, on its card and on its terminal. It stops at once; the others keep talking. The crossed-out speaker brings the voice back. Also by voice (“Mia stumm”, “Mia wieder laut”).
 - **Five designs, each dark and light:** Graphit, Petrol (with a copper sphere), Instrument, Werkbank and Klarglas. Choose under **Design** at the top left of the team view or by voice (“use the petrol design”, “switch to light”); terminals stay dark. All colors come from `themen.js`; after changing it, run `node themen.js` to update the phone app.
 - **Readable chat:** steps are summed up in plain words (“Read 3 files and ran a command”), code blocks are folded and paths become file names. *Technical details* in the chat's menu brings everything back.
 - **Folders you have not trusted yet** never block an agent: it starts without them and the chat offers a button. You confirm in Claude Code itself, once.
@@ -261,7 +262,7 @@ A small web app for your team: talk to the control room, chat with every agent, 
 4. Set up Face ID, Touch ID or your fingerprint. TermDeck asks for it on every start and before anything is deleted or sent.
 
 Everything between phone and computer is end-to-end encrypted, your computer does the work and has to be running.
-In the phone's settings you choose its design (independent of the computer) and the voice of the control room, each department and each agent, with a sample to listen to.
+The phone follows the design of the computer until you choose your own in its settings. There you also set the voice of the control room, each department and each agent, with a sample to listen to.
 Notifications only name the agent, never the content. A lost phone is locked with one click under **Handy**.
 
 ### Connect with someone else's TermDeck

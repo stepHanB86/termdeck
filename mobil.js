@@ -40,7 +40,7 @@ module.exports = function mobil({ ipcMain, dir, broadcast, team, getWin, transcr
   // ---------- Stand ans Handy: einmal ganz, danach nur, was sich geändert hat ----------
   function sync(x) {
     const r = run.get(x.id); if (!r || !state) return; for (const [sid, s] of r.sess) { if (!s.ok || !s.on || Date.now() - s.at > 75000) continue;
-      const v = view(state), a = diff(s.agents || {}, v.agents), rest = diff(s.rest || {}, v.rest), z = { chat: desk.chat, cards: desk.cards, steps: desk.steps, busy: desk.busy, live: desk.live }, zd = diff(s.z || {}, z); if (!a && !rest && !zd) continue;
+      const v = view(state), a = diff(s.agents || {}, v.agents), rest = diff(s.rest || {}, v.rest), z = { chat: desk.chat, cards: desk.cards, steps: desk.steps, busy: desk.busy, live: desk.live, thema: desk.thema }, zd = diff(s.z || {}, z); if (!a && !rest && !zd) continue;
       const from = s.rev; s.rev++; s.agents = v.agents; s.rest = v.rest; s.z = z; send(x, { t: 's', sid, from, rev: s.rev, a, r: rest, z: zd }); }
     for (const s of r.sess.values()) if (s.ok && s.on && s.open) chat(x, s);
   }

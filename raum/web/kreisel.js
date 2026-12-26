@@ -25,7 +25,7 @@ vec3 metal(vec3 p,vec3 n,vec3 rd){
   vec3 r=reflect(rd,n);float f=pow(1.-max(dot(n,-rd),0.),5.),ao=clamp(map(p+n*.05)/.05,0.,1.)*.45+.55,l=length(p);
   float in_=max(dot(n,-p/l),0.);
   vec3 c=mix(M0*(env(r)*.95+vec3(.13)*(1.+n.y)),M1*(env(r)*.80+vec3(.40)*(1.1+.75*n.y)),day)*(1.+f);
-  return c*ao+K*on*in_*(.34+amp*.75)/(l*l+.12);
+  return c*ao+K*on*in_*(.13+amp*.25)/(l*l+.12);
 }
 vec3 shot(vec3 o,vec3 d,out float al){
   al=0.;float b=dot(o,d),h=b*b-dot(o,o)+rc*rc,tc=h>0.?-b-sqrt(h):9.,t=3.6;bool hit=false;

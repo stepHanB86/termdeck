@@ -11,9 +11,9 @@ function toHex([L, C, H]) { const a = C * Math.cos(H * Math.PI / 180), b = C * M
 const LIST = [
   { id: 'graphit', name: 'Graphit', note: 'neutral und ruhig', grund: [['#caced5', '#caced5', '#caced5'], ['#1a1d22', '#1a1d22', '#1a1d22']], karte: ['#dfe2e7', '#262a31'], dim: ['#414954', '#a9b0bb'], metall: [[0.93, 0.81, 0.63], [0.60, 0.62, 0.66]], kugel: ['#99a2b1', '#6d7686'] },
   { id: 'petrol', name: 'Petrol', note: 'mit Kupferkugel', ton: [150, 205], satt: [0.008, 0.019], auf: 0.018, ab: 0, grund: [['#dfe1da', '#dadcd5', '#cdd1cb'], ['#2c3c40', '#223033', '#182427']], karte: ['#e8e9e3', '#2c3b3e'], dim: ['#33403f', '#b4c0c0'], metall: [[0.86, 0.52, 0.33], [0.80, 0.47, 0.30]], streif: 0.12, kugel: ['#c17a50', '#b8693f'] },
-  { id: 'instrument', name: 'Instrument', note: 'kühl und präzise', ton: [250, 250], satt: [0.004, 0.004], auf: 0.004, ab: 0.008, grund: [['#dfe2e6', '#d3d7dc', '#c6cad0'], ['#30343a', '#25282d', '#1c1e22']], karte: ['#e2e5e9', '#2c2f35'], dim: ['#3a3f47', '#adb1b8'], metall: [[0.80, 0.82, 0.86], [0.66, 0.67, 0.70]], kugel: ['#a9adb5', '#868a92'] },
+  { id: 'instrument', name: 'Instrument', note: 'kühl und präzise', ton: [250, 250], satt: [0.004, 0.004], auf: 0.004, ab: 0.008, grund: [['#dfe2e6', '#d3d7dc', '#c6cad0'], ['#30343a', '#25282d', '#1c1e22']], karte: ['#e2e5e9', '#2c2f35'], feld: '#c5cbd4', dim: ['#3a3f47', '#adb1b8'], metall: [[0.80, 0.82, 0.86], [0.66, 0.67, 0.70]], kugel: ['#a9adb5', '#868a92'] },
   { id: 'werkbank', name: 'Werkbank', note: 'warm, dunkler Stahl', ton: [82, 70], satt: [0.013, 0.010], auf: 0.012, ab: 0.006, grund: [['#e2dcd0', '#d9d3c7', '#cbc4b6'], ['#3a342d', '#2d2924', '#231f1b']], karte: ['#e6e1d7', '#37322c'], dim: ['#3f3a31', '#bab3a8'], metall: [[0.50, 0.52, 0.56], [0.42, 0.45, 0.50]], kugel: ['#747b87', '#59616e'] },
-  { id: 'klarglas', name: 'Klarglas', note: 'blau und leicht', ton: [262, 268], satt: [0.012, 0.026], auf: 0.02, ab: 0, grund: [['#e3e7f2', '#d3d9e8', '#c1c8da'], ['#3a4468', '#252c43', '#1a1f31']], karte: ['#e9edf7', '#2e3650'], glas: ['#ffffff80', '#ffffff14'], dim: ['#363d52', '#bcc3d8'], metall: [[0.88, 0.90, 0.96], [0.74, 0.77, 0.84]], kugel: ['#b3bbd0', '#8e97b0'] },
+  { id: 'klarglas', name: 'Klarglas', note: 'blau und leicht', ton: [262, 268], satt: [0.012, 0.026], auf: 0.02, ab: 0, grund: [['#e3e7f2', '#d3d9e8', '#c1c8da'], ['#3a4468', '#252c43', '#1a1f31']], karte: ['#e9edf7', '#2e3650'], feld: '#c9d1e6', glas: ['#ffffff80', '#ffffff14'], dim: ['#363d52', '#bcc3d8'], metall: [[0.88, 0.90, 0.96], [0.74, 0.77, 0.84]], kugel: ['#b3bbd0', '#8e97b0'] },
 ];
 const get = (id) => LIST.find((t) => t.id === id) || LIST[0];
 function tint(t, hex) {
@@ -37,11 +37,13 @@ ${TT} .tools button:not([data-a*=stop], [data-a*=halt]), ${TT} .nd-h i, ${TT} .o
 ${both(' .tm-side')} { border-left: 1px solid light-dark(#0000001a, #ffffff12); }
 `;
   if (t.id === 'petrol') c += `${both(' .tm-side')} { background: light-dark(#d2d6d0, #1f2b2e); }\n`;
-  if (t.id === 'werkbank') c += `${both(' .tm-stage')} { background: ${GRAIN}, linear-gradient(104deg, light-dark(#efe5d2, #4a4033) 0, ${g(1)} 42%, ${g(2)} 100%); } ${TT} .card, ${TT} .need { border-radius: 14px; }\n`;
+  if (t.id === 'werkbank') c += `${both(' .tm-stage')} { background: ${GRAIN}, linear-gradient(104deg, light-dark(#efe5d2, #403830) 0, ${g(1)} 42%, ${g(2)} 100%); } ${TT} .card, ${TT} .need { border-radius: 14px; }\n`;
   if (t.id === 'instrument') c += `${TT} .card, ${TT} .need { border-radius: 9px; } ${TT} .card { box-shadow: inset 0 1px 0 light-dark(#fff, #ffffff26), 0 0 0 .5px light-dark(#0003, #0008); }
-${T} .tm-orb { position: relative; } ${T} .tm-orb::before, ${T} .tm-orb::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(light-dark(#14181eb0, #eceef2a8) 0 .32deg, transparent .32deg 3deg); -webkit-mask: radial-gradient(closest-side, transparent 95.5%, #000 96%); } ${T} .tm-orb::before { background: repeating-conic-gradient(light-dark(#14181e, #eceef2) 0 .6deg, transparent .6deg 30deg); -webkit-mask: radial-gradient(closest-side, transparent 92%, #000 92.5%); }\n`;
+${T} .tm-orb { position: relative; } ${T} .tm-orb::before, ${T} .tm-orb::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(light-dark(#14181eb0, #eceef2a8) 0 .32deg, transparent .32deg 3deg); -webkit-mask: radial-gradient(closest-side, transparent 95.5%, #000 96%); } ${T} .tm-orb::before { background: repeating-conic-gradient(light-dark(#14181e, #eceef2) 0 .6deg, transparent .6deg 30deg); -webkit-mask: radial-gradient(closest-side, transparent 92%, #000 92.5%); }
+${T} .orb-st { margin-bottom: 22px; } body.light ${T} .tm-side { background: #cbd0d7; }\n`; // die Skala steht 9 Pixel über, der Text braucht Abstand dazu
   if (t.id === 'klarglas') c += `${both('')} { background: radial-gradient(900px 620px at 18% 8%, light-dark(#cfd8f2, #3c4a7c) 0, transparent 70%), radial-gradient(1000px 700px at 88% 92%, light-dark(#cdd3ec, #333c69) 0, transparent 70%), ${g(2)}; }
-${both(' .tm-stage')} { background: ${GRAIN}; } ${T} .tm-side.tm-side { background: light-dark(#ffffff66, #ffffff0d); } ${TT} .card, ${TT} .need { border-radius: 18px; } ${TT} .card { border-color: light-dark(#ffffffb0, #ffffff1f); }\n`;
+${both(' .tm-stage')} { background: ${GRAIN}; } ${T} .tm-side.tm-side { background: light-dark(#ffffff66, #ffffff0d); } ${TT} .card, ${TT} .need { border-radius: 18px; } ${TT} .card { border-color: light-dark(#ffffffb0, #ffffff1f); }
+body.light.team-mode #bar#bar { background: #b9c3dc; } body.light ${T} .cmd-row { background: #dfe5f4f7; }\n`;
   return c;
 }
 const done = new Map();
@@ -53,7 +55,7 @@ const list = () => LIST.map(({ id, name, note, grund, karte, dim, metall, streif
 
 // ---------- Handy ----------
 const BASE = { btn: ['#eceef1', '#373b43'], press: ['#d3d7dd', '#444952'], well: ['#bbc0c8', '#15171b'], full: ['#20252d', '#e6e8ec'], ink: ['#12151a', '#f3f5f7'] };
-function phoneVars(t) { const v = Object.fromEntries(Object.entries(BASE).map(([k, p]) => [k, p.map((x) => tint(t, x))])), g = t.grund; return { bg: [g[0][2], g[1][2]], oben: t.ton ? [g[0][1], g[1][1]] : [g[0][2], g[1][2]], panel: t.karte, ...v, dim: t.dim, m: t.kugel }; }
+function phoneVars(t) { const v = Object.fromEntries(Object.entries(BASE).map(([k, p]) => [k, p.map((x, i) => (!i && k === 'well' && t.feld) || tint(t, x))])), g = t.grund; return { bg: [g[0][2], g[1][2]], oben: t.ton ? [g[0][1], g[1][1]] : [g[0][2], g[1][2]], panel: t.karte, ...v, dim: t.dim, m: t.kugel }; }
 const phone = () => ({
   'themen.css': `/* Aus themen.js erzeugt, nicht von Hand ändern */\n${LIST.map((t) => `${t.ton ? '' : ':root, '}[data-thema=${t.id}] { ${Object.entries(phoneVars(t)).map(([k, p]) => `--${k}: ${ld(p)};`).join(' ')} }`).join('\n')}\n`,
   'themen.js': `// Aus themen.js erzeugt, nicht von Hand ändern\nwindow.THEMEN = ${JSON.stringify(LIST.map((t) => ({ id: t.id, name: t.name, note: t.note, oben: phoneVars(t).oben, metall: t.metall, streif: t.streif })))};\n`,
