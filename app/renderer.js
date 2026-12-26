@@ -931,16 +931,21 @@ document.getElementById('btn-new').onclick = newTerminal;
 document.getElementById('btn-balance').onclick = balance;
 // ---------- Leere Terminals ----------
 // Ist ein Agent fertig und beendet, bleibt eine leere Eingabezeile zurück. Solche Kacheln schließen sich nach drei Minuten selbst.
-// Wer dort selbst getippt oder das Terminal selbst geöffnet hat, behält es; dafür gibt es oben „Leere schließen“.
+// Wer dort selbst getippt oder das Terminal selbst geöffnet hat, behält es; dafür gibt es oben „Unbenutzte schließen“.
 const btnTidy = document.getElementById('btn-tidy'), REST = +deck.idleTile || 180000;
 async function emptyPanes() { const l = new Set(await deck.emptyPtys()); for (const p of panes.values()) { if (p.ai) { p.ran = Date.now(); p.typed = 0; } if (!l.has(p.ptyId) || p.ai) p.bare = 0; else p.bare ||= Date.now(); } return [...panes.values()].filter((p) => p.bare && rec?.paneId !== p.id && Date.now() - (p.typed || 0) > 20000); }
-function closeEmpty(l) { l = l.filter((p) => panes.has(p.id)); if (l.length && l.length === panes.size) l = l.filter((p) => p.id !== (focusedId ?? l[0].id)); for (const p of l) closePane(p.id); return l.length; }
+// Endete das Programm mit einer Fehlermeldung, bleibt die Kachel stehen, bis du sie selbst schließt
+const failed = (p) => { const b = p.term.buffer.active, l = []; for (let i = b.length - 1; i >= 0 && l.length < 12; i--) { const t = b.getLine(i)?.translateToString(true).trim(); if (t && !/^[❯>│╭╰─]/.test(t)) l.push(t); } if (l.slice(0, 6).some((t) => /--resume\b/.test(t))) return false; /* ordentlich beendet */ return /error|exception|traceback|fatal|\bpanic|\bkilled|aborted|segmentation|core dumped|not found|denied|\bfailed|fehler|abgebrochen|getötet|speicherzugriff|gescheitert|nicht gefunden|verweigert/i.test(l.join('\n')); };
+let closed = [];
+async function reopen() { const l = closed; closed = []; for (const x of l) { await newTerminal({ cwd: x.cwd }); const p = [...panes.values()].at(-1); p.typed = Date.now(); p.term.write(`${x.data}\r\n`); if (p.ptyId) deck.write(p.ptyId, '\r'); } balance(); }
+function closeEmpty(l) { l = l.filter((p) => panes.has(p.id)); if (l.length && l.length === panes.size) l = l.filter((p) => p.id !== (focusedId ?? l[0].id)); if (l.length) closed = l.map((p) => ({ cwd: p.cwd, data: p.ser.serialize({ scrollback: 3000, excludeModes: true }) })); for (const p of l) closePane(p.id); return l.length; }
+const closedNote = (n) => { const f = flash(n === 1 ? 'Ein unbenutztes Terminal geschlossen.' : `${n} unbenutzte Terminals geschlossen.`, true), b = document.createElement('button'); b.className = 'undo'; b.textContent = 'Rückgängig'; b.onclick = () => { f.remove(); reopen(); }; f.append(b); setTimeout(() => f.remove(), 12000); };
 async function tidy() {
   if (SINGLE || !tree) return; const l = await emptyPanes(), seen = !document.body.classList.contains('team-mode') && document.hasFocus();
-  const n = closeEmpty(l.filter((p) => p.ran && !p.typed && Date.now() - Math.max(p.ran, p.bare) > REST && !(seen && p.id === focusedId))); if (n) balance();
-  const k = (await emptyPanes()).length, can = Math.min(k, panes.size - 1); btnTidy.hidden = can < 1; if (can > 0) btnTidy.querySelector('.lbl').textContent = can === 1 ? 'Leeres schließen' : `${can} leere schließen`;
+  const n = closeEmpty(l.filter((p) => p.ran && !p.typed && !failed(p) && Date.now() - Math.max(p.ran, p.bare) > REST && !(seen && p.id === focusedId))); if (n) { balance(); if (seen) closedNote(n); }
+  const k = (await emptyPanes()).length, can = Math.min(k, panes.size - 1); btnTidy.hidden = can < 1; if (can > 0) btnTidy.querySelector('.lbl').textContent = can === 1 ? 'Unbenutztes schließen' : `${can} unbenutzte schließen`;
 }
-btnTidy.onclick = async () => { const n = closeEmpty(await emptyPanes()); if (n) { balance(); flash(n === 1 ? 'Ein leeres Terminal geschlossen.' : `${n} leere Terminals geschlossen.`); } tidy(); };
+btnTidy.onclick = async () => { const n = closeEmpty(await emptyPanes()); if (n) { balance(); closedNote(n); } tidy(); };
 if (!SINGLE) setInterval(() => tidy().catch(() => {}), REST < 60000 ? 700 : 5000);
 document.getElementById('btn-full').onclick = () => deck.toggleFullscreen();
 document.getElementById('btn-meeting').onclick = () => {

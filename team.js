@@ -807,7 +807,13 @@ module.exports = function team(deps) {
     return { ok: true, id, key: a.key, name: a.name, busy: !isHuman(a) && a.raw === 'busy', human: isHuman(a) };
   }
   // ---------- Die Zentrale selbst am Rechner: eine vollwertige Claude-Code-Sitzung, die nur ihr gehört und ihren Verlauf behält ----------
-  const DESKNAME = 'Rechner der Zentrale';
+  // Arbeitet die Zentrale selbst am Rechner, trägt sie dort denselben Namen, den du ihr gegeben hast
+  const deskName = () => S.settings.name || 'Zentrale';
+  function deskSync() {
+    const k = S.settings.desk, p = k && S.people[k], n = deskName(); if (!p || p.name === n) return; const was = p.name; p.name = n; if (agents.has(k)) agents.get(k).name = n;
+    for (const r of S.reports || []) if (r.key === k) r.name = n; for (const r of S.answers || []) if (r.name === was) r.name = n; save();
+  }
+  deskSync();
   const DESKROLE = `Du bist die Hände der Zentrale in TermDeck. Die Leitung spricht mit der Zentrale, und du erledigst am Rechner, was sie sagt: etwas zeichnen, Dokumente und PDFs erstellen, Dateien suchen und ordnen, recherchieren, Programme bedienen, etwas programmieren.
 - Leg direkt los und mach es fertig. Frag nur zurück, wenn ohne die Antwort etwas Falsches entstünde. Kleine Lücken füllst du sinnvoll und nennst sie am Ende.
 - Aufträge kommen aus der Spracherkennung. Deute Hörfehler sinngemäß.
@@ -855,7 +861,7 @@ module.exports = function team(deps) {
   const deskDir = () => { if (process.env.TERMDECK_DESK) return process.env.TERMDECK_DESK; if (S.settings.deskDir) return S.settings.deskDir; const docs = ['Dokumente', 'Documents'].map((d) => path.join(HOME, d)).find(isDir) || HOME, l = [docs, ...S.depts.flatMap((d) => d.projects || []).map((p) => path.dirname(path.resolve(expand(p.path)))).filter((d) => d.startsWith(HOME + '/') && isDir(d) && !fs.existsSync(path.join(d, '.git'))).sort((a, b) => a.length - b.length)]; return (S.settings.deskDir = path.join(l.find((d) => trusted(d)) || docs, 'Zentrale')); };
   function desk() { const DESK = deskDir();
     const k = S.settings.desk, a = k && agents.get(k); if (a && (a.ptyId || a.asleep)) return k;
-    fs.mkdirSync(DESK, { recursive: true }); const key = standby({ name: DESKNAME, dep: S.depts[0], folder: DESK, role: DESKROLE, quiet: true }); if (k && S.people[k]) delete S.people[k].desk; S.people[key].desk = true; S.settings.desk = key; save(); return key;
+    fs.mkdirSync(DESK, { recursive: true }); const key = standby({ name: deskName(), dep: S.depts[0], folder: DESK, role: DESKROLE, quiet: true }); if (k && S.people[k]) delete S.people[k].desk; S.people[key].desk = true; S.settings.desk = key; save(); return key;
   }
   function deskDo({ text, guest }) {
     const q = safeText(text).trim().slice(0, 8000); if (!q) return { error: 'Was soll ich machen?' };
@@ -1469,8 +1475,8 @@ module.exports = function team(deps) {
     seen: ({ key }) => { const p = S.people[key]; if (p?.human?.unread) { const l = p.human.chat.filter((m) => !m.me && !m.read); for (const m of l) m.read = true; delete p.human.unread; save(); bund.mark(key, l.map((m) => m.id), true).catch(() => {}); publish(true); } if (p?.unseen) { p.unseen = false; save(); refreshState(key); } return { ok: true }; },
     'name-zentrale': ({ name }) => {
       const n = clip(safeText(name), 24).trim(); if (n && !/^[\p{L}][\p{L}\d .-]*$/u.test(n)) return { error: 'Bitte nur Buchstaben verwenden.' };
-      if ([...agents.values()].some((a) => a.name.toLowerCase() === n.toLowerCase())) return { error: `${n} heißt schon jemand im Team.` };
-      S.settings.name = n && !/^zentrale$/i.test(n) ? n : ''; save(); publish(true); return { ok: true, name: S.settings.name || 'Zentrale' };
+      if ([...agents.values()].some((a) => a.key !== S.settings.desk && a.name.toLowerCase() === n.toLowerCase())) return { error: `${n} heißt schon jemand im Team.` };
+      S.settings.name = n && !/^zentrale$/i.test(n) ? n : ''; deskSync(); save(); publish(true); return { ok: true, name: S.settings.name || 'Zentrale' };
     },
     // Anrede vor allem, was dir jemand laut sagt; leer = ohne
     'hail-set': ({ hail, me, phone }) => { const t = (x, n) => clip(safeText(x).replace(/\s+/g, ' ').trim(), n); if (me !== undefined) { const n = t(me, 40); if (n && !/^\p{L}[\p{L}\d .'’-]*$/u.test(n)) return { error: 'Bitte beim Namen nur Buchstaben verwenden.' }; S.settings.me = n; } if (phone !== undefined) { const n = t(phone, 30); if (n && !/^\+?[\d ()/.-]{9,}$/.test(n)) return { error: 'Bitte deine Nummer mit Vorwahl eingeben, zum Beispiel 0171 2345678.' }; S.settings.mePhone = n; } if (hail !== undefined) S.settings.hail = t(hail, 40); save(); publish(true); return { ok: true, hail: S.settings.hail, me: S.settings.me || '' }; },

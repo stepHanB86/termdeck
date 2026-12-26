@@ -9,7 +9,7 @@ const TeamIntent = (() => {
   }
   // Namen auch bei kleinen Hörfehlern finden (kurze Namen müssen genau stimmen)
   function findAgent(word, agents) {
-    const w = norm(word); if (!w) return null;
+    const w = norm(word); if (!w) return null; agents = agents.filter((a) => !a.desk); // die Zentrale selbst ist kein Ziel für Aufträge
     const exact = agents.find((a) => norm(a.name) === w); if (exact) return exact;
     if (w.length < 4) return null;
     const near = agents.filter((a) => norm(a.name).length >= 4 && dist(norm(a.name), w) <= 1);
