@@ -233,9 +233,13 @@ The first start opens with six short steps in which you try things yourself: giv
 allow a message. The last step shows what is already set up on your computer (AI, voice input, voices) and lets you fix the
 rest. You can skip it, and replay it any time from the help menu.
 
+### Agents giving work to each other
+
+Ask an agent to give a colleague a task and it ends its answer with a line `AUFTRAG AN Name: the task`. TermDeck delivers it and wakes the colleague if asleep. This only works out of an order you gave yourself, goes one step at most, and is not available to agents that read mail or messages from outside. Claude sessions carry the agent's name, so the list of sessions shows people instead of topics.
+
 ### Empty terminals
 Terminals in which nothing runs are not reopened at the next start. When an agent has ended, its empty tile closes after three
-minutes. Terminals you opened yourself stay until you close them; **Leere schließen** in the tile view closes all empty ones.
+minutes. Terminals you opened yourself stay until you close them; **Unbenutzte schließen** in the tile view closes all empty ones.
 
 ### TermDeck on your phone
 A small web app for your team: talk to the control room, chat with every agent, answer questions, see tasks. No app store.
