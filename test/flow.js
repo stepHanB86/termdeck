@@ -1045,6 +1045,17 @@ assert.match((await got(L, (m) => m.sid === ID(0) && /Gespräch/.test(m.text)))[
       await L.close(); L = await lab({ dir: o.dir, w: 1600, h: 1000 }); await L.until(`window.teamUi._T.state?.agents.length===3`); assert.ok((await team(L, 'runs', { q: 'Leuchtturm' })).list.some((x) => x.id === r.id && x.items.length === 6)); ok('Bleibt nach einem Neustart erhalten');
     } finally { await L.close(); fs.rmSync(o.dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); }
   },
+  // Aufwecken: Projektordner, die ineinander liegen, ein gestörter Start und einer, der gar nicht geht
+  async wecken() {
+    const o = mk({ n: 3 }), W = (x) => path.join(o.W, x), tief = W('b/büro'); fs.mkdirSync(tief); const L = await lab(o), starts = () => fs.readFileSync(path.join(L.C, 'start.log'), 'utf8').trim().split('\n').map(JSON.parse).filter((a) => a.includes(ID(0))), nap = async (n) => { await L.until(`${A(n)}.asleep||['idle','done'].includes(${A(n)}.state)&&${A(n)}.ptyId`, 25000); for (let i = 0; i < 40; i++) { if ((await team(L, 'sleep', { key: ID(n) })).ok || await L.ev(`return !!${A(n)}.asleep`)) break; await sleep(400); } await L.until(`${A(n)}.asleep`, 9000); };
+    try {
+      await L.until(`window.teamUi._T.state?.agents.length===3`); await L.click('#view-team'); assert.ok((await team(L, 'projects-set', { key: ID(0), add: [W('b'), tief] })).ok); for (let i = 0; i < 150 && !starts().some((a) => a.includes(`--add-dir=${tief}`)); i++) await sleep(200);
+      for (const t of ['Erste Frage', 'Zweite Frage']) { await nap(0); await team(L, 'send', { to: ID(0), text: t }); await got(L, (m) => m.sid === ID(0) && m.text.includes(t), 25000); } const a = starts().at(-1); assert.deepEqual(a.filter((x) => x.startsWith('--add-dir=')).sort(), [`--add-dir=${W('b')}`, `--add-dir=${tief}`]); assert.ok(fs.existsSync(a[a.indexOf('--append-system-prompt-file') + 1])); ok('Projekte ineinander: wacht jedes Mal auf, der Startbefehl bleibt heil');
+      await nap(0); fs.writeFileSync(path.join(L.C, `einmal-${ID(0)}`), ''); await team(L, 'send', { to: ID(0), text: 'Dritte Frage' }); await got(L, (m) => m.sid === ID(0) && /Dritte/.test(m.text), 30000); ok('Ein gestörter Start wird gleich wiederholt');
+      await nap(0); fs.writeFileSync(path.join(L.C, `kaputt-${ID(0)}`), ''); const t0 = Date.now(), panes0 = await L.ev(`return document.querySelectorAll('.pane').length`); await team(L, 'send', { to: ID(1), text: 'LANGFRAGE' }); const m = (await got(L, (x) => x.sid === ID(1) && /kam nicht an/.test(x.text), 45000))[0]; assert.match(m.text, /ließ sich nicht wecken: Error: No conversation found/); assert.ok(Date.now() - t0 < 45000); assert.ok(L.saved().log.some((x) => /ließ sich nicht wecken: Error/.test(x.text))); assert.ok(await L.ev(`return document.querySelectorAll('.pane').length`) <= panes0); ok('Geht es gar nicht, erfährst du und die fragende Kraft schnell den Grund, ohne tote Terminals');
+      fs.rmSync(path.join(L.C, `kaputt-${ID(0)}`)); await team(L, 'send', { to: ID(0), text: 'Vierte Frage' }); await got(L, (x) => x.sid === ID(0) && /Vierte/.test(x.text), 30000); ok('Danach ist sie wieder ganz normal zu erreichen'); assert.deepEqual(L.errors, []);
+    } finally { await L.close(); }
+  },
   // Ein laufendes Gespräch zwischen Kollegen beenden
   async gespraechende() {
     const o = mk({ n: 3 }), L = await lab(o);

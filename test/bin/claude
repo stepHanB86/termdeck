@@ -20,6 +20,10 @@ if sys.argv[1:3] == ['auth', 'login']: print('Browser wird geöffnet …', flush
 D = os.environ['TERMDECK_CLAUDE_DIR']; cwd = os.getcwd(); args = sys.argv[1:]
 sid = args[args.index('--resume') + 1] if '--resume' in args else args[args.index('--session-id') + 1] if '--session-id' in args else str(uuid.uuid4())
 open(D + '/start.log', 'a').write(json.dumps(args) + '\n')
+# Wie das Original: ohne lesbare Rollendatei beendet es sich sofort
+if '--append-system-prompt-file' in args and not os.path.exists(args[args.index('--append-system-prompt-file') + 1]): sys.exit('Error: Append system prompt file not found: ' + args[args.index('--append-system-prompt-file') + 1])
+if os.path.exists(f'{D}/kaputt-{sid}'): sys.exit('Error: No conversation found with session ID')
+if os.path.exists(f'{D}/einmal-{sid}'): os.remove(f'{D}/einmal-{sid}'); sys.exit('Error: kurz gestört')
 first = args[args.index('--') + 1] if '--' in args else None
 # Rückfrage wie bei Claude Code: Ordner, die in fragt.json stehen, halten den Start an, bis jemand antwortet
 try: ask = [d for d in json.load(open(D + '/fragt.json')) if f'--add-dir={d}' in args]

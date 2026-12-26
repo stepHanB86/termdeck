@@ -268,7 +268,7 @@ module.exports = function team(deps) {
       if (s.ptyId) ptyKey.set(s.ptyId, key);
       let a = agents.get(key);
       if (!a) { a = { key, prev: null, calm: 0, since: Date.now(), here: Date.now() }; agents.set(key, a); }
-      if (a.asleep) { const back = S.asleep[key]?.back && !a.waking; Object.assign(a, { asleep: false, waking: 0, wakes: 0, prev: null, here: Date.now(), lastState: null }); delete S.asleep[key]; if (!back) log('wake', `${p.name} ist wieder wach`, key); save(); }
+      if (a.asleep) { const back = S.asleep[key]?.back && !a.waking; Object.assign(a, { asleep: false, waking: 0, wakes: 0, wakeErr: '', wakePty: null, prev: null, here: Date.now(), lastState: null }); delete S.asleep[key]; if (!back) log('wake', `${p.name} ist wieder wach`, key); save(); }
       const t = kind === 'opencode' ? oc.tail(s.id) : kind === 'prog' ? progs.get(s.ptyId)?.tail : file ? tail(file, kind) : null;
       Object.assign(a, { ptyId: s.ptyId || null, pid: s.pid, kind, raw, waitingFor: sess?.waitingFor || null, name: p.name, startCwd: sess?.cwd || t?.cwd || null, cwd: t?.cwd || sess?.cwd || null,
         session: sess?.name || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', title: headline(a.key, t) || sess?.name || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', model: kind === 'prog' ? s.name : t?.model || null, ctx: t?.ctx || 0, tail: t, file,
@@ -383,8 +383,10 @@ module.exports = function team(deps) {
     if (!rows.length) return `Dir ist gerade kein festes Projekt zugeteilt. Deine Sitzung läuft in ${main}.`;
     return `Du bist für ${rows.length > 1 ? 'mehrere Projekte' : 'dieses Projekt'} zuständig:\n${rows.join('\n')}${own ? '' : `\n\nDeine Sitzung läuft in ${main}. Das ist nur dein Arbeitsordner. Wechsle für die Arbeit in den Ordner des Projekts.`}\n\n${rows.length > 1 ? 'Leite aus dem Auftrag ab, welches Projekt oder welche Projekte gemeint sind. Ist es unklar, frag kurz nach. ' : ''}Lies vor Änderungen in einem Projekt dessen CLAUDE.md oder AGENTS.md, falls vorhanden, und halte Änderungen und Commits je Projekt getrennt. Nenne im Bericht, was du in welchem Projekt gemacht hast.`;
   };
-  function dirsCmd(cmd, key) {
-    const p = S.people[key], l = openDirs(key, /^\s*codex/.test(cmd) ? 'codex' : 'claude'); for (const d of new Set([...(p?.dirs || []), ...alsoOf(key)])) cmd = cmd.replaceAll(` ${q(`--add-dir=${d}`)}`, ''); if (p) { if (l.length) p.dirs = l; else delete p.dirs; }
+  // Nur ganze Angaben streichen: „…/sites“ steckt auch in „…/sites/büro“, der Rest bliebe sonst am Befehl kleben und die Sitzung startet nie wieder
+  const dropDir = (cmd, d) => cmd.split(` ${q(`--add-dir=${d}`)}`).reduce((x, y) => (/^(\s|$)/.test(y) ? x + y : `${x} ${q(`--add-dir=${d}`)}${y}`));
+  function dirsCmd(cmd, key, none) {
+    const p = S.people[key], l = openDirs(key, /^\s*codex/.test(cmd) ? 'codex' : 'claude'); for (const d of new Set([...(p?.dirs || []), ...alsoOf(key)])) cmd = dropDir(cmd, d); if (none) l.length = 0; if (p) { if (l.length) p.dirs = l; else delete p.dirs; }
     return l.length ? cmd.replace(/^(\s*(?:claude|codex resume|codex))\b/, (m) => `${m}${l.map((d) => ` ${q(`--add-dir=${d}`)}`).join('')}`) : cmd;
   }
   // Läuft die Sitzung noch ohne die freigegebenen Ordner (neu zugeteilt oder nach einem Neustart), wird sie bei nächster Ruhe neu geöffnet
@@ -429,7 +431,7 @@ module.exports = function team(deps) {
         if (!a.tail && !loaded) { loaded = true; try { a.tail = x.kind === 'opencode' ? oc.tail(k.slice(9)) : tail(x.file, x.kind); } catch {} } // eins je Durchgang, die Protokolle können groß sein
         Object.assign(a, { asleep: true, ptyId: null, pid: null, raw: 'asleep', waitingFor: null, kind: x.kind, name: p.name, session: x.session || x.title, title: (!x.fresh && headline(k, a.tail)) || x.title, cwd: x.cwd, startCwd: x.cwd, file: x.file, model: x.model, ctx: x.ctx, subs: [], since: x.at, project: x.project });
         a.dept = home(p.dept) ? p.dept : home(x.dept) ? x.dept : S.depts[0].id; a.state = stateOf(a, p); p.lastSeen = Date.now();
-        if (a.waking && Date.now() - a.waking > 60000) { a.waking = 0; if (a.wakes >= 3) { for (const j of S.jobs) if (j.to === k && j.status === 'queued') { j.status = 'failed'; j.note = `${p.name} ließ sich nicht wecken. Bitte im Terminal nachsehen.`; } a.wakes = 0; save(); } }
+        if (a.waking && Date.now() - a.waking > 60000) { a.waking = 0; if (a.wakes >= 3) noWake(a); else if (a.wakePty && ptys.has(a.wakePty)) closePty(a.wakePty); /* sonst sammeln sich tote Terminals */ }
       }
     }
   }
@@ -490,18 +492,27 @@ module.exports = function team(deps) {
     { const p = S.people[a.key], m = x.fresh && p?.first; if (m) { a.waking = Date.now(); a.wakes = (a.wakes || 0) + 1; delete p.first; setModel({ key: a.key, model: m }).then((r) => { if (r.start) return broadcast('team:event', { kind: 'first', start: r.start }); a.waking = 0; if (r.error) { p.first = m; log('error', `${a.name}: ${r.error}`, a.key); } publish(true); }, () => { a.waking = 0; p.first = m; }); return { ok: true }; } }
     if (x.fresh && fs.existsSync(x.file)) { x.fresh = false; x.cmd = x.cmd.replace('--session-id', '--resume'); } // hat inzwischen ein Gespräch
     if (x.kind === 'claude') { x.cmd = briefCmd(x.cmd, a.key); if (S.people[a.key]) delete S.people[a.key].alsoNew; }
-    if (x.kind === 'claude' || x.kind === 'codex') x.cmd = dirsCmd(x.cmd, a.key);
+    if (x.kind === 'claude' || x.kind === 'codex') x.cmd = dirsCmd(x.cmd, a.key, a.wakes >= 1 && a.wakeErr); // nach einem Fehlstart einmal ohne weitere Ordner versuchen
     if (!x.fresh && x.kind !== 'opencode' && !fs.existsSync(x.file)) return { error: `Der Verlauf von ${a.name} ist nicht mehr auf der Festplatte.` };
     if (/--append-system-prompt-file/.test(x.cmd)) S.people[a.key].kn = Date.now(); // liest das Wissen beim Start neu
     a.waking = Date.now(); a.wakes = (a.wakes || 0) + 1;
     broadcast('team:event', { kind: 'wake', key: a.key, name: a.name, cwd: fs.existsSync(x.cwd || '') ? x.cwd : HOME, cmd: ' ' + x.cmd });
     publish(); return { ok: true };
   }
+  function noWake(a, why = '') {
+    const n = nameOf(a.key), t = `${n} ließ sich nicht wecken${why ? `: ${clip(why, 160)}` : '. Bitte im Terminal nachsehen.'}`; let hit = false;
+    for (const j of S.jobs) if (j.to === a.key && j.status === 'queued') { j.status = 'failed'; j.note = t; hit = true; }
+    a.wakes = 0; a.wakeErr = ''; if (hit) { log('error', t, a.key); broadcast('team:event', { kind: 'stuck', key: a.key, name: n, dept: a.dept, text: t }); } save(); publish(true);
+  }
   // Manche Sitzungen fragen beim Fortsetzen, ob eine Zusammenfassung reicht. Hier soll immer der volle Verlauf zurückkommen.
   async function woke({ key, ptyId }) {
     const a = agents.get(key); if (!a) return { error: 'unbekannt' };
+    a.wakePty = ptyId; let dead = 0;
     for (let i = 0; i < 50 && a.asleep && ptys.has(ptyId); i++) {
       await sleep(700); const s = await screenOf(ptyId), l = s?.text.split('\n') || [];
+      // Programm schon wieder beendet: nicht minutenlang warten, sondern gleich noch einmal versuchen oder den Grund nennen
+      dead = i > 5 && /\b(claude|codex|opencode)\b/.test(s?.text || '') && !kidsOf(ptyId) ? dead + 1 : 0;
+      if (dead >= 3) { const why = l.map((x) => x.trim()).filter((x) => /error|fehler|not found|nicht gefunden|no conversation|invalid|unknown/i.test(x) && !/--resume/.test(x)).at(-1) || 'Die Sitzung hat sich beim Start gleich wieder beendet.'; a.waking = 0; closePty(ptyId); if (a.wakes >= 2) { noWake(a, why); return { error: why }; } a.wakeErr = why; await sleep(500); return a.asleep ? wake(a) : { ok: true }; }
       if (/Adding a new directory/i.test(s?.text || '')) { // doch eine Rückfrage: ohne diesen Ordner neu starten, statt hängen zu bleiben
         const flat = s.text.replace(/\s+/g, ''), x = alsoOf(key), hit = x.filter((d) => flat.includes(d)); for (const d of hit.length ? hit : x) asked.set(d, trustOf[d]?.hasTrustDialogAccepted === true); closePty(ptyId); await sleep(900); a.waking = 0; return a.asleep ? wake(a) : { ok: true };
       }
@@ -943,13 +954,14 @@ module.exports = function team(deps) {
     S.talks = S.talks.filter((x) => x !== k); S.jobs = S.jobs.filter((j) => j.talk !== k.id || j.status === 'sending'); S.dialogs = [...S.dialogs, { id: k.id, to: k.to, from: k.from, names: [nameOf(k.to), nameOf(k.from)], q: k.q, lines: k.lines, end: Date.now(), why }].slice(-6);
     book.add({ kind: 'ende', from: k.to, to: k.from, say: why || 'Alles besprochen', thread: k.id });
     if (why) log('error', `Gespräch zwischen ${nameOf(k.to)} und ${nameOf(k.from)} beendet: ${why}`, k.to);
+    if (!quiet && why && k.own && k.lines.length === 1 && agents.has(k.to)) addJob({ to: k.to, pass: true, talk: k.id, text: `Deine Frage an ${nameOf(k.from)} kam nicht an: ${why} Gefragt hattest du: „${clip(k.q, 300)}“. Sag der Leitung in einem Satz, dass die Antwort fehlt, und mach mit dem weiter, was ohne sie geht. Frag jetzt nicht noch einmal.` });
     if (!quiet && agents.has(k.to) && k.lines.length > 1) { const l = k.lines.at(-1); addJob({ to: k.to, pass: true, talk: k.id, text: `Das Gespräch mit ${nameOf(k.from)} ist beendet${why ? ` (${why})` : ''}.${l.key !== k.to ? ` ${nameOf(k.from)} sagte zuletzt: „${l.text}“` : ''}\n\n${k.goal ? `Dein Auftrag dazu: ${k.goal}` : k.own ? 'Mach mit dem Ergebnis an deiner Aufgabe weiter.' : 'Fasse für die Leitung in höchstens zwei kurzen Sätzen zusammen, was dabei herausgekommen ist und was offen bleibt.'}` }); }
     save(); publish(true);
   }
   function dialogCare() {
     for (const k of S.talks.filter((x) => x.kind === 'dialog')) {
       const j = S.jobs.find((x) => x.id === k.job), gone = [k.to, k.from].find((x) => !agents.has(x));
-      if (gone) endDialog(k, `${nameOf(gone)} ist nicht mehr im Dienst.`); else if (j?.status === 'failed') { S.jobs = S.jobs.filter((x) => x !== j); endDialog(k, `${nameOf(k.turn)} war nicht zu erreichen.`); } else if (!j && !k.sentAt) endDialog(k, 'Der nächste Beitrag wurde zurückgezogen.', true); else if (k.sentAt && Date.now() - k.sentAt > 30 * 60000 && agents.get(k.turn)?.raw !== 'busy') endDialog(k, `${nameOf(k.turn)} hat nicht geantwortet.`);
+      if (gone) endDialog(k, `${nameOf(gone)} ist nicht mehr im Dienst.`); else if (j?.status === 'failed') { S.jobs = S.jobs.filter((x) => x !== j); endDialog(k, j.note && /nicht wecken/.test(j.note) ? j.note.replace(/([^.])$/, '$1.') : `${nameOf(k.turn)} war nicht zu erreichen.`); } else if (!j && !k.sentAt) endDialog(k, 'Der nächste Beitrag wurde zurückgezogen.', true); else if (k.sentAt && Date.now() - k.sentAt > 30 * 60000 && agents.get(k.turn)?.raw !== 'busy') endDialog(k, `${nameOf(k.turn)} hat nicht geantwortet.`);
     }
   }
   // Gibt true zurück, wenn das gerade nur ein Teil des Gesprächs war und keine fertige Arbeit
