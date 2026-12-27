@@ -1543,7 +1543,7 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
   };
   window.teamUi = { far, modal, mHead, closeModal, call, _take: (f, k) => takeDialog(f, k),
     toggle: () => (termPane ? closeTerm() : show(!isOn())), ownsVoice: () => isOn() && !termPane, talk: () => V.talk(),
-    afterRender() { if (!termPane) return; if (panes.has(termPane.id)) { $('.tt-body', E.term).replaceChildren(termPane.el); requestAnimationFrame(() => fitPane(termPane || {})); } else { termPane = null; E.term.hidden = true; } },
+    afterRender() { if (!termPane) return; if (panes.has(termPane.id)) { $('.tt-body', E.term).replaceChildren(termPane.el); requestAnimationFrame(() => { if (termPane) fitPane(termPane); }); } else { termPane = null; E.term.hidden = true; } },
     _T: T, get _V() { return V; }, ask, show, tour, drafts: () => (T.drafts || []).filter((d) => d.kind !== 'call'), draftDo: (a, id) => { const b = Object.assign(document.createElement('button'), { hidden: true }); b.dataset.a = a; b.dataset.id = id; root.append(b); b.click(); b.remove(); }, redraw: () => drawSide(), V: () => V,
   };
 
@@ -2059,13 +2059,14 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
     // Warum kommt kein Ton? Den Grund nennen und gleich den Weg zur Lösung zeigen
     async function noVoice() {
       const s = await deck.sayStatus().catch(() => null), e = s?.error || '', key = /ungültig|aufgebraucht|403/.test(e), t = e === 'Guthaben aufgebraucht' ? 'Dein Team ist gerade nicht zu hören: Das Guthaben beim Stimmendienst Fish Audio ist aufgebraucht. Lade es dort auf, dann sprechen alle sofort wieder.' : key ? 'Dein Team ist gerade nicht zu hören: Der Stimmendienst Fish Audio nimmt den eingetragenen Schlüssel nicht an. Trag ihn bitte neu ein.' : 'Die Stimme ist gerade nicht erreichbar. Der Text steht im Chat.';
-      flash(t); if (key && told !== e) { told = e; T.chat.push({ who: 'z', t: Date.now(), text: t, go: [e === 'Guthaben aufgebraucht' ? { link: 1, fish: 2, label: 'Fish Audio öffnen' } : { link: 1, fish: 1, label: 'Schlüssel eintragen' }] }); drawSide(); }
+      const neu = key && told !== e; if (neu) { told = e; T.chat.push({ who: 'z', t: Date.now(), text: t, go: [e === 'Guthaben aufgebraucht' ? { link: 1, fish: 2, label: 'Fish Audio öffnen' } : { link: 1, fish: 1, label: 'Schlüssel eintragen' }] }); drawSide(); }
+      if (!key || ![...E.side.querySelectorAll('.msg')].some((m) => m.dataset.txt === t && m.getClientRects().length)) if (neu || Date.now() - mute > 60000) { mute = Date.now(); flash(t); } // steht es sichtbar im Chat, genügt das
     }
     let told = '';
     async function pump() {
       if (pumping) return; pumping = true; const g = gen; let spoke;
       while (queue.length && g === gen) {
-        const q = now = queue.shift(), wav = await q.wav; if (g !== gen) break; if (dumb(q.who)) { now = null; q.o.done?.(); continue; } if (spoke !== undefined && spoke !== q.who) { await new Promise((r) => setTimeout(r, 550)); if (g !== gen) break; } spoke = q.who; if (!stood && !q.probe) { stood = 1; deck.sayStatus().then((x) => { if (x.ready || !T.state.voices.length || Date.now() - (+localStorage.getItem('termdeck.stimmen.hinweis') || 0) < 864e5) return; localStorage.setItem('termdeck.stimmen.hinweis', Date.now()); T.chat.push({ who: 'z', t: Date.now(), text: x.lost ? 'Der Schlüssel für die Stimmen lässt sich nicht mehr öffnen. Bis du ihn neu einträgst, spricht die Stimme dieses Rechners.' : 'Du hörst gerade die Stimme dieses Rechners. Die Stimmen deines Teams sprechen, sobald Fish Audio verbunden ist.', go: [{ link: 1, fish: 1, label: 'Stimmen freischalten' }] }); drawSide(); }).catch(() => {}); } if (!wav?.byteLength) { if (Date.now() - mute > 60000) { mute = Date.now(); noVoice(); } q.o.done?.(); continue; }
+        const q = now = queue.shift(), wav = await q.wav; if (g !== gen) break; if (dumb(q.who)) { now = null; q.o.done?.(); continue; } if (spoke !== undefined && spoke !== q.who) { await new Promise((r) => setTimeout(r, 550)); if (g !== gen) break; } spoke = q.who; if (!stood && !q.probe) { stood = 1; deck.sayStatus().then((x) => { if (x.ready || !T.state.voices.length || Date.now() - (+localStorage.getItem('termdeck.stimmen.hinweis') || 0) < 864e5) return; localStorage.setItem('termdeck.stimmen.hinweis', Date.now()); T.chat.push({ who: 'z', t: Date.now(), text: x.lost ? 'Der Schlüssel für die Stimmen lässt sich nicht mehr öffnen. Bis du ihn neu einträgst, spricht die Stimme dieses Rechners.' : 'Du hörst gerade die Stimme dieses Rechners. Die Stimmen deines Teams sprechen, sobald Fish Audio verbunden ist.', go: [{ link: 1, fish: 1, label: 'Stimmen freischalten' }] }); drawSide(); }).catch(() => {}); } if (!wav?.byteLength) { noVoice(); q.o.done?.(); continue; }
         told = '';
         try {
           await awake(); // immer: ein noch laufendes „suspend“ würde die Ausgabe sonst für alle anhalten
