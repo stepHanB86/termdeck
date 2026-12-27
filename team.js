@@ -269,7 +269,7 @@ module.exports = function team(deps) {
       if (s.ptyId) ptyKey.set(s.ptyId, key);
       let a = agents.get(key);
       if (!a) { a = { key, prev: null, calm: 0, since: Date.now(), here: Date.now() }; agents.set(key, a); }
-      if (a.asleep) { const back = S.asleep[key]?.back && !a.waking; Object.assign(a, { asleep: false, waking: 0, wakes: 0, wakeErr: '', wakePty: null, prev: null, here: Date.now(), lastState: null }); delete S.asleep[key]; if (!back) log('wake', `${p.name} ist wieder wach`, key); save(); }
+      if (a.asleep) { const back = S.asleep[key]?.back && !a.waking; Object.assign(a, { asleep: false, waking: 0, wakes: 0, wakeErr: '', wakePty: null, gate: undefined, seen: '', prev: null, here: Date.now(), lastState: null }); delete S.asleep[key]; if (!back) log('wake', `${p.name} ist wieder wach`, key); save(); }
       const t = kind === 'opencode' ? oc.tail(s.id) : kind === 'prog' ? progs.get(s.ptyId)?.tail : file ? tail(file, kind) : null;
       Object.assign(a, { ptyId: s.ptyId || null, pid: s.pid, kind, raw, waitingFor: sess?.waitingFor || null, name: p.name, startCwd: sess?.cwd || t?.cwd || null, cwd: t?.cwd || sess?.cwd || null,
         session: topic(sess?.name, p, a.key) || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', title: headline(a.key, t) || topic(sess?.name, p, a.key) || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', model: kind === 'prog' ? s.name : t?.model || null, ctx: t?.ctx || 0, tail: t, file,
@@ -292,7 +292,7 @@ module.exports = function team(deps) {
     for (const id of [...ptyKey.keys()]) if (!ptys.has(id)) ptyKey.delete(id);
     for (const [id, x] of arrivals) if (!ptys.has(id) || Date.now() - x.at > 30 * 60000) { arrivals.delete(id); const t = S.tasks.find((y) => y.id === x.taskId); if (t && t.status === 'running') { t.status = 'open'; t.assignee = null; } save(); }
     for (const [f, t] of tails) if (Date.now() - t.used > 120000) tails.delete(f);
-    trustCare(); talkCare(); dialogCare(); askCare(); wishes(); runJobs(); flows.tick(!!S.paused); autoSleep();
+    trustCare(); gateCare(); talkCare(); dialogCare(); askCare(); wishes(); runJobs(); flows.tick(!!S.paused); autoSleep();
     publish();
   }
 
@@ -359,11 +359,50 @@ module.exports = function team(deps) {
 
     for (let x = d; ; x = path.dirname(x)) { if (ok(x)) return true; if (x === path.dirname(x) || fs.existsSync(path.join(x, '.git'))) return false; }
   }
+  // Streng: gilt nur, wenn die Freigabe wirklich in den Angaben von Claude Code steht
+  function sureTrust(d) { let l = {}; try { l = JSON.parse(fs.readFileSync(trustFile, 'utf8')).projects || {}; } catch { return false; } const all = [d]; try { all.push(fs.realpathSync(d)); } catch {} return all.some((y) => { for (let x = y; ; x = path.dirname(x)) { if (l[x]?.hasTrustDialogAccepted === true) return true; if (x === path.dirname(x) || fs.existsSync(path.join(x, '.git'))) return false; } }); }
+  const isSetUp = () => { try { return JSON.parse(fs.readFileSync(trustFile, 'utf8')).hasCompletedOnboarding === true; } catch { return false; } };
+  // ---------- Fragen, die Claude Code schon beim Start stellt: Sie halten die Kraft an, bevor es eine Sitzung gibt. Beantworten kann sie nur die Leitung ----------
+  // a.gate: { kind: 'setup' | 'trust' | 'ask', id, dir, ptyId, via }
+  function gateOf(text) {
+    const t = String(text || '').replace(/\s+/g, ' ');
+    if (/Choose the text style|Select login method|Let.s get started/i.test(t)) return 'setup';
+    if (/Trust this folder\?|Do you trust the (files|contents)|Is this a project you (created|trust)/i.test(t)) return 'trust';
+    return !/Resume full session|Adding a new directory/i.test(t) && /enter to (confirm|continue|select|submit)/i.test(t) ? 'ask' : null;
+  }
+  const gateText = (a) => (a.gate.kind === 'trust' ? `Claude Code möchte einmal wissen, ob es im Ordner ${short(a.gate.dir)} arbeiten darf. Bestätige das nur, wenn du dem Inhalt vertraust. Danach startet ${a.name} von selbst.` : a.gate.kind === 'setup' ? `Claude Code ist auf diesem Rechner noch nicht fertig eingerichtet. Geh die Schritte im Terminal einmal durch, danach startet ${a.name} von selbst.` : 'Claude Code stellt schon beim Start eine Frage. Beantworte sie im Terminal, danach geht es von selbst weiter.');
+  const gateGone = (x) => !x.odd && (x.kind === 'trust' ? sureTrust(x.dir) : x.kind === 'setup' && isSetUp());
+  function setGate(a, kind, ptyId, via) { a.gate = { kind, id: uid(), dir: path.resolve(S.asleep[a.key]?.cwd || HOME), ptyId: ptyId || null, ...(via ? { via } : {}) }; if (ptyId && gateGone(a.gate)) a.gate.odd = true; /* fragt trotz Freigabe: dann entscheidet nur, was im Terminal steht */ Object.assign(a, { waking: 0, wakes: 0, wakeErr: '' }); watchTrouble(); publish(true); }
+  const gating = new Set();
+  function gateCare() {
+    for (const a of agents.values()) if (a.gate && !gating.has(a.key)) {
+      if (!a.asleep) { delete a.gate; watchTrouble(); publish(true); continue; }
+      const x = a.gate; if (x.ptyId && !ptys.has(x.ptyId)) { x.ptyId = null; watchTrouble(); publish(true); }
+      const lead = x.via && agents.get(x.via); if (x.via && !lead?.gate && !gateGone(x) && (!lead || lead.asleep && !lead.waking)) delete x.via;
+      gating.add(a.key); gateLook(a, x).catch(() => {}).finally(() => gating.delete(a.key));
+    }
+  }
+  async function gateLook(a, x) {
+    if (x.ptyId && !kidsOf(x.ptyId)) { await sleep(1200); if (a.gate !== x || !x.ptyId || kidsOf(x.ptyId)) return; closePty(x.ptyId); x.ptyId = null; watchTrouble(); return publish(true); } // abgelehnt: Claude Code ist beendet, die Frage bleibt hier stehen
+    if (x.ptyId) { const s = await screenOf(x.ptyId); if (a.gate !== x || !s) return; const k = gateOf(s.text);
+      if (!k) { delete a.gate; a.waking = Date.now(); watchTrouble(); publish(true); return void woke({ key: a.key, ptyId: x.ptyId }); } // beantwortet: Der Start läuft im selben Terminal weiter
+      if (k !== x.kind) return setGate(a, k, x.ptyId); if (!gateGone(x)) return; closePty(x.ptyId); } // inzwischen an anderer Stelle erledigt
+    else if (!gateGone(x)) return;
+    delete a.gate; watchTrouble(); wake(a); publish(true);
+  }
+  // Die Leitung hat auf „Ordner vertrauen“ geklickt. Bestätigt wird nur, wenn die Auswahl sichtbar auf „Yes“ steht
+  async function gateYes({ key, id }) {
+    const a = need(key), x = a.gate; if (!x || x.kind !== 'trust' || 'gate' + x.id !== id) return { error: 'Das ist schon erledigt.' }; if (!x.ptyId) return { error: 'Das Fenster mit der Frage ist zu. Versuch es noch einmal.' };
+    const at = async () => { const s = await screenOf(x.ptyId); return gateOf(s?.text) === 'trust' && kidsOf(x.ptyId) ? s.text.split('\n').find((y) => /^\s*[❯›]/.test(y)) || '' : null; };
+    for (let i = 0; i < 4; i++) { const l = await at(); if (l === null) return i ? { ok: true } : { error: 'Die Frage steht nicht mehr da.' }; const yes = /\bYes\b/i.test(l); ptys.get(x.ptyId)?.write(yes ? '\r' : '\x1b[B');
+      for (let k = 0; k < 10; k++) { await sleep(200); const n = await at(); if (n === null) return yes ? { ok: true } : { error: 'Die Frage steht nicht mehr da.' }; if (n !== l) break; } } // langsame Rechner: erst weiter, wenn die Auswahl sichtbar gewandert ist
+    return { error: 'Das hat nicht geklappt. Bestätige es bitte im Terminal.' };
+  }
   // Was im Arbeitsordner liegt, ist ohnehin zugänglich
   const outer = (key) => { const m = mainOf(key); return alsoOf(key).filter((d) => !m || !d.startsWith(m === '/' ? m : m + '/')); };
   const openDirs = (key, kind) => outer(key).filter((d) => kind === 'codex' || trusted(d)), lockedOf = (a) => (a.kind === 'claude' ? outer(a.key).filter((d) => !trusted(d)) : []);
   const trusting = new Map(); // Fenster, in denen die Leitung gerade einen Ordner freigibt: ptyId -> Ordner
-  function trustCare() { for (const [id, d] of trusting) if (!ptys.has(id)) trusting.delete(id); else if (trusted(d)) { trusting.delete(id); closePty(id); log('move', `Ordner ${projOf(d).name} ist freigegeben`, null); redo.clear(); wishes(); publish(true); broadcast('team:event', { kind: 'trusted', name: projOf(d).name }); } }
+  function trustCare() { for (const [id, d] of trusting) if (!ptys.has(id)) trusting.delete(id); else if (sureTrust(d)) { trusting.delete(id); closePty(id); log('move', `Ordner ${projOf(d).name} ist freigegeben`, null); redo.clear(); wishes(); publish(true); broadcast('team:event', { kind: 'trusted', name: projOf(d).name }); } }
   const alsoOf = (key) => (S.people[key]?.also || []).filter(isDir), allProjects = () => S.depts.flatMap((d) => (d.projects || []).map((p) => ({ name: p.name, path: path.resolve(expand(p.path)), dept: d.id })));
   const projOf = (d) => ({ name: projectName(d, null), path: short(d) });
   // Sammelordner (Benutzerordner, ~/projects …) sind Arbeitsplatz, aber kein Projekt
@@ -495,6 +534,11 @@ module.exports = function team(deps) {
     const x = S.asleep[a.key]; if (!x) return { error: 'Schläft nicht.' };
     if (x.back && Date.now() - bootAt < BACK) return { error: `${a.name} kommt gerade zurück, einen Moment` }; // ihr altes Terminal startet vielleicht noch
     if (a.waking) return { ok: true };
+    if (a.gate) return { error: gateText(a) };
+    if (x.kind === 'claude') { // dieselbe Frage nur einmal stellen: Wer daran auch hängen würde, wartet auf dieselbe Antwort
+      const d = path.resolve(x.cwd || HOME), o = [...agents.values()].find((y) => y !== a && y.asleep && y.gate && !y.gate.via && !gateGone(y.gate) && (y.gate.kind === 'setup' || y.gate.kind === 'trust' && (d === y.gate.dir || d.startsWith(y.gate.dir + '/')) && !sureTrust(d)));
+      if (o) { setGate(a, o.gate.kind, null, o.key); return { error: gateText(a) }; }
+    }
     { const p = S.people[a.key], m = x.fresh && p?.first; if (m) { a.waking = Date.now(); a.wakes = (a.wakes || 0) + 1; delete p.first; setModel({ key: a.key, model: m }).then((r) => { if (r.start) return broadcast('team:event', { kind: 'first', start: r.start }); a.waking = 0; if (r.error) { p.first = m; log('error', `${a.name}: ${r.error}`, a.key); } publish(true); }, () => { a.waking = 0; p.first = m; }); return { ok: true }; } }
     if (x.fresh && fs.existsSync(x.file)) { x.fresh = false; x.cmd = x.cmd.replace('--session-id', '--resume'); } // hat inzwischen ein Gespräch
     if (x.kind === 'claude') { x.cmd = briefCmd(x.cmd, a.key); if (S.people[a.key]) delete S.people[a.key].alsoNew; }
@@ -506,14 +550,14 @@ module.exports = function team(deps) {
     publish(); return { ok: true };
   }
   function noWake(a, why = '') {
-    const n = nameOf(a.key), t = `${n} ließ sich nicht wecken${why ? `: ${clip(why, 160)}` : '. Bitte im Terminal nachsehen.'}`; let hit = false;
+    const n = nameOf(a.key), t = `${n} ließ sich nicht wecken${why ? `: ${clip(why, 160)}` : a.seen ? `. Zuletzt stand im Terminal: „${clip(a.seen, 120)}“` : '. Im Terminal kam keine Antwort.'}`; let hit = false;
     for (const j of S.jobs) if (j.to === a.key && j.status === 'queued') { j.status = 'failed'; j.note = t; hit = true; }
     a.wakes = 0; a.wakeErr = ''; if (hit) { log('error', t, a.key); broadcast('team:event', { kind: 'stuck', key: a.key, name: n, dept: a.dept, text: t }); } save(); publish(true);
   }
   // Manche Sitzungen fragen beim Fortsetzen, ob eine Zusammenfassung reicht. Hier soll immer der volle Verlauf zurückkommen.
   async function woke({ key, ptyId }) {
     const a = agents.get(key); if (!a) return { error: 'unbekannt' };
-    a.wakePty = ptyId; let dead = 0;
+    a.wakePty = ptyId; let dead = 0, same = 0, was = '';
     for (let i = 0; i < 50 && a.asleep && ptys.has(ptyId); i++) {
       await sleep(700); const s = await screenOf(ptyId), l = s?.text.split('\n') || [];
       // Programm schon wieder beendet: nicht minutenlang warten, sondern gleich noch einmal versuchen oder den Grund nennen
@@ -522,6 +566,8 @@ module.exports = function team(deps) {
       if (/Adding a new directory/i.test(s?.text || '')) { // doch eine Rückfrage: ohne diesen Ordner neu starten, statt hängen zu bleiben
         const flat = s.text.replace(/\s+/g, ''), x = alsoOf(key), hit = x.filter((d) => flat.includes(d)); for (const d of hit.length ? hit : x) asked.set(d, trustOf[d]?.hasTrustDialogAccepted === true); closePty(ptyId); await sleep(900); a.waking = 0; return a.asleep ? wake(a) : { ok: true };
       }
+      const g = a.kind === 'claude' && gateOf(s?.text); same = g && s.text === was ? same + 1 : 0; was = s?.text || ''; if (was.trim()) a.seen = l.map((x) => x.trim()).filter((x) => /[a-zäöü]{3}/i.test(x)).at(-1) || '';
+      if (g && (g !== 'ask' || same >= 3)) { if (a.asleep) setGate(a, g, ptyId); return { ok: true }; }
       if (!l.some((x) => /Resume full session/i.test(x))) continue;
       ptys.get(ptyId)?.write(/Resume full session/i.test(l.find((x) => /^\s*[❯›]/.test(x)) || '') ? '\r' : '\x1b[B');
     }
@@ -780,7 +826,8 @@ module.exports = function team(deps) {
   const HUSH = (+process.env.TERMDECK_STILL || 15 * 60) * 1000;
   function resetAt(text, from) { const m = /resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(text || ''); if (!m) return 0; let h = +m[1] % (m[3] ? 12 : 24); if (/pm/i.test(m[3] || '')) h += 12; const d = new Date(from); d.setHours(h, +(m[2] || 0), 0, 0); if (+d < from - 60000) d.setDate(d.getDate() + 1); return +d; }
   function troubleOf(a, p) {
-    if (isHuman(a)) return null; const t = a.tail, now = Date.now(), T = (kind, id, text, more) => (p.stuckOff === kind + id ? null : { kind, id: kind + id, text, ...more });
+    if (isHuman(a)) return null; if (a.gate?.via) return null; /* steht schon bei der ersten Kraft */ if (a.gate) return { kind: 'gate', id: 'gate' + a.gate.id, text: gateText(a), gate: a.gate.kind, pty: a.gate.ptyId || undefined, login: true };
+    const t = a.tail, now = Date.now(), T = (kind, id, text, more) => (p.stuckOff === kind + id ? null : { kind, id: kind + id, text, ...more });
     const j = S.jobs.find((x) => x.to === a.key && x.status === 'failed'); if (j) { const r = T('job', j.id, `Ein Auftrag kam nicht an: ${j.note || 'unbekannter Grund'}`, { job: j.id }); if (r) return r; }
     if (t?.fault && a.raw !== 'busy' && a.raw !== 'waiting' && (t.promptAt || 0) <= t.fault.t && now - t.fault.t < 3 * 864e5) { const f = t.fault, lim = /rate_limit|limit/i.test(f.kind + f.text), at = lim ? resetAt(f.text, f.t) : 0, clock = at ? new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
       return T('fault', f.t, lim ? (at > now ? `Das Kontingent ist aufgebraucht. Ab ${clock} Uhr geht es weiter.` : 'Das Kontingent war aufgebraucht und ist jetzt wieder frei.') : /auth|login|oauth/i.test(f.kind + f.text) ? 'Die Anmeldung bei Claude ist abgelaufen. Bitte im Terminal neu anmelden.' : `Die Arbeit ist abgebrochen: ${f.text}`, { login: /auth|login|oauth/i.test(f.kind + f.text) || undefined, resume: at > now ? at : 0, clock, planned: p.resume?.id === f.t || undefined }); }
@@ -790,7 +837,7 @@ module.exports = function team(deps) {
   }
   const told_ = new Map(); let troubles = new Map();
   function watchTrouble() { // einmal je Vorfall sagen; geplantes Weitermachen auslösen
-    troubles = new Map(); for (const a of agents.values()) { const p = S.people[a.key]; if (!p || (!a.tail && !S.jobs.some((j) => j.to === a.key && j.status === 'failed'))) continue; const x = troubleOf(a, p); if (!x) continue; troubles.set(a.key, x);
+    troubles = new Map(); for (const a of agents.values()) { const p = S.people[a.key]; if (!p || (!a.tail && !a.gate && !S.jobs.some((j) => j.to === a.key && j.status === 'failed'))) continue; const x = troubleOf(a, p); if (!x) continue; troubles.set(a.key, x);
       if (p.resume && x.id === 'fault' + p.resume.id && Date.now() > p.resume.at + 60000) { delete p.resume; ops.unstick({ key: a.key, id: x.id }).catch(() => {}); continue; }
       if (told_.get(a.key) !== x.id) { told_.set(a.key, x.id); if (Date.now() - boot > 15000 || process.env.TERMDECK_STILL) { log('wait', `${p.name} kommt nicht weiter: ${clip(x.text, 160)}`, a.key); broadcast('team:event', { kind: 'stuck', key: a.key, name: p.name, dept: a.dept, text: x.text }); notify(`${p.name} kommt nicht weiter`, x.text, a.key); } publish(true); } }
   }
@@ -1394,7 +1441,7 @@ module.exports = function team(deps) {
       return { ok: true, list: l, more: more.sort((x, y) => x.name.localeCompare(y.name, 'de')), desk: big ? short(main) : '' };
     },
     'duty-set': ({ key, duty }) => { need(key); const d = clip(safeText(duty).replace(/\s+/g, ' ').trim(), 110); if (d) S.people[key].duty = d; else delete S.people[key].duty; save(); publish(true); return { ok: true, duty: dutyOf(S.people[key]) }; },
-    'trust-open': ({ path: d, ptyId }) => { if (!isDir(d)) return { error: 'Den Ordner gibt es nicht mehr.' }; asked.delete(d); if (ptyId) trusting.set(ptyId, d); return { ok: true, done: trusted(d), cmd: ' claude' }; },
+    'trust-open': ({ path: d, ptyId }) => { if (!isDir(d)) return { error: 'Den Ordner gibt es nicht mehr.' }; asked.delete(d); if (ptyId) trusting.set(ptyId, d); return { ok: true, done: sureTrust(d), cmd: ' claude' }; }, 'gate-yes': gateYes,
     // also = vollständige Liste; add/remove = einzeln, auch mit Projektnamen
     'projects-set': ({ key, also, add, remove, main: keep }) => {
       const a = need(key), p = S.people[key]; if (isHuman(a)) return { error: 'Menschen bekommen keine Projektordner.' }; const main = mainOf(key), list = (l) => (Array.isArray(l) ? l : []), gone = list(remove).map(findProject);
@@ -1462,6 +1509,7 @@ module.exports = function team(deps) {
     // Wieder in Gang bringen: genau da weitermachen, erneut zustellen, oder nach dem Zurücksetzen des Kontingents von selbst
     unstick: async ({ key, id, later }) => {
       const a = need(key), p = S.people[key], x = troubleOf(a, p); if (!x || (id && x.id !== id)) return { error: `${a.name} steckt gerade nicht mehr fest.` };
+      if (x.kind === 'gate') { if (a.gate.ptyId) return { error: 'Das bestätigst du bitte mit einem Klick.' }; delete a.gate; const r = wake(a); watchTrouble(); publish(true); return r.error ? r : { ok: true, text: `${a.name} startet noch einmal.` }; }
       if (x.kind === 'job') { const j = S.jobs.find((y) => y.id === x.job); Object.assign(j, { status: 'queued', force: false, retryAt: 0, tries: 0, note: '' }); a.wakes = 0; save(); setTimeout(runJobs, 0); return { ok: true, text: 'Ich stelle den Auftrag noch einmal zu.' }; }
       if (x.kind === 'mail') { p.stuckOff = x.id; const r = flows.run({ id: x.flow }); save(); watchTrouble(); publish(true); return r.error ? r : { ok: true, text: `${a.name} sieht noch einmal nach.` }; }
       if (later) { p.resume = p.resume ? undefined : { id: a.tail.fault.t, at: x.resume }; if (!p.resume) delete p.resume; save(); watchTrouble(); publish(true); return { ok: true, text: p.resume ? `${a.name} macht um ${x.clock} Uhr von selbst weiter.` : 'Dann nicht von selbst.' }; }

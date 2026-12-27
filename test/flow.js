@@ -833,6 +833,8 @@ assert go([(lang, -.3), ('Bit & Bohne, Bit & Bohne, Bit & Bohne', -.4)], [(lang,
   },
   // Ein Knopf für Ruhe: mitten im Satz, in jeder Ansicht, per Taste und Sprache; nichts wird nachgeholt
   stummeiner: () => require('./stummeiner.js')({ lab, mk, ID }),
+  startfragen: () => require('./startfragen.js')({ lab, mk, team }),
+  tonweg: () => require('./tonweg.js')({ lab, mk, ID }),
   async stumm() {
     const sr = 22050, len = sr * 12 * 2, wav = Buffer.alloc(44 + len); wav.write('RIFF'); wav.writeUInt32LE(36 + len, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(sr, 24); wav.writeUInt32LE(sr * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(len, 40); for (let i = 44; i < wav.length; i += 2) wav.writeInt16LE(((i % 200) - 100) * 20, i);
     const o = mk({ n: 3, voice: true }), L = await lab(o), pic = async (n) => { if (process.env.BILD) { await sleep(300); await L.shot(process.env.BILD + n + '.png').catch((e) => console.log('Bild fehlt: ' + n)); } };

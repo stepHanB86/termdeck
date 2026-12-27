@@ -141,7 +141,7 @@
     if (x.kind === 'alt') return box(`${a.name} fragt dich`, x.q.text, '', oldBtns(a, x.q)).replace('need waiting', 'need alt waiting');
     if (x.kind === 'lock') return box(`${a.name} braucht einen Ordner`, `${a.locked[0].name} ist noch nicht freigegeben.`, a.locked[0].path, `<button class="pri" data-a="trust" data-path="${esc(a.locked[0].path)}">Freigeben</button>`);
     if (x.kind === 'human') return box(`${a.name} hat eine Rückfrage`, x.it?.thread?.filter((y) => !y.me).at(-1)?.text || x.it?.text || 'Rückfrage', '', `${x.it ? `<button class="pri" data-a="h-reply" ${k} data-id="${esc(x.it.id)}">Antworten</button>` : ''}<button data-a="sel" ${k}>Ansehen</button>`);
-    if (x.kind === 'stuck') { const t = a.trouble, bt = (act, l, c = '') => `<button class="${c}" data-a="${act}" ${k} data-id="${esc(t.id)}">${l}</button>`; return box(`${a.name} kommt nicht weiter`, t.text, '', `${t.login ? '' : t.resume ? bt('unstick-later', t.planned ? 'Doch nicht von selbst' : `Um ${t.clock} weitermachen`, t.planned ? '' : 'pri') : bt('unstick', t.kind === 'job' ? 'Noch einmal zustellen' : t.kind === 'mail' ? 'Noch einmal nachsehen' : 'Weitermachen', 'pri')}${a.ptyId ? `<button class="${t.login ? 'pri' : ''}" data-a="term" data-pty="${a.ptyId}">Im Terminal ansehen</button>` : ''}<button class="nd-x" data-a="stuck-off" ${k} data-id="${esc(t.id)}" title="Weglegen">${ic('x')}</button>`); }
+    if (x.kind === 'stuck') { const t = a.trouble, bt = (act, l, c = '') => `<button class="${c}" data-a="${act}" ${k} data-id="${esc(t.id)}">${l}</button>`; if (t.gate) return box(t.gate === 'trust' ? `${a.name} braucht deine Freigabe` : t.gate === 'setup' ? 'Claude Code einrichten' : `${a.name} wartet auf dich`, t.text, '', `${t.pty ? `${t.gate === 'trust' ? bt('gate-yes', 'Ordner vertrauen', 'pri') : ''}<button class="${t.gate === 'trust' ? '' : 'pri'}" data-a="term" data-pty="${t.pty}">Im Terminal öffnen</button>` : bt('unstick', 'Noch einmal fragen', 'pri')}`); return box(`${a.name} kommt nicht weiter`, t.text, '', `${t.login ? '' : t.resume ? bt('unstick-later', t.planned ? 'Doch nicht von selbst' : `Um ${t.clock} weitermachen`, t.planned ? '' : 'pri') : bt('unstick', t.kind === 'job' ? 'Noch einmal zustellen' : t.kind === 'mail' ? 'Noch einmal nachsehen' : 'Weitermachen', 'pri')}${a.ptyId ? `<button class="${t.login ? 'pri' : ''}" data-a="term" data-pty="${a.ptyId}">Im Terminal ansehen</button>` : ''}<button class="nd-x" data-a="stuck-off" ${k} data-id="${esc(t.id)}" title="Weglegen">${ic('x')}</button>`); }
     if (x.kind === 'frage' && a.question.need) return box(`${a.name} braucht etwas von dir`, a.question.text, '', qBtns(a));
     if (x.kind === 'neu') { const s = open ? ptyPeek(x.n.ptyId, x.n.name) : {}; return box(`${x.n.name} wartet beim Start auf dich`, s.q || 'Beim Start steht dort noch eine Abfrage.', s.text, s.acts); }
     if (x.kind === 'frage') return box(`${a.name} fragt dich`, a.question.text, '', qBtns(a));
@@ -1663,6 +1663,7 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
       case 'to-tiles': { const p = termPane; closeTerm(); show(false); if (p) { zoomedId = p.id; render(); setFocus(p.id); } return; }
       case 'role': { const a = agent(d.key); if (!a) return; return modal(`${mHead(`Zuständigkeit von ${esc(a.name)}`)}<label>Wofür ist ${esc(a.name)} fest zuständig?<textarea name="role" rows="7" maxlength="4000">${esc(a.role)}</textarea></label><p class="hint">Gilt für jeden Auftrag. ${a.asleep ? '' : `${esc(a.name)} liest es beim nächsten Start.`}</p><footer><button type="button" data-a="modal-x">Abbrechen</button><button class="pri">Speichern</button></footer>`, { onSubmit: async (f) => !!(await call('role-set', { key: a.key, role: f.role.value })).ok }); }
       case 'out-open': { const r = await deck.outOpen(d.id, e.shiftKey); if (r.error) flash(r.error); return; }
+      case 'gate-yes': { b.disabled = true; const r = await call('gate-yes', { key: d.key, id: d.id }); if (r.ok) flash(`${agent(d.key)?.name || 'Die Kraft'} startet jetzt.`); else b.disabled = false; return; }
       case 'unstick': case 'unstick-later': { b.disabled = true; const r = await call('unstick', { key: d.key, id: d.id, later: d.a === 'unstick-later' }); if (r.ok) flash(r.text); return; }
       case 'stuck-off': return call('stuck-off', { key: d.key, id: d.id });
       case 'ear-del': { const r = await call('heard-del', { wrong: d.w }); if (r.ok) flash('Vergessen'); return; }
@@ -2044,12 +2045,28 @@ const fig = (n, l, act, cls = '') => `<button class="fig ${cls}" ${act}><b>${n}<
     // Wiedergabe: Sätze der Reihe nach, der nächste wird schon erzeugt, während der vorige läuft
     const synth = (t, o = {}) => ({ t, who: o.who || null, keep: o.keep, o, wav: (api._say || deck.say)(t, o.voice || T.state?.settings.voice).catch(() => null) });
     let stood = 0;
+    // Nach einem Benutzer- oder Gerätewechsel kann die Tonausgabe hängen: dann eine neue öffnen, statt für immer still zu sein
+    async function awake() {
+      for (let i = 0; i < 3; i++) {
+        ac = ac || new AudioContext(); const c = ac, t0 = c.currentTime; await Promise.race([c.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+        if (c.state === 'running') { if (c.currentTime > t0) return; for (let k = 0; k < 10; k++) { await new Promise((r) => setTimeout(r, 40)); if (c.currentTime > t0) return; } }
+        if (ac === c) { ac = an = null; c.close().catch(() => {}); }
+      }
+      ac = ac || new AudioContext();
+    }
+    // Warum kommt kein Ton? Den Grund nennen und gleich den Weg zur Lösung zeigen
+    async function noVoice() {
+      const s = await deck.sayStatus().catch(() => null), e = s?.error || '', key = /ungültig|aufgebraucht|403/.test(e), t = e === 'Guthaben aufgebraucht' ? 'Dein Team ist gerade nicht zu hören: Das Guthaben bei Fish Audio ist aufgebraucht. Lade es dort auf, dann sprechen alle sofort wieder.' : key ? 'Dein Team ist gerade nicht zu hören: Fish Audio nimmt den eingetragenen Schlüssel nicht an. Trag ihn bitte neu ein.' : 'Die Stimme ist gerade nicht erreichbar. Der Text steht im Chat.';
+      flash(t); if (key && told !== e) { told = e; T.chat.push({ who: 'z', t: Date.now(), text: t, go: [{ link: 1, fish: 1, label: 'Stimmen prüfen' }] }); drawSide(); }
+    }
+    let told = '';
     async function pump() {
       if (pumping) return; pumping = true; const g = gen; let spoke;
       while (queue.length && g === gen) {
-        const q = now = queue.shift(), wav = await q.wav; if (g !== gen) break; if (dumb(q.who)) { now = null; q.o.done?.(); continue; } if (spoke !== undefined && spoke !== q.who) { await new Promise((r) => setTimeout(r, 550)); if (g !== gen) break; } spoke = q.who; if (!stood && !q.probe) { stood = 1; deck.sayStatus().then((x) => { if (x.ready || !T.state.voices.length || Date.now() - (+localStorage.getItem('termdeck.stimmen.hinweis') || 0) < 864e5) return; localStorage.setItem('termdeck.stimmen.hinweis', Date.now()); T.chat.push({ who: 'z', t: Date.now(), text: x.lost ? 'Der Schlüssel für die Stimmen lässt sich nicht mehr öffnen. Bis du ihn neu einträgst, spricht die Stimme dieses Rechners.' : 'Du hörst gerade die Stimme dieses Rechners. Die Stimmen deines Teams sprechen, sobald Fish Audio verbunden ist.', go: [{ link: 1, fish: 1, label: 'Stimmen freischalten' }] }); drawSide(); }).catch(() => {}); } if (!wav?.byteLength) { if (Date.now() - mute > 60000) { mute = Date.now(); flash('Die Stimme ist gerade nicht erreichbar. Der Text steht im Chat.'); } q.o.done?.(); continue; }
+        const q = now = queue.shift(), wav = await q.wav; if (g !== gen) break; if (dumb(q.who)) { now = null; q.o.done?.(); continue; } if (spoke !== undefined && spoke !== q.who) { await new Promise((r) => setTimeout(r, 550)); if (g !== gen) break; } spoke = q.who; if (!stood && !q.probe) { stood = 1; deck.sayStatus().then((x) => { if (x.ready || !T.state.voices.length || Date.now() - (+localStorage.getItem('termdeck.stimmen.hinweis') || 0) < 864e5) return; localStorage.setItem('termdeck.stimmen.hinweis', Date.now()); T.chat.push({ who: 'z', t: Date.now(), text: x.lost ? 'Der Schlüssel für die Stimmen lässt sich nicht mehr öffnen. Bis du ihn neu einträgst, spricht die Stimme dieses Rechners.' : 'Du hörst gerade die Stimme dieses Rechners. Die Stimmen deines Teams sprechen, sobald Fish Audio verbunden ist.', go: [{ link: 1, fish: 1, label: 'Stimmen freischalten' }] }); drawSide(); }).catch(() => {}); } if (!wav?.byteLength) { if (Date.now() - mute > 60000) { mute = Date.now(); noVoice(); } q.o.done?.(); continue; }
+        told = '';
         try {
-          ac = ac || new AudioContext(); await ac.resume(); // immer: ein noch laufendes „suspend“ würde die Ausgabe sonst für alle anhalten
+          await awake(); // immer: ein noch laufendes „suspend“ würde die Ausgabe sonst für alle anhalten
           if (!an) { an = ac.createAnalyser(); an.fftSize = 512; an.connect(ac.destination); }
           const buf = await ac.decodeAudioData(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength)); if (g !== gen) break;
           await Promise.race([calm(), new Promise((r) => setTimeout(r, 330))]); if (g !== gen) break; // anderer Ton tritt zurück, dann kommt der Satz

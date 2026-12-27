@@ -31,6 +31,23 @@ try: ask = [d for d in json.load(open(D + '/fragt.json')) if f'--add-dir={d}' in
 except Exception: ask = []
 if ask:
     print(' Adding a new directory:\n\n ' + ask[0] + '\n\n Is this a directory you created or one you trust?\n\n   No, start without it\n ❯ Yes, add it', flush=True); time.sleep(600)
+# Wie das Original auf einem frischen Konto: erst Farbschema, dann je Ordner einmal die Vertrauensfrage. Eine Sitzung gibt es vorher nicht
+if os.path.exists(D + '/frisch'):
+    J = os.path.join(os.path.dirname(D), '.claude.json'); lies = lambda: json.load(open(J)) if os.path.exists(J) else {}
+    def frage(kopf, opts, fuss):
+        o = termios.tcgetattr(0); tty.setraw(0); at = 0
+        while True:
+            sys.stdout.write('\x1b[2J\x1b[H' + kopf + '\r\n\r\n' + '\r\n'.join(('❯ ' if i == at else '  ') + x for i, x in enumerate(opts)) + '\r\n\r\n' + fuss); sys.stdout.flush(); k = os.read(0, 100)
+            if k == b'\x1b[B': at = min(len(opts) - 1, at + 1)
+            elif k == b'\x1b[A': at = max(0, at - 1)
+            elif k == b'\r': termios.tcsetattr(0, termios.TCSADRAIN, o); return at
+    def merke(f): j = lies(); f(j); open(J + '.t', 'w').write(json.dumps(j)); os.rename(J + '.t', J)
+    if not lies().get('hasCompletedOnboarding'): frage(" Welcome to Claude Code\r\n Let's get started.\r\n Choose the text style that looks best with your terminal", ['Auto (match terminal)', 'Dark mode'], ' enter to continue'); merke(lambda j: j.update(hasCompletedOnboarding=True))
+    v = lies().get('projects', {}); c = cwd
+    while c != '/' and not v.get(c, {}).get('hasTrustDialogAccepted'): c = os.path.dirname(c)
+    if c == '/':
+        if not frage(' Trust this folder?\r\n ' + cwd + '\r\n Files here can run code without asking.', ['No, exit', 'Yes, I trust this folder'], ' enter to confirm · esc to cancel'): sys.exit(1)
+        merke(lambda j: j.setdefault('projects', {}).setdefault(cwd, {}).update(hasTrustDialogAccepted=True))
 pdir = os.path.join(D, 'projects', ''.join(c if c.isascii() and c.isalnum() else '-' for c in cwd)); os.makedirs(pdir, exist_ok=True); os.makedirs(D + '/sessions', exist_ok=True)
 log = f'{pdir}/{sid}.jsonl'; sf = f'{D}/sessions/{os.getpid()}.json'
 name = os.environ.get('TEST_NAME', '')

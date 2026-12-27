@@ -139,6 +139,8 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
   If a session ends or its terminal does not come back after a restart, the agent stays on call. TermDeck runs only once; a
   second start brings the open window to the front.
 - **Thrown jobs:** a job flies as a ball from the orb to the agent, a handover from agent to agent; the lines stay.
+- **First start on a new computer:** Claude Code asks for its setup and once per folder whether it may work there. termdeck shows that question under **Für dich**; after you confirm it, waiting agents start by themselves and get their tasks.
+- **No sound?** If Fish Audio rejects the key or the credit is used up, the chat says so and offers **Stimmen prüfen**.
 - **Mute one agent or everybody:** while an agent speaks, a button with its name sits next to **Alle stumm** at the top, on its card and on its terminal. It stops at once; the others keep talking. The crossed-out speaker brings the voice back. Also by voice (“Mia stumm”, “Mia wieder laut”).
 - **Five designs, each dark and light:** Graphit, Petrol (with a copper sphere), Instrument, Werkbank and Klarglas. Choose under **Design** at the top left of the team view or by voice (“use the petrol design”, “switch to light”); terminals stay dark. All colors come from `themen.js`; after changing it, run `node themen.js` to update the phone app.
 - **Readable chat:** steps are summed up in plain words (“Read 3 files and ran a command”), code blocks are folded and paths become file names. *Technical details* in the chat's menu brings everything back.
