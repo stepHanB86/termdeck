@@ -833,6 +833,7 @@ assert go([(lang, -.3), ('Bit & Bohne, Bit & Bohne, Bit & Bohne', -.4)], [(lang,
   },
   // Ein Knopf für Ruhe: mitten im Satz, in jeder Ansicht, per Taste und Sprache; nichts wird nachgeholt
   stummeiner: () => require('./stummeiner.js')({ lab, mk, ID }),
+  startkarte: () => require('./startkarte.js')({ lab, mk, team }),
   startfragen: () => require('./startfragen.js')({ lab, mk, team }),
   tonweg: () => require('./tonweg.js')({ lab, mk, ID }),
   async stumm() {
