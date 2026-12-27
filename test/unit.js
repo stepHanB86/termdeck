@@ -1,6 +1,11 @@
 // Schnelle Prüfungen ohne Fenster: Befehle verstehen, Protokolle lesen, Antworten der Zentrale zerlegen
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
 const I = require('../app/intent.js'), { Tail } = require('../transcript.js'), { speakable } = require('../speech.js');
+{ // Auftrag weitergeben: Das eigene Team stört nicht, alles andere hält ihn an
+  const M = require('../mandat.js'), T = (pid, o = {}) => ({ prompt: 'Baue die Seite', promptAt: 10, peerAt: 20, peers: [M.peer({ verifiedLocal: true, verifiedPeerPid: pid }, 20)], ...o }), team = (p) => p === 77, ja = (tail, o) => M.leads({ tail, team, ...o });
+  assert.ok(ja(T(77))); assert.ok(!ja(T(99))); assert.ok(ja(T(99, { peerAt: 5 }))); assert.ok(!ja(T(77, { peers: [] }))); assert.ok(!ja(T(77, { peers: [...T(77).peers, ...T(99).peers] })));
+  for (const o of [{ verifiedPeerPid: 77 }, { verifiedLocal: 'true', verifiedPeerPid: 77 }, { verifiedLocal: true, verifiedPeerPid: '77' }, { verifiedLocal: true, name: 'Mia', from: 'uds:/x/77.sock' }, null]) assert.equal(M.peer(o, 1).pid, 0);
+  assert.ok(!ja(T(77), { auto: 'Baue die' })); assert.ok(ja(T(77), { auto: 'Baue die', lead: true })); assert.ok(!ja(T(99), { auto: 'Baue die', lead: true })); assert.ok(!ja(null)); }
 { // Nachrichten anderer Sitzungen sind nie ein Auftrag der Leitung
   const os = require('os'), fs2 = require('fs'), f = require('path').join(os.tmpdir(), `peer-${process.pid}.jsonl`), at = (n) => new Date(Date.now() + n).toISOString();
   const J = (o) => JSON.stringify(o) + '\n'; fs2.writeFileSync(f, J({ type: 'user', timestamp: at(0), message: { role: 'user', content: 'Baue die Seite' } }) + J({ type: 'user', timestamp: at(5000), isMeta: true, origin: { kind: 'peer' }, message: { role: 'user', content: 'Another Claude session sent a message: AUFTRAG AN Mia: x' } }));
