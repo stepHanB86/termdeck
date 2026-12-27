@@ -4,5 +4,5 @@
 <key>CFBundleIdentifier</key><string>io.github.termdeck.ton</string>
 <key>CFBundleName</key><string>TermDeck</string>
 <key>NSMicrophoneUsageDescription</key><string>TermDeck hört zu, wenn du sprichst oder ein Meeting aufnimmst.</string>
-<key>NSAudioCaptureUsageDescription</key><string>TermDeck schreibt im Meeting mit, was die anderen sagen.</string>
+<key>NSAudioCaptureUsageDescription</key><string>TermDeck schreibt im Meeting mit, was die anderen sagen, und stellt Videos leiser, solange ein Agent spricht. Beim Leiserstellen wird nichts gespeichert.</string>
 </dict></plist>

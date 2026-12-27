@@ -383,3 +383,5 @@ body #bar#bar[data-eng="2"] .view-switch button { padding: 0 4px !important; fon
 /* Laufende Spracheingabe: Abbrechen steht immer sichtbar daneben */
 #team .rec-now { position: relative; z-index: 3; display: inline-flex; align-items: center; gap: 12px; min-height: 40px; max-width: 100%; } #team#team .rec-now button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px 0 11px; border: 0; border-radius: 18px; background: var(--u-btn); box-shadow: var(--u-edge); color: var(--u-ink); font: 640 13.5px var(--u-font); } #team#team .rec-now button:hover { background: var(--u-hot); } #team .rec-now .i { width: 13px; height: 13px; }
 #team#team .dict-st .dict-x { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px currentColor; opacity: .85; } #team#team .dict-st .dict-x:hover { opacity: 1; }
+/* Diktat für eine Kraft: Das Mikrofon der Zentrale bleibt ruhig */
+#team#team[data-dict][data-voice=listen] .cmd-mic[data-a=talk] { background: none; color: inherit; box-shadow: none; }

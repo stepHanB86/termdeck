@@ -161,7 +161,8 @@ const TeamIntent = (() => {
     return { text: all.length > 600 ? s.slice(-600) : all, ask: s.slice(-600), yes: /^(soll|sollen|darf|dürfen|möchtest|magst|willst|wollen|kann|können|passt|ist|sind|hast|gibst|should|shall|may|can|do|does|is|are|want|would)\b/i.test(s) && !/\s(oder|or)\s/i.test(s) };
   }
   // Urteil des kleinen Modells über eine alte Frage. Nur ein klares „erledigt“ ohne Widerspruch zählt; Rückgabe: wodurch, sonst ''
-  function settled(out) {
+  function settled(out) { return judged(out).replace(/^(?:Die )?Leitung hat\b/i, 'Du hast').replace(/\bvon der Leitung\b/gi, 'von dir').replace(/\bdurch die Leitung\b/gi, 'durch dich'); }
+  function judged(out) {
     const l = String(out || '').split('\n').map((x) => x.replace(/[*_"„“”]+/g, '').trim()).filter(Boolean), m = /^ERLEDIGT\b[\s:–-]*(.*)/i.exec(l.at(-1) || ''); if (!m || /\b(?:unbeantwortet|weiter offen|bleibt offen|noch offen|nicht beantwortet)\b/i.test(l.join(' '))) return ''; return m[1].trim() || 'Inzwischen überholt';
   }
   // Deine Antwort auf eine Frage: Der Agent bekommt die Frage im Wortlaut mit, angezeigt werden nur Fragesatz und Antwort

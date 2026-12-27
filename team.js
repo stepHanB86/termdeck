@@ -820,8 +820,19 @@ module.exports = function team(deps) {
     const p = S.people[key], a = agents.get(key), old = p?.openQs?.find((x) => x.at === +at), now = !old && a && questionOf(a, p), q = old || (now?.at === +at ? now : null); if (!q) return { error: 'Das ist schon erledigt.' }; const drop = () => { if (old) p.openQs = p.openQs.filter((x) => x !== q); else p.askOff = q.at; save(); publish(true); };
     if (!say) { drop(); return { ok: true }; } const r = ops.send({ to: key, text: `${clip(say, 2000)}\n\n(Antwort auf deine Frage: „${q.text.length > 300 ? '…' + q.text.slice(-300) : q.text}“)` }); if (r?.error) return r; drop(); return { ok: true, name: p.name };
   }
+  // „Nicht beantworten“: Die Frage geht weg. Wartet die Kraft noch darauf, bekommt sie nach der Bedenkzeit eine kurze Absage; Schweigen wäre sonst Stillstand oder gälte als Ja
+  const undone = new Map(), SKIP = +process.env.TERMDECK_SKIP || 9000, NOANSWER = 'Diese Frage wird nicht beantwortet. Das ist keine Zustimmung: Führe nicht aus, wonach du gefragt hast. Erledige, was ohne Antwort geht, und schließe die Aufgabe sonst kurz ab, ohne noch einmal zu fragen.';
+  function askSkip({ key, at }) {
+    const p = S.people[key], a = agents.get(key), old = p?.openQs?.find((x) => x.at === +at), now = !old && a && questionOf(a, p), q = old || (now?.at === +at ? now : null); if (!q) return { error: 'Das ist schon erledigt.' };
+    if (old) p.openQs = p.openQs.filter((x) => x !== old); else { p.askOff = q.at; p.skip = { at: q.at, text: q.text, due: Date.now() + SKIP }; } undone.set(key, { at: q.at, q: old }); save(); publish(true); return { ok: true, ms: SKIP - 1000 };
+  }
+  function askUndo({ key, at }) {
+    const p = S.people[key], u = undone.get(key); if (!p || u?.at !== +at) return { error: 'Das lässt sich nicht mehr zurücknehmen.' }; if (u.sent) return { error: `${p.name} hat die Absage schon bekommen.` }; undone.delete(key);
+    if (u.q) p.openQs = [...(p.openQs || []).filter((x) => x.at !== u.at), u.q].slice(-5); else { p.openQs = (p.openQs || []).filter((x) => x.at !== u.at); if (p.askOff === u.at) p.askOff = 0; delete p.skip; } save(); publish(true); return { ok: true };
+  }
+  function skipDue() { for (const [key, p] of Object.entries(S.people)) { const s = p.skip; if (!s || Date.now() < s.due) continue; delete p.skip; const a = agents.get(key), u = undone.get(key); if (u?.at === s.at) u.sent = true; save(); if (a && questionOf(a, { ...p, askOff: 0 })?.at === s.at) ops.send({ to: key, text: `${NOANSWER}\n\n(Deine Frage war: „${s.text.length > 300 ? '…' + s.text.slice(-300) : s.text}“)` }); } }
   // „Später“: Die Frage wandert zu dem, was Zeit hat, und bleibt dort beantwortbar
-  function askLate({ key, at }) { const p = S.people[key], a = agents.get(key), q = p && a && questionOf(a, p); if (q?.at !== +at) return { error: 'Das ist schon erledigt.' }; p.openQs = [...(p.openQs || []).filter((x) => x.at !== q.at), { ...q, late: true }].slice(-5); p.askOff = q.at; save(); publish(true); return { ok: true }; }
+  function askLate({ key, at }) { const p = S.people[key], a = agents.get(key), q = p && a && questionOf(a, p); if (q?.at !== +at) return { error: 'Das ist schon erledigt.' }; p.openQs = [...(p.openQs || []).filter((x) => x.at !== q.at), { ...q, late: true }].slice(-5); p.askOff = q.at; undone.set(key, { at: q.at }); save(); publish(true); return { ok: true, ms: SKIP - 1000 }; }
   // Von selbst Weggeräumtes zurückholen: Danach entscheidet nur noch die Leitung
   function askBackAgain({ key, at }) { const p = S.people[key], q = p?.goneQs?.find((x) => x.at === +at); if (!q) return { error: 'Das ist nicht mehr da.' }; const { why, gone, ...o } = q; p.goneQs = p.goneQs.filter((x) => x !== q); p.openQs = [...(p.openQs || []), { ...o, keep: true }].slice(-5); save(); publish(true); return { ok: true }; }
   // Ist eine Frage inzwischen überholt? Was danach geschah, liest das kleine Sprachmodell: Antworten an die Kraft selbst, ihre späteren Berichte
@@ -1574,7 +1585,7 @@ module.exports = function team(deps) {
     'heard-del': ({ wrong }) => { if (S.heard) delete S.heard[wrong]; save(); publish(true); return { ok: true }; },
     'job-cancel': ({ id }) => { const j = S.jobs.find((x) => x.id === id); if (j?.status === 'sending') return { error: 'Wird gerade zugestellt.' }; S.jobs = S.jobs.filter((x) => x.id !== id); const t = j && S.tasks.find((x) => x.id === j.taskId); if (t && t.status === 'queued') { t.status = 'open'; t.assignee = null; } save(); return { ok: true }; },
     'job-now': ({ id }) => { const j = S.jobs.find((x) => x.id === id); if (!j) return { error: 'Auftrag nicht gefunden' }; delete j.quiet; Object.assign(j, { force: true, status: 'queued', retryAt: 0, tries: 0 }); save(); runJobs(); return { ok: true }; },
-    'ask-old': askOld, 'ask-late': askLate, 'ask-again': askBackAgain, 'still-open': stillOpen, 'log-older': ({ key }) => { const t = agents.get(key)?.tail; if (!t?.older) return { more: false }; return { ok: true, more: t.older() }; },
+    'ask-old': askOld, 'ask-late': askLate, 'ask-skip': askSkip, 'ask-undo': askUndo, 'ask-again': askBackAgain, 'still-open': stillOpen, 'log-older': ({ key }) => { const t = agents.get(key)?.tail; if (!t?.older) return { more: false }; return { ok: true, more: t.older() }; },
     'ask-off': ({ key, at }) => { const p = S.people[key]; if (!p) return { error: 'Nicht mehr im Team.' }; p.askOff = +at || 0; save(); publish(true); return { ok: true }; },
     async answer({ key, choice, id, label }) {
       const a = need(key), p = ptys.get(a.ptyId);
@@ -1825,7 +1836,7 @@ module.exports = function team(deps) {
   const hereT = setInterval(() => { try { watchTrouble(); presence(); } catch (e) { console.error('anwesend', e); } }, process.env.TERMDECK_AWAY || process.env.TERMDECK_STILL ? 500 : 5000); hereT.unref?.();
   const scanT = setInterval(() => { try { scanServers(); measure(); } catch (e) { console.error('servers', e); } }, 3000);
   srv.docker(); const dockT = setInterval(() => srv.docker(), 30000);
-  const timer = setInterval(() => { try { refresh(); askLater(); sortAsks().catch((e) => console.error('fragen', e)); } catch (e) { console.error('team', e); } }, 1000);
+  const timer = setInterval(() => { try { refresh(); skipDue(); askLater(); sortAsks().catch((e) => console.error('fragen', e)); } catch (e) { console.error('team', e); } }, 1000);
   // Ergebnis eines freigegebenen Anrufs an die Kraft, die ihn vorgeschlagen hat (auch wenn ihre Sitzung inzwischen eine andere ist)
   function callBack({ key, name, to, goal, text, own, orders = [], call }) {
     const a = agents.get(key) || byName(name); if (!a) return log('error', `Das Ergebnis des Anrufs bei ${to} konnte ${name} nicht erreichen.`, null); const l = own ? orders.map((x) => flatOf(safeText(x)).slice(0, 600)).filter(Boolean).slice(0, 20) : [], p = S.people[a.key];

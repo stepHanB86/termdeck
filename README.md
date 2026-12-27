@@ -103,15 +103,15 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Waiting for you, top right:** permission requests, questions and answers that end in a question from any agent show
   up there with the command and matching buttons. Or say “Mia may do that”, “decline”, “option two”. A bare “yes” only
   counts if exactly one agent is waiting, and an answer never applies to a question that changed in the meantime.
-- **Better ways to answer:** besides yes and no, an open question offers two or three suggested answers, a field for your own words, “you decide” (never for risky steps) and “later”. Works in **Für dich**, in the chat, by voice and on the phone.
-- **Outdated questions disappear by themselves:** if you settled a question elsewhere, a small model compares it with what was said since and removes it, with the reason. When in doubt it stays. *Doch noch offen* brings it back for good.
+- **Better ways to answer:** besides yes and no, an open question offers two or three suggested answers, a field for your own words, “you decide” (never for risky steps) “answer later”, and “don't answer” (can be undone; the agent is told that silence is not a yes). Works in **Für dich**, in the chat, by voice and on the phone.
+- **Outdated questions disappear by themselves:** if you settled a question elsewhere, a small model compares it with what was said since and removes it, with the reason. When in doubt it stays. *Wieder öffnen* brings it back for good.
 - **Cancel a voice input:** every running recording has a visible **Abbrechen** (or `Esc`), also while it is still being recognized. Nothing is sent or inserted.
 - **Fewer permission prompts (*Freigaben*):** choose once for the whole team whether Claude agents work on their own (Claude
   Code's `auto` mode, which still checks and blocks risky steps), ask every time, or keep what Claude Code is set to
   (the default). Tick areas such as deleting, publishing or installing, or add your own commands, that must always ask.
   The choice survives waking, new hires and restarts. Agents with a mailbox or phone keep their stricter rules.
-- **Music steps back:** while an agent speaks (and almost to silence while you speak), audio from other programs is lowered smoothly and comes back afterwards
-  (PipeWire). Volume sliders stay untouched, calls are left alone; switch it off under *Stimmen*.
+- **Music steps back:** while an agent speaks (and almost to silence while you speak), all other audio (music, YouTube, films) is lowered smoothly and comes back afterwards.
+  Linux: PipeWire. macOS: Spotify and Music by their own volume, everything else from macOS 14.4 on; macOS asks once whether termdeck may capture system audio, nothing is recorded for this. Volume sliders stay untouched, calls only step back a little while an agent speaks; switch it off under *Stimmen*.
 - **Nobody stalls unnoticed:** an agent that needs something from you (even without a question mark), was cut off, ran into
   a usage limit, never received its job or went silent for 15 minutes shows up at the top right with a button. Or say
   “Mia should carry on”. After a usage limit it can continue by itself.
@@ -156,7 +156,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Responsibilities at a glance:** every card shows what the agent is for (a few words next to the name), all of its projects, and
   the current or last task. Click the projects on a card to change them. **Projects** in the top left lists every project with the
   people who look after it, so you can assign or remove them in one place.
-- **Phone and WhatsApp:** the third view connects your own phone system and your own phone. Three places to run it, same interface. Choose under *Einstellungen → Verbindungsweg*, and switch at any time:
+- **Phone and WhatsApp:** the third view connects your own phone system and your own phone. Three places to run it, same interface. Choose under *Einstellungen → Telefon-Ort*, and switch at any time:
   - **On this computer:** termdeck registers like a regular IP phone (SIP/UDP, G.711) at a FRITZ!Box, a PBX or a SIP provider and
     links to WhatsApp as a companion device via QR code. Talk yourself, or let the assistant call and answer (needs your own OpenAI
     API key). It runs while termdeck is open. Passwords go into the system keyring. The WhatsApp module (Baileys, unofficial) is only

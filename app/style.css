@@ -572,5 +572,11 @@ body.single #btn-meet, body.single #btn-pause, body.single #btn-meetings { displ
   .m-tag:not(.dirty) { display: none; }
 }
 
-/* Aufnahme in einer Kachel verwerfen */
-.leaf.leaf .head .rec-ind .rec-x, .leaf.leaf .head .rec-ind .rec-x:hover { flex: none; width: auto; height: 20px; margin: 0 -5px 0 4px; padding: 0 9px; border: 0; border-radius: 6px; background: light-dark(#23262c, #f3f5f9); color: light-dark(#fff, #14171b); font: 650 11.5px/20px Manrope, sans-serif; cursor: pointer; } .leaf .rec-ind .rec-x:hover { filter: brightness(1.12); }
+/* Aufnahme in einer Kachel: orange wie beim Diktat, „Abbrechen“ und „Fertig“ bleiben auch in schmalen Kacheln stehen */
+.leaf.recording { border-color: light-dark(#b16f13, #ffb35c) !important; box-shadow: 0 0 0 1px light-dark(#b16f1390, #ffb35c80), 0 0 14px light-dark(#b16f1338, #ffb35c33) !important; }
+.leaf.recording .head .b-mic { background: light-dark(#b16f13, #ffb35c); color: light-dark(#fff, #231702); box-shadow: none; }
+.leaf.leaf .head > .rec-ind { flex: none; padding: 2px 3px 2px 9px; border-radius: 8px; border-color: light-dark(#b16f1390, #ffb35c70); background: light-dark(#fff1dc, #3d2e1b); color: light-dark(#4d2e00, #ffe0b5); } .leaf .rec-ind .rec-time { font: 650 12px Manrope, sans-serif; font-variant-numeric: tabular-nums; } .leaf .rec-ind .rec-dot { background: light-dark(#b16f13, #ffb35c); } .leaf.leaf .rec-ind .rec-hint { color: light-dark(#6b4712, #e3bd88); font: 500 11px Manrope, sans-serif; }
+.leaf.leaf .head .rec-ind :is(.rec-x, .rec-ok) { flex: none; width: auto; height: 21px; margin: 0; padding: 0 9px; border: 0; border-radius: 6px; font: 650 11.5px/21px Manrope, sans-serif; cursor: pointer; } .leaf.leaf .head .rec-ind .rec-x { background: none; box-shadow: inset 0 0 0 1px light-dark(#4d2e0080, #ffe0b580); color: light-dark(#4d2e00, #ffe0b5); } .leaf.leaf .head .rec-ind .rec-ok { background: light-dark(#23262c, #f3f5f9); color: light-dark(#fff, #14171b); } .leaf.leaf .head .rec-ind :is(.rec-x, .rec-ok):hover { filter: brightness(1.12); }
+@container (max-width: 620px) { .leaf.recording .head .rec-hint { display: none; } }
+@container (max-width: 470px) { .leaf.recording .head :is(.rec-lvl, .ai) { display: none; } }
+@container (max-width: 360px) { .leaf.recording .head :is(.b-detach, .b-zoom, .b-mic, .title) { display: none; } }
