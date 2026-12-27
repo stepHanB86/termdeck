@@ -1,12 +1,12 @@
 // termdeck – Klangfarbe für künstliche Stimmen. Die Sprache bleibt klar, es kommt nur ein Hauch Technik oder Raum dazu.
 // echo: [ms, Rückkopplung, Anteil], schweben: [ms, Tiefe ms, Hz, Anteil], ring: [Hz, Anteil], aus: Nachklang in ms
-const ART = {
-  glas: { echo: [[7.3, 0.18, 0.3], [11.9, 0.1, 0.18]], schweben: [6, 0.7, 0.35, 0.22], aus: 80 },
-  schimmer: { schweben: [11, 2.2, 0.55, 0.42], echo: [[23, 0.22, 0.14]], aus: 120 },
-  hall: { schweben: [14, 2.6, 0.4, 0.3], echo: [[41.3, 0.52, 0.17], [53.9, 0.5, 0.15], [67.1, 0.48, 0.13]], aus: 700 },
-  tief: { echo: [[9.1, 0.34, 0.32], [47.7, 0.36, 0.12]], schweben: [17, 1.4, 0.25, 0.2], aus: 350 },
-  metall: { echo: [[3.1, 0.55, 0.36], [4.7, 0.4, 0.2]], aus: 60 },
-  robo: { ring: [52, 0.34], echo: [[5.2, 0.42, 0.34]], aus: 60 },
+const ART = { // nur Klangfarbe, kein hörbarer Raum: alle Verzögerungen unter 25 ms, kaum Rückkopplung
+  glas: { echo: [[7.3, 0.08, 0.16]], schweben: [6, 0.6, 0.35, 0.14], aus: 40 },
+  schimmer: { schweben: [11, 1.8, 0.5, 0.22], aus: 40 },
+  hall: { schweben: [14, 2.2, 0.4, 0.2], echo: [[21.3, 0.2, 0.1]], aus: 90 },
+  tief: { echo: [[9.1, 0.12, 0.16]], schweben: [13, 1.2, 0.25, 0.12], aus: 50 },
+  metall: { echo: [[3.1, 0.32, 0.2]], aus: 40 },
+  robo: { ring: [52, 0.16], echo: [[5.2, 0.2, 0.18]], aus: 40 },
 };
 function klang(wav, art) {
   const a = Object.hasOwn(ART, art || '') ? ART[art] : null; if (!a || wav.length < 48 || wav.toString('latin1', 0, 4) !== 'RIFF' || wav.readUInt16LE(34) !== 16 || wav.readUInt16LE(22) !== 1) return wav;

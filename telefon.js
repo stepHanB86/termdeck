@@ -10,7 +10,7 @@ const HOST = /^(?!-)[A-Za-z0-9._-]+(@[A-Za-z0-9][A-Za-z0-9.:_-]*)?$/, NAME = /^[
 
 // Stimmen, mit denen der Telefonassistent auf dem TARVI-Server spricht
 const HOUSE = [['marin', 'Marin', 'w'], ['coral', 'Coral', 'w'], ['sage', 'Sage', 'w'], ['shimmer', 'Shimmer', 'w'], ['cedar', 'Cedar', 'm'], ['ballad', 'Ballad', 'm']].map(([id, name, sex]) => ({ id, name, sex, note: '', house: true }));
-module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, send, safeStorage, notify, savePdf, voiceDir = process.env.TERMDECK_STIMMEN || path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen'), back, lib = path.join(process.env.XDG_DATA_HOME || path.join(require('os').homedir(), '.local/share'), 'termdeck', 'whatsapp'), own = () => ({}), forgot = () => {}, wake = () => {}, boot = { get: () => false, set() {} } }) {
+module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, send, safeStorage, notify, savePdf, voiceDir = process.env.TERMDECK_STIMMEN, back, lib = path.join(process.env.XDG_DATA_HOME || path.join(require('os').homedir(), '.local/share'), 'termdeck', 'whatsapp'), own = () => ({}), forgot = () => {}, wake = () => {}, boot = { get: () => false, set() {} } }) {
   const FILE = path.join(dir, 'telefon.json');
   const SIGN = 'Gesendet von T·A·R·V·I.\nMehr Infos unter tarvi.de'; // wortgleich mit app/whatsapp/service.py in TARVI
   let cfg = null, p = null, ready = null, n = 0, open = new Map(), idle = 0, talk = '', off = false, tries = 0, busy = false;
@@ -52,13 +52,14 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
     });
   }
   // Stimmen von termdeck beim eigenen Server bekannt machen: nur, was dort fehlt oder sich geändert hat. So ist die Auswahl überall dieselbe.
-  const V = { list: [], state: 'neu', mark: '', job: null }, INDEX = path.join(voiceDir, 'stimmen.json');
-  const mark = () => { try { return `${cfg?.ssh}|${fs.statSync(INDEX).mtimeMs}`; } catch { return ''; } };
-  function deckVoices() { try { return JSON.parse(fs.readFileSync(INDEX, 'utf8')).filter((v) => v.id && v.file && fs.existsSync(path.join(voiceDir, path.basename(v.file)))); } catch { return []; } }
+  const V = { list: [], state: 'neu', mark: '', job: null }, DIRS = voiceDir ? [voiceDir] : [path.join(__dirname, 'assets', 'stimmen'), path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen')]; // wie in fish.js
+  const mark = () => { const t = DIRS.map((d) => { try { return fs.statSync(path.join(d, 'stimmen.json')).mtimeMs; } catch { return ''; } }).join('|'); return /\d/.test(t) ? `${cfg?.ssh}|${t}` : ''; };
+  function deckVoices() { const o = []; for (const d of DIRS) try { for (const v of JSON.parse(fs.readFileSync(path.join(d, 'stimmen.json'), 'utf8'))) { const at = v.id && v.file && path.join(d, path.basename(v.file)); if (at && !o.some((x) => x.id === v.id) && fs.existsSync(at)) o.push({ ...v, at }); } } catch {} return o; }
   function sync() {
-    if (cfg?.mode !== 'dienst') return Promise.resolve(); // Der TARVI-Server spricht am Telefon mit seinen eigenen Stimmen const m = mark(); if (V.job) return V.job; if (!m || (V.mark === m && V.state === 'da')) return Promise.resolve();
+    if (cfg?.mode !== 'dienst') return Promise.resolve(); // Der TARVI-Server spricht am Telefon mit seinen eigenen Stimmen
+    const m = mark(); if (V.job) return V.job; if (!m || (V.mark === m && V.state === 'da')) return Promise.resolve();
     return V.job = (async () => {
-      const l = deckVoices(), raw = (v) => fs.readFileSync(path.join(voiceDir, path.basename(v.file))), meta = (v) => ({ id: v.id, name: v.name, sex: v.sex, note: v.note || '', text: v.text || '' });
+      const l = deckVoices(), raw = (v) => fs.readFileSync(v.at), meta = (v) => ({ id: v.id, name: v.name, sex: v.sex, note: v.note || '', text: v.text || '' });
       const r = await ask('PUT', '/calls/voices', { voices: l.map((v) => ({ ...meta(v), hash: crypto.createHash('sha256').update(raw(v)).digest('hex') })) }); if (r.error) { V.state = r.status === 404 || r.status === 405 ? 'alt' : 'neu'; return; }
       const bad = new Set(); for (const k of r.body.missing || []) { const v = l.find((x) => x.id === k); if (!v) continue; const x = await ask('POST', '/calls/voices', { ...meta(v), data: raw(v).toString('base64') }); if (x.error) bad.add(k); }
       V.list = l.filter((v) => !bad.has(v.id)).map(({ id, name, sex, note, group }) => ({ id, name, sex, note, group })); V.state = 'da'; V.mark = bad.size ? '' : m;

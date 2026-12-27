@@ -78,7 +78,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Background work stays visible:** an agent whose command or sub-agent is still running keeps a moving border, a dotted
   line and a row per command with its running time.
 - **Voice:** click the sphere, press `Ctrl+Shift+Space` in the team view, or say it. Speech recognition runs locally. Speech
-  output is local with Piper (`./install-speech.sh`) or uses Fish Audio's free model (`s3-pro-free`, fair-use limits apply, no paid fallback): 70 voices are included, add your key under
+  output is local with Piper (`./install-speech.sh`) or uses Fish Audio's free model (`s3-pro-free`, fair-use limits apply, no paid fallback): 104 studio-clean voices are included (everyday, dialects, AI, youth and street, characters), add your key under
   *Anschlüsse* (stored encrypted) or set `speech.keyFile` in `settings.json`.
   Departments, agents and the Zentrale each get a voice. A voice can be shared; the list shows who already uses it, and
   automatic picks prefer unused ones.
@@ -256,17 +256,21 @@ A question never stands alone: the card shows the part of the message it refers 
 
 The button at the top right silences all agents and the command centre at once, even in the middle of a sentence, in every view. It is just a speaker: crossed out and red while muted. **Ctrl+Shift+M** (⇧⌘M on a Mac) does the same, and so does saying "alle stumm schalten" or "Ton wieder an". What would have been spoken stays readable in the conversations and is not read out later.
 
+### See who talks to whom
+
+Whenever an agent writes to, asks or hands something to another one, a short note with both faces and a curved line appears in every view, and in the team view a ball travels along the line. A click opens the whole conversation. Say "ask Jonas" or "discuss this with Mia" in a task and the conversation really takes place, readable from start to finish.
+
 ### Social: all your channels in one place
 
-**Social** in the top bar brings YouTube, Instagram and Facebook together:
+**Social** in the top bar brings YouTube, Instagram and Facebook together. **No developer account needed:** your agents look up the numbers and comments, enter them here and keep the production plan current. On a fresh TermDeck, *Social-Team anlegen* creates the three agents for it with one click (they are also part of the *Media* template), each with the [`social-bereich`](skills/social-bereich/SKILL.md) skill.
 
 - **Überblick:** followers, views and income across all channels, their history, and videos compared fairly after 24 hours, 3 and 7 days, including how many people are still watching after 3 and 30 seconds and where they leave.
 - **Videos:** TermDeck watches one folder. Every new video appears with preview, title, texts, cover, subtitles and a time per channel. You release it once, TermDeck publishes it on all channels. A release is only valid for exactly this file. If you like, a video also needs a check by someone from your team first.
 - **Kommentare:** open comments from all channels, with suggested answers from your agents. Only you send them.
 - **Prognose:** income, profit, followers and views for the next 24 months as a range, with your own assumptions. Unknown values stay unknown and are never shown as 0.
-- **Kanäle:** connect your accounts step by step, or enter numbers by hand.
+- **Team:** who delivers what and when. TermDeck reminds them once a week and one and three days after every release; you can ask for fresh numbers at any time. Add your channels here.
 
-It uses the official interfaces of Google and Meta with your own access. Access keys are stored encrypted on your computer and never reach the agents. Agents you choose get the current numbers as a file and can hand in videos, checks, suggested answers and findings, but they can neither publish nor send. Not every number is offered by the platforms: YouTube does not provide the click rate of cover images, for example.
+Optionally, TermDeck can use the official interfaces of Google and Meta with your own access instead. Access keys are stored encrypted on your computer and never reach the agents. Agents you choose get the current numbers as a file and can hand in videos, checks, suggested answers and findings, but they can neither publish nor send. Not every number is offered by the platforms: YouTube does not provide the click rate of cover images, for example.
 
 One folder per video, the version in brackets in the file name:
 
