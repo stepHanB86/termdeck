@@ -28,6 +28,7 @@ Wörtlich mit Link, Video und Einordnung eintragen. Zu Fragen und berechtigter K
 ## Themen und Videos
 - Jedes Thema mit Stufe, Termin und dem nächsten Schritt pflegen.
 - Fertige Videos vollständig einreichen: Datei, Titelbild, Titel, Beschreibung, Beitragstext, Termin je Kanal.
+- Ging ein Video schon außerhalb von termdeck online, erkennt termdeck das am gleichen Titel, sobald der Beitrag in den Zahlen steht. Titel deshalb genau so eintragen, wie er auf dem Kanal steht.
 - Wird nach der Freigabe noch etwas geändert, muss die Leitung neu freigeben.
 
 ## Grenzen

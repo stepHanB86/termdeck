@@ -264,6 +264,8 @@ Whenever an agent writes to, asks or hands something to another one, a short not
 
 **Social** in the top bar brings YouTube, Instagram and Facebook together. **No developer account needed:** your agents look up the numbers and comments, enter them here and keep the production plan current. On a fresh TermDeck, *Social-Team anlegen* creates the three agents for it with one click (they are also part of the *Media* template), each with the [`social-bereich`](skills/social-bereich/SKILL.md) skill.
 
+The overview shows the growth of every channel in one chart (by channel, platform, language or in total), a page per channel, and a map of where the views come from. The forecast breaks income down **by source and month**: ads, sponsorships, Facebook payouts, memberships, Shorts, affiliate links and your own offers, each with its requirements, your progress and the likely start. With Claude Code signed in, one click suggests replies to a comment, titles, new topics or a plain-language review of the numbers. It only ever writes text; sending and publishing stay with you. Videos that are already online are recognised and no longer ask for approval.
+
 - **Überblick:** followers, views and income across all channels, their history, and videos compared fairly after 24 hours, 3 and 7 days, including how many people are still watching after 3 and 30 seconds and where they leave.
 - **Videos:** TermDeck watches one folder. Every new video appears with preview, title, texts, cover, subtitles and a time per channel. You release it once, TermDeck publishes it on all channels. A release is only valid for exactly this file. If you like, a video also needs a check by someone from your team first.
 - **Kommentare:** open comments from all channels, with suggested answers from your agents. Only you send them.
@@ -643,6 +645,7 @@ app/start.js       introduction on first start
 verbund.js         connection to other people's TermDecks
 social.js, social/  channels, publishing, comments and forecast (YouTube, Instagram, Facebook)
 app/social.js      Social view
+app/social-bild.js Social charts: growth, channel cards, view map, income by source
 speech.js          speech output (Piper, Fish Audio)
 fish.js            Fish Audio client
 app/team.js        team view

@@ -1,4 +1,4 @@
-/* Social: große ruhige Flächen, eine Farbe. Kanäle erkennt man an Zeichen und Namen, nie an der Farbe. Grundformen kommen aus phone.css */
+/* Social: große ruhige Flächen, eine Farbe. Kanäle erkennt man immer auch an Zeichen und Namen, nie nur an der Farbe. Grundformen kommen aus phone.css */
 #social { --so-a: light-dark(#0c6a50, #86d3b4); --so-card: light-dark(#e9ecf0, #23262c); --so-up: light-dark(#0b6148, #8fdcbc); --so-down: light-dark(#96261f, #f0a39c); --so-line: light-dark(#1b24331f, #ffffff12); }
 #social .so-page { flex: 1; min-height: 0; min-width: 0; outline: none; } #social .so-page:not(.so-two) { overflow-y: auto; padding: 34px clamp(18px, 3.2vw, 52px) 60px; scrollbar-gutter: stable; } #social :is(.so-page, .so-main, .so-list, .so-form) { scrollbar-width: thin; scrollbar-color: light-dark(#8b939e, #474c55) transparent; } #social .so-page:not(.so-two) > * { max-width: 1420px; margin-inline: auto; }
 #social :is(.up) { color: var(--so-up); } #social :is(.down, .bad) { color: var(--so-down); } #social .r { text-align: right; font-variant-numeric: tabular-nums; } #social .ph-err.bad { background: light-dark(#8f2020, #b23b3b); color: #fff; } #social em { font-style: normal; } #social i { font-style: normal; }
@@ -77,7 +77,7 @@
 @media (min-width: 721px) and (max-width: 1020px) { #social .so-foot { gap: 7px 14px; padding-block: 8px 10px; } }
 
 /* ---------- Neue Gestaltung (Konzept Sina): Das Video auf der Bühne beleuchtet seine Umgebung, alles andere bleibt ruhig ---------- */
-#social { --yt: light-dark(#b3322c, #ff7a70); --ig: light-dark(#a32f6b, #e884b4); --fb: light-dark(#2459ad, #7eb0ff); --gold: light-dark(#7d5200, #e9b862); }
+#social { --yt: light-dark(#d23b2a, #ee6a45); --ig: light-dark(#c2569f, #d868b8); --fb: light-dark(#1d5fc0, #3b8fe6); --gold: light-dark(#7d5200, #e9b862); }
 #social .k-youtube { --k: var(--yt); } #social .k-instagram { --k: var(--ig); } #social .k-facebook { --k: var(--fb); }
 #social .so-home > :is(section) { margin-top: 44px; } #social .so-home > section:first-child { margin-top: 0; } #social .so-home h2 { font: 600 20px/1.3 Urbanist, sans-serif; letter-spacing: -.008em; }
 #social .so-home > section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; margin-bottom: 18px; } #social .so-home header h2 { min-width: 0; }
