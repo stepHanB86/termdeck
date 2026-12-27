@@ -158,7 +158,20 @@ const TeamIntent = (() => {
       for (const q of t.split(/\n\s*\n/).slice(-4).reverse()) { const x = q.replace(/^\s*(?:[-*>#]+|\d+\.)\s+/gm, '').replace(/\s+/g, ' ').trim(), s = x.split(/(?<=[.!?:])\s+/).filter((y) => /^(?:(?:und|oder|also),? )?(?:(?:soll|darf|sollen|dürfen) (?:ich|wir)|(?:möchtest|willst|magst) du|(?:ist|wäre) (?:das|es|dir das) (?:für dich |so )?(?:ok|okay|in ordnung|recht)|passt (?:das|dir das)|bist du (?:damit )?einverstanden|gibst du)\b[^“”„]*\?$/i.test(y)).at(-1); if (s) return { text: x.length > 420 ? s : x, ask: s.replace(/^[^:.!?]{0,60}:\s+/, ''), yes: !/^(?:und|oder|also)?,? ?\S+ (?:ich|wir|du)\b.*\s(?:oder|or)\s/i.test(s) }; }
       return null;
     } const all = p.join(' ').replace(/\s+/g, ' '), s = all.split(/(?<=[.!?:])\s+/).at(-1);
-    return { text: all.length > 600 ? s.slice(-600) : all, ask: s.slice(-600), yes: /^(soll|sollen|darf|dürfen|möchtest|magst|willst|wollen|kann|können|passt|ist|sind|hast|gibst|should|shall|may|can|do|does|is|are|want|would)\b/i.test(s) && !/\s(oder|or)\s/i.test(s) };
+    return { text: all.length > 600 ? s.slice(-600) : all, ask: s.slice(-600), yes: /^(soll|sollen|darf|dürfen|möchtest|magst|willst|wollen|kann|können|passt|ist|sind|hast|gibst|nehmen|machen|lassen|starten|bleibt|bleiben|reicht|gefällt|stimmt|geht|wäre|should|shall|may|can|do|does|is|are|want|would)\b/i.test(s) && !/\s(oder|or)\s/i.test(s) };
+  }
+  // Bittet jemand um eine Antwort (und nicht darum, etwas zu tun)? Dann passt „Habe ich gemacht“ nicht
+  const tell = (t) => /\?["“”)\s]*$/.test(String(t || '')) || /(?:^|[.!:]\s+)(?:bitte )?(?:gib|sag|nenn|entscheide|wähle?|schreib|antworte|teil|beschreib|such dir|überleg)\b/i.test(String(t || ''));
+  const asksLeave = (t) => /(?:^|[.!:,]\s+)(?:(?:und|oder|also),? )?(?:soll|sollen|darf|dürfen|kann|können) (?:ich|wir)\b/i.test(String(t || ''));
+  // Worum es bei einer Frage geht: der Teil der Nachricht rund um die Frage, samt Tabelle oder Liste davor oder danach. all: gibt es mehr zu lesen?
+  function near(ctx, ask, max = 1100) {
+    const src = String(ctx || '').trim(), key = norm(ask).slice(0, 70); if (!src || !key) return null; const B = src.split(/\n\s*\n/).map((x) => x.replace(/\s+$/, '')).filter((x) => x.trim()), list = (x) => /^\s*(?:[-*]|\d+[.)]|\|)/m.test(x), W = new Set(norm(ask).split(' ').filter((w) => w.length > 4)), hits = (x) => norm(x).split(' ').filter((w) => W.has(w)).length;
+    let at = B.findLastIndex((x) => norm(x).includes(key)); const exact = at >= 0; if (!exact) { const n = B.map(hits), top = Math.max(...n); at = top >= 2 ? n.lastIndexOf(top) : B.length - 1; }
+    // Die Frage selbst steht schon darüber und wird nicht wiederholt
+    const own = B[at].split('\n').map((l) => { if (/\?[*_\s]*$/.test(l) && W.size > 1 && hits(l) >= 0.8 * W.size && norm(l).length < norm(ask).length * 1.3) return ''; if (!exact) return l; const s = l.split(/(?<=[.!?:])\s+/), r = s.filter((x) => !norm(x) || !(key.includes(norm(x).slice(0, 70)) || norm(x).includes(key))); return r.length === s.length ? l : r.join(' ').replace(/^\s*(?:[-*>]+|\d+[.)])\s*$/, ''); }).filter((l) => l.replace(/[*_\s]/g, '')).join('\n');
+    const out = own ? [own] : []; let n = own.length, i = at + 1, j = at - 1; for (; i < B.length && n + B[i].length <= max && (list(B[i]) || i === at + 1 && /:\s*\**$/.test(own)); i++) { out.push(B[i]); n += B[i].length; }
+    for (; j >= 0 && n + B[j].length <= max && (n < 260 || list(B[j]) || list(B[j + 1])) && at - j < 5; j--) { out.unshift(B[j]); n += B[j].length; if (n > 260 && !list(B[j])) { j--; break; } }
+    if (!out.length) out.push(B[Math.max(0, at - 1)].slice(0, max)); const text = out.join('\n\n'); return { text: norm(text) === key ? '' : text, all: src.length > text.length + String(ask).length + 60 };
   }
   // Urteil des kleinen Modells über eine alte Frage. Nur ein klares „erledigt“ ohne Widerspruch zählt; Rückgabe: wodurch, sonst ''
   function settled(out) { return judged(out).replace(/^(?:Die )?Leitung hat\b/i, 'Du hast').replace(/\bvon der Leitung\b/gi, 'von dir').replace(/\bdurch die Leitung\b/gi, 'durch dich'); }
@@ -237,6 +250,6 @@ const TeamIntent = (() => {
   }
   // „Wähl bitte …, dann arbeite ich weiter“: Diese Bitte ist überholt, sobald danach ein neuer Auftrag kommt
   const moot = (t) => /(^|\s)(dann|danach|damit ich|sobald du)\s.*\sweiter|\sweiter(\s|,).*\s(sobald|wenn) du\s/i.test(String(t || ''));
-  return { moot, goOn, hint, plea, order, risky, harmless, tied, mend, sound, grant, sendIt, question, settled, reply, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
+  return { tell, asksLeave, near, moot, goOn, hint, plea, order, risky, harmless, tied, mend, sound, grant, sendIt, question, settled, reply, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
 })();
 if (typeof module !== 'undefined') module.exports = TeamIntent;

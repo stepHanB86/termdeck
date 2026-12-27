@@ -248,9 +248,36 @@ rest. You can skip it, and replay it any time from the help menu.
 
 **Für dich** in the top bar shows in every view how many decisions are waiting. It opens one list with everything to decide, everything still open and everything finished but not looked at, all clickable. A question you skipped stays there until you answer it or mark it as done. The chat of an agent shows in order what you wrote, what it answered and the messages between agents.
 
+### Questions with their context
+
+A question never stands alone: the card shows the part of the message it refers to, with its list or table, plus the whole message on request. If you already answered in your own words, or the matter was settled somewhere else, the question disappears by itself. Requests for permission always need a clear yes.
+
 ### Mute everything
 
-The button at the top right silences all agents and the command centre at once, even in the middle of a sentence, in every view. It turns red and says "Alle stumm" while muted. **Ctrl+Shift+M** (⇧⌘M on a Mac) does the same, and so does saying "alle stumm schalten" or "Ton wieder an". What would have been spoken stays readable in the conversations and is not read out later.
+The button at the top right silences all agents and the command centre at once, even in the middle of a sentence, in every view. It is just a speaker: crossed out and red while muted. **Ctrl+Shift+M** (⇧⌘M on a Mac) does the same, and so does saying "alle stumm schalten" or "Ton wieder an". What would have been spoken stays readable in the conversations and is not read out later.
+
+### Social: all your channels in one place
+
+**Social** in the top bar brings YouTube, Instagram and Facebook together:
+
+- **Überblick:** followers, views and income across all channels, their history, and videos compared fairly after 24 hours, 3 and 7 days, including how many people are still watching after 3 and 30 seconds and where they leave.
+- **Videos:** TermDeck watches one folder. Every new video appears with preview, title, texts, cover, subtitles and a time per channel. You release it once, TermDeck publishes it on all channels. A release is only valid for exactly this file. If you like, a video also needs a check by someone from your team first.
+- **Kommentare:** open comments from all channels, with suggested answers from your agents. Only you send them.
+- **Prognose:** income, profit, followers and views for the next 24 months as a range, with your own assumptions. Unknown values stay unknown and are never shown as 0.
+- **Kanäle:** connect your accounts step by step, or enter numbers by hand.
+
+It uses the official interfaces of Google and Meta with your own access. Access keys are stored encrypted on your computer and never reach the agents. Agents you choose get the current numbers as a file and can hand in videos, checks, suggested answers and findings, but they can neither publish nor send. Not every number is offered by the platforms: YouTube does not provide the click rate of cover images, for example.
+
+One folder per video, the version in brackets in the file name:
+
+```
+My video/
+  My video (YouTube).mp4
+  My video (Instagram Facebook).mp4     or one file each: (Instagram), (Facebook)
+  Titelbild.jpg
+  My video.en.srt                        optional
+  Texte.json                             optional: titel, beschreibung, kurztext, schlagworte
+```
 
 ### Agents giving work to each other
 
@@ -548,6 +575,7 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 | Meeting profiles | `~/.config/termdeck/meeting-profiles.json` |
 | Email settings for sending minutes | `~/.config/termdeck/mail.json` (password encrypted) |
 | Team: departments, names, tasks, reports, conversation | `~/.config/termdeck/team/` |
+| Social: channels, videos, comments (access keys encrypted) | `~/.config/termdeck/social/` |
 | Knowledge (one readable file per department) | `~/.config/termdeck/team/wissen/` |
 | Speech output (Piper and voice) | `~/.local/share/termdeck/piper` |
 | Fish Audio voices | included in `assets/stimmen`, your own in `~/.local/share/termdeck/stimmen` |
@@ -584,6 +612,8 @@ opencode.js        OpenCode connection (local models and other providers)
 wissen.js          company and department knowledge
 app/start.js       introduction on first start
 verbund.js         connection to other people's TermDecks
+social.js, social/  channels, publishing, comments and forecast (YouTube, Instagram, Facebook)
+app/social.js      Social view
 speech.js          speech output (Piper, Fish Audio)
 fish.js            Fish Audio client
 app/team.js        team view

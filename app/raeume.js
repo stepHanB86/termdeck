@@ -5,8 +5,8 @@
   const T = () => window.teamUi._T, V = () => window.teamUi.V();
   const top = () => Math.round(bar.getBoundingClientRect().bottom);
   async function show(want, go) {
-    if (want) window.phoneUi?.show(false); on = want; const team = document.body.classList.contains('team-mode'); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
-    if (on) for (const k of ['#view-team', '#view-tiles', '#view-phone']) $(k).classList.remove('on'); else if (!window.phoneUi?.isOn()) { $('#view-team').classList.toggle('on', team); $('#view-tiles').classList.toggle('on', !team); }
+    if (want) { window.phoneUi?.show(false); window.socialUi?.show(false); } on = want; const team = document.body.classList.contains('team-mode'); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
+    if (on) for (const k of ['#view-team', '#view-tiles', '#view-phone', '#view-social']) $(k).classList.remove('on'); else if (!window.phoneUi?.isOn() && !window.socialUi?.isOn()) { $('#view-team').classList.toggle('on', team); $('#view-tiles').classList.toggle('on', !team); }
     for (const k of ['root', 'team']) document.getElementById(k).inert = on || (k === 'root' && team); if (on) { document.activeElement?.blur?.(); if (typeof setFocus === 'function') setFocus(null); }
     await deck.raum('show', { on, y: top() }); if (go) await deck.raum('go', go); return { ok: true };
   }
@@ -44,7 +44,7 @@
     if (d.task) { const r = await deck.raum('result', { id: d.raum, task: d.task }); return r.error || r.text; }
     await show(true, { a: 'open', id: d.raum, meet: !!d.meet });
   }
-  btn.onclick = () => show(true); for (const k of ['view-tiles', 'view-team', 'view-phone', 'btn-new', 'btn-take', 'btn-meet', 'btn-meetings', 'btn-help', 'limits']) document.getElementById(k)?.addEventListener('click', () => on && show(false), true);
+  btn.onclick = () => show(true); for (const k of ['view-tiles', 'view-team', 'view-phone', 'view-social', 'btn-new', 'btn-take', 'btn-meet', 'btn-meetings', 'btn-help', 'limits']) document.getElementById(k)?.addEventListener('click', () => on && show(false), true);
   new ResizeObserver(() => on && deck.raum('show', { on: true, y: top() })).observe(bar); deck.raum('list').then((d) => { if (d.rooms) { S = d; draw(); } });
   window.raumUi = { show, step, click, isOn: () => on, OPS, LOOK, get state() { return S; } };
 })();

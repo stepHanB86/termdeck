@@ -835,7 +835,7 @@ assert go([(lang, -.3), ('Bit & Bohne, Bit & Bohne, Bit & Bohne', -.4)], [(lang,
   stummeiner: () => require('./stummeiner.js')({ lab, mk, ID }),
   browserton: () => require('./browserton.js')(),
   abbrechen: () => require('./abbrechen.js')({ lab, mk, ID }),
-  antworten: () => require('./antworten.js')({ lab, mk, team, ID, A }), orte: () => require('./orte.js')({ lab, mk }),
+  antworten: () => require('./antworten.js')({ lab, mk, team, ID, A, teil: 1 }), zusammenhang: () => require('./antworten.js')({ lab, mk, team, ID, A, teil: 2 }), orte: () => require('./orte.js')({ lab, mk }),
   startkarte: () => require('./startkarte.js')({ lab, mk, team }),
   startfragen: () => require('./startfragen.js')({ lab, mk, team }),
   tonweg: () => require('./tonweg.js')({ lab, mk, ID }),
@@ -848,7 +848,7 @@ assert go([(lang, -.3), ('Bit & Bohne, Bit & Bohne, Bit & Bohne', -.4)], [(lang,
       await L.ev(`const V=window.teamUi.V();window._gesagt=[];V._say=(t)=>{window._gesagt.push(t);return Promise.resolve(Uint8Array.from(atob('${wav.toString('base64')}'),c=>c.charCodeAt(0)))}`);
       const say = (t) => L.ev(`window.teamUi.V().announce(${JSON.stringify(t)},{who:${JSON.stringify(ID(0))}})`), said = () => L.ev('return window._gesagt.length');
       assert.equal(await on(), false); await say('Der erste Bericht ist fertig.'); await say('Der zweite Bericht ist fertig.'); await L.until(speaks, 8000); await sleep(600); assert.ok(await L.ev(`return ${speaks}`));
-      const n0 = await said(); await L.click('#btn-mute'); await sleep(250); assert.equal(await L.ev(`return ${speaks}`), false, 'spricht noch'); assert.equal(await on(), true); assert.match(await L.ev(`return ${B}.textContent`), /Alle stumm/); ok('Ein Klick: sofort Ruhe, auch mitten im Satz'); await pic('stumm-an');
+      const n0 = await said(); await L.click('#btn-mute'); await sleep(250); assert.equal(await L.ev(`return ${speaks}`), false, 'spricht noch'); assert.equal(await on(), true); assert.deepEqual(await L.ev(`return [${B}.textContent.trim(),/l16 16/.test(${B}.innerHTML),${B}.getAttribute('aria-pressed')]`), ['', true, 'true'], 'durchgestrichener Lautsprecher ohne Wort'); ok('Ein Klick: sofort Ruhe, auch mitten im Satz'); await pic('stumm-an');
       await say('Der dritte Bericht ist fertig.'); await L.ev(`window.teamUi.V().speak('Antwort der Zentrale.')`); await L.ev(`window.teamUi.V().speak('Vorlesen auf Wunsch.',{force:true})`); await L.ev(`const V=window.teamUi.V();V.streamStart()`); await sleep(1200); assert.equal(await L.ev(`return ${speaks}`), false); assert.equal(await said(), n0); ok('Stumm bleibt stumm: Berichte, Antworten und Vorlesen');
       await L.click('#view-tiles'); await sleep(300); assert.ok(await L.ev(`const r=${B}.getBoundingClientRect();return r.width>0&&${B}.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))`)); await L.click('#btn-mute'); await L.until(`window.teamUi._T.state.settings.announce===true`); assert.equal(await on(), false); await sleep(1000); assert.equal(await said(), n0); ok('Auch in den Kacheln; nach dem Einschalten wird nichts nachgeholt');
       const key = () => L.ev(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'M',code:'KeyM',ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true}))`); await L.click('#view-team'); await key(); await L.until(`window.teamUi._T.state.settings.announce===false`); await key(); await L.until(`window.teamUi._T.state.settings.announce===true`); ok('Strg+Shift+M schaltet um');
@@ -1457,6 +1457,9 @@ assert.match((await got(L, (m) => m.sid === ID(0) && /Gespräch/.test(m.text)))[
     } catch (e) { await L.close(); throw e; } finally { fs.rmSync(o.dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); }
   },
   design: () => require('./design.js')({ lab, mk, A }),
+  social: () => require('./socialfenster.js')({ lab, mk, ID, got }),
+  socialhell: () => require('./socialfenster.js')({ lab, mk, ID, got, formate: 'hell' }),
+  socialdunkel: () => require('./socialfenster.js')({ lab, mk, ID, got, formate: 'dunkel' }),
   handyton: () => require('./handyton.js')(),
   handy: () => require('./handy.js')({ lab, mk, ID, got }),
   handystimme: () => require('./handy.js')({ lab, mk, ID, got, stimme: true }),

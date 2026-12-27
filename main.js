@@ -1,6 +1,6 @@
 // termdeck – Hauptprozess: Fenster, PTYs, Sitzung speichern
 const { app, BrowserWindow, ipcMain, clipboard, Menu, session, safeStorage, dialog, Notification, protocol, WebContentsView, desktopCapturer } = require('electron');
-protocol.registerSchemesAsPrivileged([require('./raeume.js').SCHEME]); // Räume laufen unter einer eigenen Herkunft
+protocol.registerSchemesAsPrivileged([require('./raeume.js').SCHEME, require('./social.js').SCHEME]); // Räume laufen unter einer eigenen Herkunft
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -978,7 +978,7 @@ team = require('./team.js')({
   takeover, outs, idleSec, updated: () => fresh.ready(),
   hearing: () => fs.existsSync(VOICE_PY), speaking: speech.available, fish: () => speech.status().ready, codeDir: __dirname,
   voices: speech.voices, brief: (r) => zentrale.brief(r),
-  phone: () => phone, oc, which: whichBin, kidsOf: (ptyId) => { const p = ptys.get(ptyId); return p ? kidsOfPid(p.pid).length : 0; },
+  phone: () => phone, social: () => social, oc, which: whichBin, kidsOf: (ptyId) => { const p = ptys.get(ptyId); return p ? kidsOfPid(p.pid).length : 0; },
   codexModels: () => (whichBin('codex') ? agents.codexModels(CODEX_DIR) : []),
   // Schlafen: womit die Sitzung später weitergeht, ob im Terminal noch etwas anderes läuft, und Terminal schließen
   claudeFile: (cwd, id) => path.join(CLAUDE_DIR, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`),
@@ -1047,6 +1047,11 @@ let raeume = null;
 app.whenReady().then(() => { raeume = require('./raeume.js')({ ipcMain, session, WebContentsView, desktopCapturer, clipboard, shell: HIDDEN ? { openExternal: (u) => console.log('OPEN', u) } : require('electron').shell, dir: TEAM_BASE, getWin: () => win, broadcast, team: () => team, meetings, hidden: HIDDEN, notify: (title, body, id) => {
   if (HIDDEN || SHOT || (win && !win.isDestroyed() && win.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('raum:event', { kind: 'open', id }); }); brief(x); } }); });
 app.on('will-quit', () => raeume?.stop());
+// Eigene Kanäle bei YouTube, Instagram und Facebook
+let social = null;
+app.whenReady().then(() => { social = require('./social.js')({ ipcMain, dir: TEAM_BASE, session, safeStorage, broadcast, open: (u) => { if (HIDDEN) { console.log('OPEN', u); if (process.env.TERMDECK_SOCIAL_API) fetch(u).catch(() => {}); } else require('electron').shell.openExternal(u); }, pick: async (o) => { if (HIDDEN) return process.env.TERMDECK_SOCIAL_PICK ? fs.readFileSync(process.env.TERMDECK_SOCIAL_PICK, 'utf8').trim() : null; const r = await dialog.showOpenDialog(win, o); return r.canceled ? null : r.filePaths[0] || null; },
+  ...(HIDDEN && process.env.TERMDECK_SOCIAL_API ? { urls: JSON.parse(process.env.TERMDECK_SOCIAL_API), beat: 700, igWait: 50 } : {}), notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.executeJavaScript("window.socialUi.show(true, 'videos')"); }); brief(x); } }); });
+app.on('will-quit', () => social?.stop());
 // TermDeck am Handy
 let handy = null;
 app.whenReady().then(() => { handy = require('./mobil.js')({ ipcMain, dir: TEAM_BASE, broadcast, team: () => team, getWin: () => win, transcribe, prepare: () => startVoice(), say: (t, v) => speech.say(t, v), sample: (id) => speech.sample(id), idleSec, drop: writeDrop, outs,
