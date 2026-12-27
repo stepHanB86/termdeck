@@ -835,7 +835,7 @@ assert go([(lang, -.3), ('Bit & Bohne, Bit & Bohne, Bit & Bohne', -.4)], [(lang,
   stummeiner: () => require('./stummeiner.js')({ lab, mk, ID }),
   browserton: () => require('./browserton.js')(),
   abbrechen: () => require('./abbrechen.js')({ lab, mk, ID }),
-  antworten: () => require('./antworten.js')({ lab, mk, team, ID, A, teil: 1 }), zusammenhang: () => require('./antworten.js')({ lab, mk, team, ID, A, teil: 2 }), orte: () => require('./orte.js')({ lab, mk }),
+  antworten: () => require('./antworten.js')({ lab, mk, team, ID, A, teil: 1 }), zusammenhang: () => require('./antworten.js')({ lab, mk, team, ID, A, teil: 2 }), sofort: () => require('./sofort.js')({ lab, mk, team, ID, A }), schritte: () => require('./antworten.js')({ lab, mk, team, ID, A, teil: 3 }), orte: () => require('./orte.js')({ lab, mk }),
   startkarte: () => require('./startkarte.js')({ lab, mk, team }),
   startfragen: () => require('./startfragen.js')({ lab, mk, team }),
   tonweg: () => require('./tonweg.js')({ lab, mk, ID }),
@@ -1180,15 +1180,15 @@ assert.match((await got(L, (m) => m.sid === ID(0) && /Gespräch/.test(m.text)))[
       assert.deepEqual(L.errors, []);
     } finally { await L.close(); }
   },
-  // Lange Fragen an Kollegen kommen an, bei besetztem Kollegen später, und nichts geht unbemerkt verloren
+  // Lange Fragen an Kollegen kommen an, auch bei besetzten Kollegen sofort, und nichts geht unbemerkt verloren
   async langfrage() {
     const o = mk({ n: 3 }); o.team.reports = [{ id: 'alt', t: Date.now() - 6e5, key: ID(0), name: 'Mia', dept: 'l', title: 'Alter Bericht', prompt: 'Früher beauftragt', result: 'Früher erledigt' }]; const L = await lab(o); // ohne Protokolldatei: alte Berichte werden beim Start übernommen
     try {
       await L.until(`window.teamUi._T.state?.agents.length===3`); await L.click('#view-team'); const D = `window.teamUi._T.state.dialogs`; assert.ok((await team(L, 'runs', { q: 'Früher erledigt' })).list.length === 1); ok('Startet auch, wenn alte Berichte erst ins Protokoll übernommen werden');
       await team(L, 'send', { to: ID(1), text: 'LANGFRAGE' }); assert.match((await got(L, (m) => m.sid === ID(0) && /WICHTIG/.test(m.text), 20000))[0].text, /Jonas/); await L.until(`${D}.some(k=>k.live&&k.lines[0]?.text.length>1000)`); await L.until(`/WICHTIG|neue Ansicht/.test(document.querySelector('.ml')?.textContent)`); ok('Eine lange Frage startet das Gespräch');
       await team(L, 'dialog-stop', { id: await L.ev(`return ${D}.find(k=>k.live).id`) }); await L.until(`!${D}.some(k=>k.live)&&window.teamUi._T.state.agents.every(a=>['done','idle'].includes(a.state))&&!window.teamUi._T.state.jobs.length`, 25000);
-      const g = await team(L, 'dialog', { to: ID(0), from: 'Clara', text: 'Anderes Thema', turns: 20 }); assert.ok(g.ok, g.error); await team(L, 'send', { to: ID(1), text: 'LANGFRAGE' }); await (async () => { for (let i = 0; i < 150; i++) { if (L.saved().later?.length === 1) return; await sleep(100); } throw new Error('nicht vorgemerkt'); })(); await team(L, 'dialog-stop', { id: g.id }); await L.until(`${D}.some(k=>k.live&&k.names.includes('Jonas'))`, 15000); ok('Ist der Kollege im Gespräch, geht die Frage danach von selbst raus');
-      await team(L, 'dialog-stop', { id: await L.ev(`return ${D}.find(k=>k.live).id`) }); await L.until(`window.teamUi._T.state.agents.every(a=>['done','idle'].includes(a.state))&&!window.teamUi._T.state.jobs.length`, 25000); await team(L, 'send', { to: ID(2), text: 'FALSCHFRAGE' }); await (async () => { for (let i = 0; i < 150; i++) { if (L.saved().log.some((x) => /ging nicht raus: So heißt niemand/.test(x.text))) return; await sleep(100); } throw new Error('keine Meldung'); })(); ok('Geht eine Frage nicht raus, wird das gesagt'); assert.deepEqual(L.errors, []);
+      const g = await team(L, 'dialog', { to: ID(0), from: 'Clara', text: 'Anderes Thema', turns: 20 }); assert.ok(g.ok, g.error); await team(L, 'send', { to: ID(1), text: 'LANGFRAGE' }); const w0 = () => L.inbox().filter((m) => m.sid === ID(0) && /möchte von deiner Erfahrung lernen[^]*WICHTIG/.test(m.text)).length; await (async () => { for (let i = 0; i < 200; i++) { if (w0()) return; await sleep(100); } throw new Error('nicht sofort zugestellt'); })(); assert.ok(await L.ev(`return ${D}.some(k=>k.live&&k.id==='${g.id}')`)); await got(L, (m) => m.sid === ID(1) && /Auskunft von Mia/.test(m.text), 25000); assert.equal(w0(), 1); ok('Auch mitten in einem anderen Gespräch kommt die Frage sofort an und wird beantwortet');
+      await team(L, 'dialog-stop', { id: g.id }); await L.until(`window.teamUi._T.state.agents.every(a=>['done','idle'].includes(a.state))&&!window.teamUi._T.state.jobs.length`, 25000); await team(L, 'send', { to: ID(2), text: 'FALSCHFRAGE' }); await (async () => { for (let i = 0; i < 150; i++) { if (L.saved().log.some((x) => /ging nicht raus: So heißt niemand/.test(x.text))) return; await sleep(100); } throw new Error('keine Meldung'); })(); ok('Geht eine Frage nicht raus, wird das gesagt'); assert.deepEqual(L.errors, []);
     } finally { await L.close(); }
   },
   // Protokoll: ganzer Vorgang vom Auftrag bis zum Ergebnis, durchsuchbar, bleibt nach dem Neustart; und wer spricht, ist deutlich zu sehen

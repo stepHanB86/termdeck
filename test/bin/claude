@@ -179,11 +179,14 @@ def submit():
     global draft
     p = draft; draft = ''
     if not p.strip(): return
-    hist.append('> ' + p.split('\n')[0]); rec('user', p); 
+    hist.append('> ' + p.split('\n')[0])
+    if S['status'] == 'busy' and ('Du arbeitest gerade noch an etwas anderem' in p or 'während deiner laufenden Arbeit' in p): # wie das Original: Beim nächsten Werkzeugschritt steht die Nachricht als Anhang im Protokoll, sonst wird sie danach ein eigener Auftrag
+        open(f'{D}/eingang.log', 'a').write(json.dumps(dict(sid=sid, text=p, mitten=True), ensure_ascii=False) + '\n'); warten.append(p); return
+    rec('user', p); 
     open(f'{D}/eingang.log', 'a').write(json.dumps(dict(sid=sid, text=p), ensure_ascii=False) + '\n')
     if S['status'] == 'busy': return
     status('busy'); plan(p)
-cur = None
+warten = []; cur = None
 def advance():
     global cur, options, dlg, tid_
     now = time.time()
@@ -193,7 +196,12 @@ def advance():
         if cur[0] == 'sub':
             m = json.load(open(cur[3] + '.meta.json')); m['finished'] = True; json.dump(m, open(cur[3] + '.meta.json', 'w')); rec('user', [dict(type='tool_result', tool_use_id=cur[2], content='ok')])
         cur = None
+        while warten and 'ZUSPÄT' not in warten[0]:
+            import re; p = warten.pop(0); open(log, 'a').write(json.dumps(dict(type='attachment', attachment=dict(type='queued_command', prompt=p, commandMode='prompt'), timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z'), sessionId=sid), ensure_ascii=False, separators=(',', ':')) + '\n')
+            an = re.search(r'„ANTWORT AN ([^:]+):“', p)
+            if an and 'STUMM' not in p: steps.insert(0, ('say', f'ANTWORT AN {an.group(1)}:\nGESAGT: Die Zwischenantwort lautet sieben.\n\nEinzelheiten stehen im Plan.\nENDE DER ANTWORT')); steps.insert(1, tool('Read', dict(file_path='/x/weiter.md'), 4))
     if cur or options or dlg or S['status'] != 'busy': return
+    if not steps and warten: p = warten.pop(0); rec('user', p); plan(p) if 'STUMM' not in p else steps.append(('say', 'Nachgereicht: acht.')); return
     if not steps: status('shell' if bg and bg.poll() is None else 'idle'); paint(); return
     s = steps.pop(0); tid = 'toolu_' + uuid.uuid4().hex[:12]
     if s[0] == 'tool': rec('assistant', [dict(type='tool_use', id=tid, name=s[1], input=s[2])]); cur = ('tool', now + s[3], tid, s[4] if len(s) > 4 else 'ok')

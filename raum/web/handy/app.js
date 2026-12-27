@@ -128,7 +128,7 @@
   const sized = CSS.supports('field-sizing', 'content'), grow = (t) => { if (sized) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.32) + 'px'; };
 
   // ---------- Chat ----------
-  const linkify = (h) => h.replace(/(^|[\s(>])(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>'), md = (t) => { try { return linkify(mdToHtml(String(t || ''))); } catch { return `<p>${esc(t)}</p>`; } };
+  const md = (t) => { try { return mdToHtml(String(t || ''), { chat: true }); } catch { return `<p>${esc(t)}</p>`; } };
   let CH = null; const drafts = {};
   function openChat(key) {
     if (key !== 'zentrale' && !A(key)) return toast('Diese Kraft ist nicht mehr im Team.'); if (S.chat === key && CH) return; while (stack.length && stack.at(-1).el.className !== 'chat') { stack.length === 1 ? closeAll() : pop(); } if (CH) { closeAll(); }
@@ -267,7 +267,7 @@
     seg: (d) => { S.log = !!d.k; runs = null; paint(true); }, 'runs-more': () => loadRuns((runs?.n || 20) + 30), tick: async (d) => { const t = S.rest.tasks.find((x) => x.id === d.id); if (t) await act('task-set', { id: d.id, patch: { status: t.status === 'done' ? 'open' : 'done' } }); }, task: (d) => taskSheet(d.id),
     ball, tkx: dropTalk, tk: (d) => TK?.ask?.[+d.i]?.[1](), type: () => { closeAll(); openChat('zentrale'); $('.comp textarea', CH.el).focus(); }, mute: (d, b) => { const off = !store.get('stumm'); store.set('stumm', off ? 1 : null); b.setAttribute('aria-pressed', !off); if (off) { Stimme.stop(); if (TK.mode === 'speak') TK.mode = 'idle'; paintTalk(); } }, none() {},
   };
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) HANDLERS[b.dataset.a]?.(b.dataset, b); });
+  document.addEventListener('click', (e) => { const k = e.target.closest('[data-kopie]'); if (k) return void navigator.clipboard.writeText(k.closest('.kopie').querySelector('div').textContent).then(() => toast('Kopiert'), () => toast('Kopieren hat nicht geklappt. Halte den Text gedrückt.')); const b = e.target.closest('[data-a]'); if (b && !b.disabled) HANDLERS[b.dataset.a]?.(b.dataset, b); });
   document.addEventListener('submit', async (e) => { const id = e.target.dataset?.free; if (!id) return; e.preventDefault(); const t = $('textarea', e.target), v = t.value.trim(); if (!v) return; const b = $('button', e.target); b.disabled = true; const r = await act('karte', { id, text: v }, { what: `Deine Antwort: „${cut(v, 160)}“` }); b.disabled = false; if (!r.error && !r.no) { t.value = ''; t.blur(); } });
   document.addEventListener('input', (e) => { if (e.target.matches?.('.sheet textarea, .card textarea')) grow(e.target); }); document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('.tl')) S.open = d.open ? d.dataset.id : S.open === d.dataset.id ? null : S.open; else if (d.matches?.('.run')) S.run = d.open ? d.dataset.id : S.run === d.dataset.id ? null : S.run; }, true);
 

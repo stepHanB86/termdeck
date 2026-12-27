@@ -2,7 +2,7 @@
 // Gesperrt wird nach Bereich, Person, Datei oder Nennung. Die Sperre gilt für den ganzen Vorgang und wandert mit, wenn jemand etwas daraus weitergibt.
 const fs = require('fs'), path = require('path');
 const norm = (s) => ` ${String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
-const STEUER = /(umsatz|mehrwert|vor|einkommen|gewerbe|körperschaft|lohn|kapitalertrag)steuer|steuer(erklärung|berat|bescheid|nummer|zahlung|schuld|prüfung|satz|pflicht|frei|frage|recht)|finanzamt|datev|kleinunternehmer(regel|status)|(als|zum|zur) kleinunternehmer|kleinunternehmer (wird|werden|bleib|ist|sind)/i;
+const STEUER = /(umsatz|mehrwert|vor|einkommen|gewerbe|körperschaft|lohn|kapitalertrag)steuer|steuer(erklärung|meldung|anmeldung|voranmeldung|berat|bescheid|nummer|zahlung|schuld|prüfung|satz|pflicht|frei|frage|recht)|finanzamt|datev|kleinunternehmer[- ]?(regel|status)|(als|zum|zur) kleinunternehmer|kleinunternehmer (wird|werden|bleib|ist|sind)/i;
 module.exports = function sperre({ file, projects = () => [], outside = () => false, deptsOf = () => [], home = '' }) {
   let R = { zeit: [], aus: null }; const read = () => { try { const x = JSON.parse(fs.readFileSync(file, 'utf8')); R = { zeit: [].concat(x.zeit || []).map(String), aus: Array.isArray(x.aus) ? x.aus.map(String) : null, auto: x.auto !== false, steuern: x.steuern === true }; } catch {} }; read();
   const aus = () => R.aus || ['Privat'], eq = (a, b) => norm(a) === norm(b), full = (p) => path.resolve(String(p).replace(/^~(?=\/|$)/, home));

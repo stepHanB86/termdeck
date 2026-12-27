@@ -163,6 +163,12 @@ const TeamIntent = (() => {
   // Bittet jemand um eine Antwort (und nicht darum, etwas zu tun)? Dann passt „Habe ich gemacht“ nicht
   const tell = (t) => /\?["“”)\s]*$/.test(String(t || '')) || /(?:^|[.!:]\s+)(?:bitte )?(?:gib|sag|nenn|entscheide|wähle?|schreib|antworte|teil|beschreib|such dir|überleg)\b/i.test(String(t || ''));
   const asksLeave = (t) => /(?:^|[.!:,]\s+)(?:(?:und|oder|also),? )?(?:soll|sollen|darf|dürfen|kann|können) (?:ich|wir)\b/i.test(String(t || ''));
+  // Die Auflistung am Ende einer Antwort: Was die Leitung selbst tun muss, mit fertigem Text und Links
+  const NEXT = /^\s*(?:#{1,4}\s+)?[*_]*(?:Das machst du (?:jetzt|als Nächstes)|Das ist für dich zu tun|Für dich zu tun)[*_:\s]*$/i;
+  function next(text) {
+    const l = String(text || '').split('\n'), i = l.findLastIndex((x) => NEXT.test(x)); if (i < 0) return null; const out = []; let code = false; for (const x of l.slice(i + 1)) { if (/^\s*```/.test(x)) code = !code; if (!code && /^(#{1,4}\s|[\s*]*(?:AUFTRAG|(?:RÜCK)?FRAGE) AN )/.test(x)) break; out.push(x); }
+    const body = out.join('\n').trim(), step = body.replace(/```[\s\S]*?(```|$)/g, '').split('\n').map((x) => x.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/:?\s*https?:\/\/\S+/g, '').replace(/(\*\*|__|`)/g, '').trim()).find(Boolean); return step ? { text: `${l[i].trim()}\n\n${body}`, step } : null;
+  }
   // Worum es bei einer Frage geht: der Teil der Nachricht rund um die Frage, samt Tabelle oder Liste davor oder danach. all: gibt es mehr zu lesen?
   function near(ctx, ask, max = 1100) {
     const src = String(ctx || '').trim(), key = norm(ask).slice(0, 70); if (!src || !key) return null; const B = src.split(/\n\s*\n/).map((x) => x.replace(/\s+$/, '')).filter((x) => x.trim()), list = (x) => /^\s*(?:[-*]|\d+[.)]|\|)/m.test(x), W = new Set(norm(ask).split(' ').filter((w) => w.length > 4)), hits = (x) => norm(x).split(' ').filter((w) => W.has(w)).length;
@@ -250,6 +256,6 @@ const TeamIntent = (() => {
   }
   // „Wähl bitte …, dann arbeite ich weiter“: Diese Bitte ist überholt, sobald danach ein neuer Auftrag kommt
   const moot = (t) => /(^|\s)(dann|danach|damit ich|sobald du)\s.*\sweiter|\sweiter(\s|,).*\s(sobald|wenn) du\s/i.test(String(t || ''));
-  return { tell, asksLeave, near, moot, goOn, hint, plea, order, risky, harmless, tied, mend, sound, grant, sendIt, question, settled, reply, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
+  return { tell, asksLeave, near, next, moot, goOn, hint, plea, order, risky, harmless, tied, mend, sound, grant, sendIt, question, settled, reply, always, yesLike, noLike, freeText, unname, parse, findAgent, findDept, deptBy, ALL, isAll, homeBy, deptMiss, deptLabel, deptPath, chain, norm, sentences };
 })();
 if (typeof module !== 'undefined') module.exports = TeamIntent;

@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('deck', {
   cwd: (id) => ipcRenderer.invoke('pty:cwd', id),
   onData: (fn) => ipcRenderer.on('pty:data', (_e, id, data) => fn(id, data)),
   onExit: (fn) => ipcRenderer.on('pty:exit', (_e, id) => fn(id)),
-  clipWrite: (text, type) => ipcRenderer.send('clip:write', text, type),
+  clipWrite: (text, type) => ipcRenderer.invoke('clip:write', text, type),
   clipRead: (type) => ipcRenderer.invoke('clip:read', type),
   clipImage: () => ipcRenderer.invoke('clip:image'),
   pathForFile: (file) => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } },

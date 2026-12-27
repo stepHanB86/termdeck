@@ -3,11 +3,12 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { isProse } = require('./app/markdown.js');
 
 // Text so aufbereiten, dass er sich gut anhört: kein Markdown, keine Pfade und Adressen
 function speakable(t) {
   return String(t || '')
-    .replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`([^`]+)`/g, '$1')
+    .replace(/^[ \t]*```([\w+#-]*)[^\n`]*\n([\s\S]*?)(?:^[ \t]*```|(?![\s\S]))/gm, (m, l, b) => (isProse(l, b) ? '\n\nDen Text dazu siehst du im Chat.\n\n' : ' ')).replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`([^`]+)`/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/https?:\/\/\S+/g, 'ein Link')
     .replace(/(~|\.{0,2})?(\/[\w.@+-]+){2,}\/?/g, (m) => m.split('/').filter(Boolean).pop() || '')
     .replace(/^\s*\|.*$/gm, ' ').replace(/^\s*(#{1,6}|[-*•]|\d+\.)\s+/gm, '').replace(/[*_#>|~✓✔→]/g, ' ')

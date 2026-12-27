@@ -457,6 +457,8 @@ module.exports = function team(deps) {
   const named = (cmd, key) => String(cmd).replace(/ '--name=[^']*'| --name=\S+/g, '').replace(/^(\s*claude)\b/, (m) => m + nameArg(S.people[key]?.name));
   const free = (cmd, key) => { const p = S.people[key]; try { return FREE.apply(cmd, S.settings.free, { dir, strict: !!(p?.mail || p?.phone) }); } catch (e) { console.error('freigaben', e); return cmd; } };
   const topic = (n, p, key) => (n && (n === p.name || S.renames?.some((r) => r.key === key && r.from === n)) ? '' : n);
+  // Sitzungen, die nach einem Neustart einfach wieder aufgehen, lesen ihre vorhandene Datei: Neue feste Regeln kommen dort dazu
+  try { const T = require('./wissen.js').TODO, head = T.split('\n')[0]; for (const n of fs.existsSync(ROLES) ? fs.readdirSync(ROLES) : []) { const f = path.join(ROLES, n); if (n.endsWith('.md') && !fs.readFileSync(f, 'utf8').includes(head)) fs.appendFileSync(f, `\n${T}`); } } catch (e) { console.error('rollen', e); }
   // Rolle und Wissen als feste Anweisung; bei jedem Start frisch geschrieben
   function briefCmd(cmd, key, cwd) {
     const p = S.people[key], d = p?.dept, has = know.relevant(d).length > 0;
@@ -756,6 +758,7 @@ module.exports = function team(deps) {
 
   // Wechsel erkennen: fertig geworden, wartet auf Antwort
   function transition(a, p) {
+    if (a.raw === 'busy' || a.raw === 'shell') midStep(a, p);
     const active = a.raw === 'busy' || a.raw === 'waiting';
     const subsBusy = a.subs.some((s) => s.status === 'working');
     if (a.prev === null) { a.prev = a.raw; a.busySeen = active || !!(p.arrived && a.tail?.result); delete p.arrived; if (a.raw === 'waiting') attention(a, p); return; }
@@ -802,10 +805,11 @@ module.exports = function team(deps) {
   }
   const hash = (x) => require('crypto').createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 16);
   // Eine Antwort, die mit einer Frage endet, wartet auch auf dich, bis du antwortest oder sie weglegst
+  const ctxOf = (r) => { const s = String(r || ''); return s.length > 6000 ? `${s.slice(0, 2000)}\n\n…\n\n${s.slice(-3900)}` : s; }; // Fragen und nächste Schritte stehen am Ende
   function questionOf(a, p) {
     const t = a.tail, at = t?.resultAt || 0; if (isHuman(a) || a.raw !== 'idle' && !a.asleep || !t?.result || at === p.sideAt || at === p.askOff || (t.promptAt || 0) > at || Date.now() - at > 864e5 || inDialog(a.key) || S.jobs.some((j) => j.to === a.key)) return null;
-    if (a.quest?.at !== at) a.quest = { at, ...(I.question(t.result) || {}) }; if (a.quest.text) return { at, text: a.quest.text, ask: a.quest.ask, yes: a.quest.yes, ctx: String(t.result || '').slice(0, 6000) };
-    return p.need?.at === at && p.need.text ? { at, text: p.need.text, need: true, ctx: String(t.result || '').slice(0, 6000) } : null;
+    if (a.quest?.at !== at) a.quest = { at, ...(I.question(t.result) || {}), nx: I.next(t.result)?.step }; if (a.quest.text) return { at, text: a.quest.text, ask: a.quest.ask, yes: a.quest.yes, ctx: ctxOf(t.result) }; if (a.quest.nx) return { at, text: clip(a.quest.nx, 300), need: true, ctx: ctxOf(t.result) };
+    return p.need?.at === at && p.need.text ? { at, text: p.need.text, need: true, ctx: ctxOf(t.result) } : null;
   }
   // Hat jemand etwas gefragt und du hast erst einmal etwas anderes geschrieben? Dann bleibt die Frage offen, bis du sie beantwortest oder weglegst
   const wordsOf = (t) => new Set(I.norm(t).split(' ').filter((w) => w.length > 4)), alike = (a, b) => { const x = wordsOf(a), y = wordsOf(b); return [...x].filter((w) => y.has(w)).length; };
@@ -869,15 +873,15 @@ module.exports = function team(deps) {
           if (!q.keep) { const r = await overdue(p.name, key, { ...q, near: viewQ(p, key, q).near, seen: m.seen }); if (r.fail) { sortAt = Date.now() + 5 * 60000; return; }
             if (r.mark > (m.seen || 0)) { m.seen = r.mark; save(); }
             if (r.done) { const h = here(); if (!h) continue; if (h === 'live') p.askOff = q.at; else p.openQs = p.openQs.filter((x) => x !== h); const { late, ...o } = q; p.goneQs = [{ ...o, why: r.why, gone: Date.now() }, ...(p.goneQs || []).filter((x) => x.at !== q.at)].slice(0, 5); save(); publish(true); continue; } }
-          if (!q.yes && !(q.need && (!I.tell(q.text) || I.question(q.text)?.yes)) && !m.opts) { const o = await offer(a, p, q); if (!o) { sortAt = Date.now() + 5 * 60000; return; } if (p.qs?.[q.at]) { p.qs[q.at].opts = o; save(); publish(true); } }
+          if (!q.yes && !(q.need && (I.next(q.ctx) || !I.tell(q.text) || I.question(q.text)?.yes)) && !m.opts) { const o = await offer(a, p, q); if (!o) { sortAt = Date.now() + 5 * 60000; return; } if (p.qs?.[q.at]) { p.qs[q.at].opts = o; save(); publish(true); } }
         }
       }
     } finally { sorting = false; sortAt = Math.max(sortAt, Date.now() + SORT); }
   }
   // So geht eine Frage an die Oberfläche: mit dem Teil der Nachricht, um den es geht, und mit Antworten, die zur Frage passen
   function viewQ(p, key, q) {
-    if (!q) return null; const ctx = q.ctx || S.reports.filter((r) => r.key === key && Math.abs(r.t - q.at) < 90000).sort((x, y) => Math.abs(x.t - q.at) - Math.abs(y.t - q.at))[0]?.result || book.after(q.at - 90000).filter((x) => x.kind === 'fertig' && x.from === key && x.t < q.at + 90000).sort((x, y) => Math.abs(x.t - q.at) - Math.abs(y.t - q.at))[0]?.text || '', w = q.need ? I.question(q.text) : null, ask = q.ask || w?.ask || q.text, n = I.near(ctx, ask);
-    return { at: q.at, text: q.text, ask, yes: !!(q.yes || w?.yes), need: q.need && !I.tell(q.text) || undefined, late: q.late || undefined, opts: optsOf(p, q), near: n?.text || '', all: n?.all ? ctx.slice(0, 6000) : '' };
+    if (!q) return null; const ctx = q.ctx || S.reports.filter((r) => r.key === key && Math.abs(r.t - q.at) < 90000).sort((x, y) => Math.abs(x.t - q.at) - Math.abs(y.t - q.at))[0]?.result || book.after(q.at - 90000).filter((x) => x.kind === 'fertig' && x.from === key && x.t < q.at + 90000).sort((x, y) => Math.abs(x.t - q.at) - Math.abs(y.t - q.at))[0]?.text || '', w = q.need ? I.question(q.text) : null, ask = q.ask || w?.ask || q.text, nx = q.need && I.next(ctx), n = nx ? { text: nx.text.split('\n').slice(1).join('\n').trim(), all: true } : I.near(ctx, ask);
+    return { at: q.at, text: q.text, ask, yes: !!(q.yes || w?.yes), need: q.need && (nx || !I.tell(q.text)) ? true : undefined, steps: nx ? true : undefined, late: q.late || undefined, opts: optsOf(p, q), near: n?.text || '', all: n?.all ? ctx.slice(0, 6000) : '' };
   }
   const SORT = +process.env.TERMDECK_SORT || 4000, optsOf = (p, q) => p.qs?.[q.at]?.opts || [];
   // Dasselbe für liegengebliebene Vorschläge der Zentrale
@@ -886,7 +890,8 @@ module.exports = function team(deps) {
   const byAddr = (x) => { const m = /(\d+)\.sock/.exec(String(x || '')); return (m && [...agents.values()].find((y) => String(y.pid) === m[1])) || null; };
   // Nach jedem Ergebnis: Braucht der Agent noch etwas, ohne ausdrücklich zu fragen? Das kleine Sprachmodell sieht nach, sonst gelten feste Wendungen
   async function lookNeed(a, p) {
-    const t = a.tail, at = t?.resultAt || 0, res = String(t?.result || ''); if (!at || p.need?.at === at || isHuman(a)) return; p.need = { at }; if (!res || I.question(res) || !I.hint(res)) return;
+    const t = a.tail, at = t?.resultAt || 0, res = String(t?.result || ''); if (!at || p.need?.at === at || isHuman(a)) return; p.need = { at }; if (!res || I.question(res)) return;
+    if (I.next(res) || !I.hint(res)) return; // Eine fertige Auflistung wird direkt gelesen
     const say = I.plea(res); if (say) { p.need.text = clip(say, 400); publish(true); }
     const out = String(await Promise.resolve(brief({ need: true, name: p.name, prompt: clip(t.prompt, 1200), result: res.slice(-4000) })).catch(() => null) || '').trim(); if (p.need?.at !== at || !out) return;
     p.need.text = /^\W*NICHTS\b/i.test(out) ? '' : clip(out.replace(/^["„“\s]+|["“”\s]+$/g, ''), 400); save(); publish(true);
@@ -925,7 +930,8 @@ module.exports = function team(deps) {
     const a = agents.get(to), w = whoIs(agents.get(from)?.name || from), qn = safeText(text).trim().slice(0, 4000); if (!a) return { error: 'Diese Person ist gerade nicht im Dienst.' }; if (a.kind === 'prog') return { error: `${a.name} kann keine Gespräche führen.` }; if (isHuman(a)) return { error: `${a.name} ist ein Mensch. Schick lieber einen Auftrag.` };
     if (!w) return { error: `„${clip(from, 40)}“ gibt es im Team nicht.` }; if (!qn) return { error: 'Was soll gefragt werden?' };
     const l = w.list.filter((x) => x.key !== to && knows(x) && !(w.dept && isHuman(x))).sort((x, y) => (y.tail?.lastAt || 0) - (x.tail?.lastAt || 0)).slice(0, 3); if (!l.length) return { error: w.dept ? `In ${w.name} ist niemand, den ${a.name} fragen könnte.` : `${w.name} kann dazu nichts sagen.` };
-    if (l.length === 1 && canDialog(l[0])) return dialog({ to, from: l[0].key, text: qn, goal, own: rounds > 0 });
+    if (inDialog(to)) return { error: `${a.name} führt gerade schon ein Gespräch mit ${nameOf(other(inDialog(to), to))}.` };
+    if (l.length === 1 && canDialog(l[0]) && !inDialog(l[0].key)) return dialog({ to, from: l[0].key, text: qn, goal, own: rounds > 0 });
     S.talks = S.talks.filter((x) => x.to !== to || x.kind === 'dialog'); const k = { id: uid(), kind: 'consult', to, srcs: [], q: qn, goal: safeText(goal).trim().slice(0, 4000), stage: 'gather', rounds, at: Date.now() }; S.talks.push(k);
     for (const x of l) { const j = addJob({ to: x.key, by: to, pass: true, talk: k.id, text: `${a.name}${fromOf(home(a.dept))} möchte von deiner Erfahrung lernen und fragt: „${qn}“\n\nAntworte ${a.name} direkt und kollegial: was sich in deiner Arbeit bewährt hat, was man vermeiden sollte und wo es steht. In deinen Unterlagen nachsehen ist in Ordnung, ändere aber nichts. Weißt du es nicht, sag das. ${PRIVATE}${OUTSIDE(to)}\n\n${SAYRULE(a.name)}` }); if (!j.error) { k.srcs.push({ key: x.key, job: j.id }); book.add({ kind: 'fragt', from: to, to: x.key, say: gist(qn), text: qn, thread: k.id, fresh: !rounds }); } }
     if (!k.srcs.length) { S.talks = S.talks.filter((x) => x !== k); return { error: `${w.name} ist gerade nicht zu erreichen.` }; }
@@ -1075,7 +1081,7 @@ module.exports = function team(deps) {
     for (const u of [...(S.unsent || [])]) {
       if (!S.unsent.includes(u) || Date.now() - u.at < RESCUE) continue; const a = agents.get(u.key), to = agents.get(u.to), all = S.unsent.filter((y) => y.key === u.key && y.to === u.to), done = () => { S.unsent = S.unsent.filter((y) => !all.includes(y)); save(); publish(true); }, name = nameOf(u.to);
       if (!a || !to) { if (Date.now() - u.at > 6e4) { done(); if (a) lost(a, name, 'Diese Person ist nicht mehr im Team.'); } continue; }
-      if (inDialog(a.key) || inDialog(to.key) || S.talks.some((k) => k.kind === 'consult' && k.to === a.key && k.stage === 'gather')) { if (Date.now() - u.at > 72e5) { done(); lost(a, name, `${name} war zwei Stunden lang nicht frei.`); } continue; }
+      if (inDialog(a.key) || S.talks.some((k) => k.kind === 'consult' && k.to === a.key && k.stage === 'gather')) { if (Date.now() - u.at > 72e5) { done(); lost(a, name, `${name} war zwei Stunden lang nicht frei.`); } continue; }
       const text = all.map((y) => y.text).join('\n\n'); done();
       if ((S.rescued || []).filter((y) => y.key === a.key && y.to === to.key && Date.now() - y.at < 36e5).length > 6) { lost(a, name, 'Es gingen in einer Stunde schon viele Nachrichten hin und her.'); continue; }
       if (outside(a.key) && !wished(a, name)) { hold({ kind: 'ask', key: a.key, to: name, name, text, goal: '', rounds: 1 }); continue; }
@@ -1169,31 +1175,54 @@ module.exports = function team(deps) {
   function lost(a, name, why) { log('error', `Die Frage von ${a.name} an ${name} ging nicht raus: ${why}`, a.key); broadcast('team:event', { kind: 'stuck', key: a.key, name: a.name, dept: a.dept, text: `Die Frage an ${name} ging nicht raus. ${why}` }); }
   function askLater() {
     for (const x of S.later || []) {
-      const a = agents.get(x.key), w = whoIs(agents.get(x.to)?.name || x.to); if (a && w && Date.now() - x.at < 2 * 36e5 && [a, ...w.list].some((y) => inDialog(y.key))) continue;
+      const a = agents.get(x.key), w = whoIs(agents.get(x.to)?.name || x.to); if (a && w && Date.now() - x.at < 2 * 36e5 && inDialog(a.key)) continue;
       S.later = S.later.filter((y) => y !== x); if (!a) continue; const r = Date.now() - x.at >= 2 * 36e5 ? { error: `${x.name} war zwei Stunden lang nicht frei.` } : consult({ to: x.key, from: x.to, text: x.text, goal: x.goal, rounds: x.rounds }); if (r.error) lost(a, x.name, r.error); save(); publish(true);
     }
   }
+  // Wer schuldet gerade wem eine Antwort? o trägt, wann die Nachricht ankam und ob das mitten in der Arbeit war (mid)
+  const due = (key, id) => S.talks.filter((k) => !id || k.id === id).flatMap((k) => (k.kind === 'dialog' ? (k.turn === key && k.sentAt ? [{ k, o: k, to: other(k, key) }] : []) : k.kind === 'consult' ? (k.stage === 'gather' ? k.srcs.filter((y) => y.key === key && y.text === undefined && y.sentAt).map((o) => ({ k, o, to: k.to })) : []) : k.from === key && k.stage === 'wait' && k.sentAt ? [{ k, o: k, to: k.to }] : []));
+  const midway = (a, o) => !!o.mid && (a.tail?.promptAt || 0) < o.sentAt; // Wurde daraus ein eigener Auftrag, gilt das normale Ergebnis
+  const REPLY = /^[ \t>*„"]*ANTWORT AN ([^:\n]{2,40}):[ \t*]*\n?([\s\S]*?)(?:\n[ \t>*„"]*ENDE DER ANTWORT[ \t.*“"]*(?=\n|$)|$(?![\s\S]))/im, bare = (t) => { const m = REPLY.exec(t); return m && !t.slice(0, m.index).trim() ? m[2].trim() || t : t; };
+  function answerOf(d, a, p, res) {
+    const { k, o } = d; if (k.kind === 'dialog') return heard(k, a, res);
+    if (k.kind === 'consult') { const r = split(res); o.text = r.text.slice(0, 12000); book.add({ kind: 'antwortet', from: a.key, to: k.to, say: r.say, text: r.text, thread: k.id }); log('talk', `${p.name} antwortet ${S.people[k.to]?.name || ''}: ${clip(r.say, 140)}`, a.key); say(a.key, r.say, k.to); return gathered(k); }
+    const b = agents.get(k.to), s = split(res); k.stage = 'work'; k.at = Date.now(); book.add({ kind: 'antwortet', from: a.key, to: k.to, say: s.say, text: s.text, thread: k.id }); log('talk', `${p.name} antwortet ${b?.name || ''}: ${clip(s.say, 140)}`, a.key); say(a.key, s.say, k.to);
+    const r = addJob({ to: k.to, text: `Antwort von ${p.name}: ${outside(a.key) ? G.frame(`Antwort von ${p.name}`, s.text.slice(0, 15000)) : s.text.slice(0, 16000)}\n\nIst noch etwas Wesentliches offen, frag ruhig noch einmal nach (nur eine Zeile „FRAGE AN ${p.name}: …“). Sonst mach damit jetzt die übergebene Arbeit.`, talk: k.id, pass: true }); if (r.error) { S.talks = S.talks.filter((x) => x !== k); log('error', r.error, k.to); }
+  }
+  // Zwischennachrichten einer arbeitenden Kraft: Ihre Antwort geht sofort weiter, ihr eigener Auftrag läuft davon unberührt
+  function midStep(a, p) {
+    const t = a.tail; if (!t || a.kind !== 'claude') return;
+    for (const d of due(a.key)) {
+      if (!d.o.mid) continue;
+      if (!midway(a, d.o)) { // Die Nachricht kam im letzten Moment und wurde ein eigener Auftrag: Der Bericht davor zählt trotzdem
+        d.o.mid = false; const e = t.events.findLast((x) => x.k === 'text' && x.t <= t.promptAt), q = e && t.events.findLast((x) => x.k === 'prompt' && x.t < d.o.sentAt); if (!e || !q || e.t < q.t || e.t <= (p.reportedAt || 0) || REPLY.test(e.full)) continue;
+        const now = a.tail; a.tail = Object.assign(Object.create(Object.getPrototypeOf(now)), now, { result: e.full, resultAt: e.t, prompt: q.full || q.text, promptAt: q.t }); d.o.mid = 'spät'; const at = d.o.sentAt; d.o.sentAt = Infinity; try { finished(a, p); } finally { a.tail = now; d.o.mid = false; d.o.sentAt = at; } continue;
+      }
+      for (const e of t.events) { if (e.k !== 'text' || e.t < d.o.sentAt) continue; const m = REPLY.exec(e.full || ''); if (!m || !m[2].trim() || I.norm(m[1]).split(' ')[0] !== I.norm(nameOf(d.to)).split(' ')[0]) continue; answerOf(d, a, p, m[2].trim()); save(); publish(true); break; }
+    }
+  }
+  // Fertig, ohne die Zwischenfrage beantwortet zu haben: Sie geht noch einmal allein raus, statt den ganzen Bericht als Antwort auszugeben
+  function midLeft(a) {
+    for (const d of due(a.key)) { if (!d.o.mid || !midway(a, d.o) || !d.o.again) continue; const seen = a.tail.events.some((x) => x.k === 'prompt' && x.t >= d.o.sentAt); if (!seen && Date.now() - d.o.sentAt < 20000) continue; const r = addJob(d.o.again); Object.assign(d.o, { mid: false, again: undefined, sentAt: 0 }); if (!r.error) d.o.job = r.id; else log('error', r.error, a.key); }
+  }
   function talkStep(a, p) {
-    const at = a.tail?.resultAt || 0, res = String(a.tail?.result || '').trim();
-    { const g = S.talks.find((k) => k.kind === 'dialog' && k.turn === a.key && k.sentAt && at >= k.sentAt); if (g) { p.sideAt = at; heard(g, a, res); return true; } }
-    for (const k of S.talks) if (k.kind === 'consult' && k.stage === 'gather') { const x = (!isHuman(a) || a.itemTalk === k.id) && k.srcs.find((y) => y.key === a.key && y.text === undefined && y.sentAt && at >= y.sentAt); if (x) { const r = split(res); x.text = r.text.slice(0, 12000); p.sideAt = at; book.add({ kind: 'antwortet', from: a.key, to: k.to, say: r.say, text: r.text, thread: k.id }); log('talk', `${p.name} antwortet ${S.people[k.to]?.name || ''}: ${clip(r.say, 140)}`, a.key); say(a.key, r.say, k.to); gathered(k); return true; } }
+    const at = a.tail?.resultAt || 0, res = bare(String(a.tail?.result || '').trim()), open_ = (o) => !midway(a, o);
+    { const g = S.talks.find((k) => k.kind === 'dialog' && k.turn === a.key && k.sentAt && at >= k.sentAt && open_(k)); if (g) { p.sideAt = at; heard(g, a, res); return true; } }
+    for (const k of S.talks) if (k.kind === 'consult' && k.stage === 'gather') { const x = (!isHuman(a) || a.itemTalk === k.id) && k.srcs.find((y) => y.key === a.key && y.text === undefined && y.sentAt && at >= y.sentAt && open_(y)); if (x) { p.sideAt = at; answerOf({ k, o: x }, a, p, res); return true; } }
     const mine = S.talks.find((k) => k.kind === 'consult' && k.to === a.key && k.stage === 'work'), want = !isHuman(a) && ASK.exec(res), open = S.talks.some((k) => !k.kind && k.to === a.key && k.stage === 'work');
     if (want && !open && whoIs(want[1].trim().replace(/\*/g, ''))) { const n = mine ? mine.rounds + 1 : (p.asked || 0) + 1, w = whoIs(want[1].trim().replace(/\*/g, '')), q = want[2].replace(/\s+/g, ' ').trim();
       // Wer Texte von außen liest, fragt andere nur, wenn die Leitung das selbst so gesagt hat oder jetzt Ja sagt
       if (n <= 3 && outside(a.key) && !wished(a, w.name) && !(mine && mine.srcs.some((x) => w.list.some((y) => y.key === x.key)))) { p.asked = n; if (mine) S.talks = S.talks.filter((k) => k !== mine); p.sideAt = at; return hold({ kind: 'ask', key: a.key, to: want[1].trim().replace(/\*/g, ''), name: w.name, text: q, goal: mine?.goal || '', rounds: n }); }
       const r = n > 3 ? { error: 'Es waren schon drei Rückfragen in Folge.' } : consult({ to: a.key, from: want[1].trim().replace(/\*/g, ''), text: q, goal: mine?.goal, rounds: n });
       // Ist jemand gerade in einem anderen Gespräch, geht die Frage danach von selbst raus. Verloren geht keine, und nichts scheitert unbemerkt
-      const busy = r.error && n <= 3 && [a, ...w.list].some((x) => inDialog(x.key)); if (busy) { S.later = [...(S.later || []).filter((x) => x.key !== a.key), { key: a.key, to: w.list.length === 1 && !w.dept ? w.list[0].key : w.name, name: w.name, text: q, goal: mine?.goal || '', rounds: n, at: Date.now() }]; log('talk', `${a.name} fragt ${w.name}, sobald beide frei sind: ${clip(q, 140)}`, a.key); }
+      const busy = r.error && n <= 3 && inDialog(a.key); if (busy) { S.later = [...(S.later || []).filter((x) => x.key !== a.key), { key: a.key, to: w.list.length === 1 && !w.dept ? w.list[0].key : w.name, name: w.name, text: q, goal: mine?.goal || '', rounds: n, at: Date.now() }]; log('talk', `${a.name} fragt ${w.name}, sobald beide frei sind: ${clip(q, 140)}`, a.key); }
       else if (r.error) lost(a, w.name, r.error);
       if (!r.error || busy) { p.asked = n; if (mine) S.talks = S.talks.filter((k) => k !== mine); p.sideAt = at; return true; } }
     if (want && !open && !whoIs(want[1].trim().replace(/\*/g, ''))) lost(a, clip(want[1].trim().replace(/\*/g, ''), 40), 'So heißt niemand im Team.');
     if (mine) { S.talks = S.talks.filter((k) => k !== mine); return false; }
-    const asked = S.talks.find((k) => k.from === a.key && k.stage === 'wait' && k.sentAt && at >= k.sentAt);
+    const asked = S.talks.find((k) => k.from === a.key && k.stage === 'wait' && k.sentAt && at >= k.sentAt && open_(k));
     if (asked) {
-      const b = agents.get(asked.to); p.sideAt = at; asked.stage = 'work'; asked.at = Date.now();
-      const s = split(res); book.add({ kind: 'antwortet', from: a.key, to: asked.to, say: s.say, text: s.text, thread: asked.id }); log('talk', `${p.name} antwortet ${b?.name || ''}: ${clip(s.say, 140)}`, a.key); say(a.key, s.say, asked.to);
-      const r = addJob({ to: asked.to, text: `Antwort von ${p.name}: ${outside(a.key) ? G.frame(`Antwort von ${p.name}`, s.text.slice(0, 15000)) : s.text.slice(0, 16000)}\n\nIst noch etwas Wesentliches offen, frag ruhig noch einmal nach (nur eine Zeile „FRAGE AN ${p.name}: …“). Sonst mach damit jetzt die übergebene Arbeit.`, talk: asked.id, pass: true }); if (r.error) { S.talks = S.talks.filter((k) => k !== asked); log('error', r.error, asked.to); }
-      return true;
+      p.sideAt = at; answerOf({ k: asked, o: asked }, a, p, res); return true;
     }
     const k = S.talks.find((x) => !x.kind && x.to === a.key && x.stage === 'work'); if (!k) return false;
     const q = ASK.exec(res)?.[2]?.replace(/\s+/g, ' ').trim(), f = agents.get(k.from);
@@ -1234,6 +1263,7 @@ module.exports = function team(deps) {
     log('sent', `${a.name} gibt an ${to.name}: ${clip(m[2], 120)}`, to.key);
   }
   function finished(a, p, only) {
+    midStep(a, p); midLeft(a);
     p.fin = (p.fin || 0) + 1; p.finishedAt = Date.now(); setTimeout(() => { try { mem.learn(a); } catch (e) { console.error('merken', e); } }, 0); // nach dem Eintrag ins Buch
     const stopped = !!a.tail?.interrupted; p.stopped = stopped;
     if (stopped) { delete p.mandate; S.later = (S.later || []).filter((x) => x.key !== a.key); S.holds = S.holds.filter((h) => h.key !== a.key); { const k = lastAsk(a.key, isHuman(a)); if (k) answered(k, '', k.desk ? `Angehalten: „${clip(k.q, 90)}“.` : 'Wurde angehalten, bevor die Antwort da war.', k.desk); } for (const k of S.talks) if (k.kind === 'consult' && k.to !== a.key) for (const x of k.srcs) if (x.key === a.key && x.text === undefined && x.sentAt) x.text = ''; { const g = inDialog(a.key); if (g) endDialog(g, `${p.name} wurde angehalten.`, true); } S.talks = S.talks.filter((k) => k.from !== a.key && k.to !== a.key); log('stop', `${p.name} wurde angehalten`, a.key); flows.stopped(a.key, isHuman(a) ? a.itemFlow || '' : undefined); return save(); }
@@ -1282,6 +1312,9 @@ module.exports = function team(deps) {
     save(); setTimeout(runJobs, 0);
     return { ok: true, id: job.id, waiting: wait };
   }
+  // Nachrichten im Team warten nicht, bis die Kollegin fertig ist: Claude Code nimmt sie mitten in der Arbeit an. Nur wenn jemand beteiligt ist, der Texte
+  // von außen liest, bleibt es bei der Reihenfolge, damit kein fremder Text in einen laufenden Auftrag der Leitung gerät
+  const atOnce = (j, to) => { if (to.kind !== 'claude' || j.flow || j.phone || to.asleep) return false; const k = j.talk && S.talks.find((x) => x.id === j.talk); return !!(j.from || j.by || j.pass || k) && ![j.from, j.by, k?.to, k?.from, ...(k?.srcs || []).map((x) => x.key), j.to].some((x) => x && outside(x)); };
   function jobBlocked(j) { // Grund, warum noch nicht zugestellt werden kann (oder null)
     const to = agents.get(j.to), p = S.people[j.to];
     if (!to || (!to.ptyId && !to.asleep && !isHuman(to) && to.kind !== 'claude')) return `${p?.name || 'Empfänger'} ist nicht im Dienst`;
@@ -1295,7 +1328,7 @@ module.exports = function team(deps) {
     if (to.asleep) { const r = wake(to); return r.error || `${to.name} wacht gerade auf`; }
     if (to.raw === 'waiting') return `${to.name} wartet erst auf deine Antwort`;
     if (to.raw === 'idle' && needShield(to)) { const r = shut_.get(to.key); r.wait ||= Date.now(); if (Date.now() - r.wait < 120000) return `${to.name} startet kurz neu, damit das Postfach lesbar ist`; } // danach lieber zustellen und das Problem melden
-    if (j.when === 'idle' && to.raw === 'busy' && !j.force) return `sobald ${to.name} frei ist`;
+    if (j.when === 'idle' && to.raw === 'busy' && !j.force && !atOnce(j, to)) return `sobald ${to.name} frei ist`;
     if (j.when === 'idle' && to.raw === 'idle' && to.busySeen && !j.force && !to.subs?.some((x) => x.status === 'working')) return `sobald ${to.name} frei ist`; // erst das Ergebnis zuordnen, sonst bekommt der alte Auftrag die Antwort des neuen
     return null;
   }
@@ -1307,10 +1340,10 @@ module.exports = function team(deps) {
       if (why) { if (j.note !== why) { j.note = why; dirty = true; } continue; }
       if (busyJobs.has(j.to) || Date.now() - (cool.get(j.to) || 0) < 4000) continue;
       if (j.flow || j.from || j.by || j.talk) mute.set(j.to, Date.now());
-      busyJobs.add(j.to); j.status = 'sending'; j.note = ''; dirty = true; { const a = agents.get(j.to); if (a) a.expect = Date.now(); }
-      { const k = j.talk && S.talks.find((x) => x.id === j.talk); if (k && (k.kind === 'dialog' ? k.turn === j.to : k.stage === 'wait' && k.from === j.to)) k.sentAt = Date.now(); const x = k?.kind === 'consult' && k.srcs.find((y) => y.key === j.to); if (x && k.stage === 'gather' || k?.kind === 'dialog') { if (x) x.sentAt = Date.now(); const f = agents.get(j.to), fp = S.people[j.to], w = f && work(f, fp); if (w?.text) { fp.result = w.text.slice(0, 20000); fp.reportedAt = w.at; } }
+      busyJobs.add(j.to); j.status = 'sending'; j.note = ''; dirty = true; { const a = agents.get(j.to); if (a) a.expect = Date.now(); } const mid = agents.get(j.to)?.raw === 'busy' && atOnce(j, agents.get(j.to)); j.mid = mid || undefined;
+      { const k = j.talk && S.talks.find((x) => x.id === j.talk); if (k && (k.kind === 'dialog' ? k.turn === j.to : k.stage === 'wait' && k.from === j.to)) k.sentAt = Date.now(); const o = (k && due(j.to, k.id)[0]?.o) || (k?.kind === 'consult' && k.stage === 'gather' ? k.srcs.find((y) => y.key === j.to) : null); if (o) { o.mid = !!mid; o.again = mid ? { to: j.to, by: j.by, pass: j.pass, back: j.back, talk: j.talk, text: j.text } : undefined; if (mid) j.reply = nameOf(k.kind === 'dialog' ? other(k, j.to) : k.to); } const x = k?.kind === 'consult' && k.srcs.find((y) => y.key === j.to); if (x && k.stage === 'gather' || k?.kind === 'dialog') { if (x) x.sentAt = Date.now(); const f = agents.get(j.to), fp = S.people[j.to], w = f && work(f, fp); if (w?.text) { fp.result = w.text.slice(0, 20000); fp.reportedAt = w.at; } }
         const q = S.asks.find((y) => y.job === j.id); if (q) { q.sentAt = Date.now(); const f = agents.get(j.to), fp = S.people[j.to], w = f && work(f, fp); if (w?.text) { fp.result = w.text.slice(0, 20000); fp.reportedAt = w.at; } } } // ab hier zählt eine Antwort
-      const given = j.from ? work(agents.get(j.from), S.people[j.from]).text.trim() : ''; if (S.people[j.to]) { const p = S.people[j.to]; if (j.back && leading(j.to)) p.lead = true; else delete p.lead; if (j.auto || j.by || j.talk || j.from || j.pass) p.auto = flatOf(j.from ? `Übergabe von ${S.people[j.from]?.name}` : j.text).slice(0, 48); else delete p.auto; }
+      const given = j.from ? work(agents.get(j.from), S.people[j.from]).text.trim() : ''; if (S.people[j.to] && !mid) { const p = S.people[j.to]; if (j.back && leading(j.to)) p.lead = true; else delete p.lead; if (j.auto || j.by || j.talk || j.from || j.pass) p.auto = flatOf(j.from ? `Übergabe von ${S.people[j.from]?.name}` : j.text).slice(0, 48); else delete p.auto; }
       deliver(j).catch((e) => ({ error: String(e.message || e) })).then((r) => {
         busyJobs.delete(j.to); cool.set(j.to, Date.now());
         const to = S.people[j.to];
@@ -1330,10 +1363,11 @@ module.exports = function team(deps) {
     }
   }
   function compose(j) {
-    if (!j.from) return { text: j.text, material: j.material || '' };
+    const zu = !j.mid ? '' : j.reply ? `\n\nDu arbeitest gerade noch an etwas anderem. Lass ${j.reply} nicht warten: Antworte sofort in einer eigenen Zwischennachricht, bevor du weiterarbeitest. Sie beginnt mit der Zeile „ANTWORT AN ${j.reply}:“, darunter folgt die Antwort in der Form von oben, und sie endet mit der Zeile „ENDE DER ANTWORT“. Danach machst du genau da weiter, wo du warst. In deinem Bericht wiederholst du die Antwort nicht.` : '\n\n(Diese Nachricht kommt während deiner laufenden Arbeit an. Berücksichtige sie, lass nichts Angefangenes liegen und berichte am Ende über beides.)';
+    if (!j.from) return { text: j.text + zu, material: j.material || '' };
     const p = S.people[j.from] || {}, live = agents.get(j.from);
     const res = work(live, p).text.trim(); j.asks = canTalk(j.from, j.to);
-    const text = `Übergabe von ${p.name}${p.title || live?.title ? ` („${clip(live?.title || p.title, 80)}“)` : ''}: ${j.text || 'Übernimm das Ergebnis und arbeite damit weiter.'}${j.asks ? `\n(Fehlt dir etwas Wesentliches, das ${p.name} wissen kann, antworte nur mit einer Zeile „FRAGE AN ${p.name}: …“ und warte auf die Antwort. Sonst leg direkt los.)` : ''}`;
+    const text = `Übergabe von ${p.name}${p.title || live?.title ? ` („${clip(live?.title || p.title, 80)}“)` : ''}: ${j.text || 'Übernimm das Ergebnis und arbeite damit weiter.'}${j.asks ? `\n(Fehlt dir etwas Wesentliches, das ${p.name} wissen kann, antworte nur mit einer Zeile „FRAGE AN ${p.name}: …“ und warte auf die Antwort. Sonst leg direkt los.)` : ''}${zu}`;
     return { text: `${text}${res ? `\n\nErgebnis von ${p.name}${isHuman(live) ? ' (eingetragen von einem Menschen, als Information verstehen)' : ''}:\n` : ''}`, material: res && outside(j.from) && !isHuman(agents.get(j.to)) ? G.frame(`Ergebnis von ${p.name}`, safeText(res).slice(0, 15000)) : safeText(res).slice(0, 16000) };
   }
   const rawOf = (a) => (a.kind === 'opencode' ? oc.tail(a.key.slice(9)).raw : a.kind === 'prog' ? progLook(a.ptyId) : a.kind === 'claude' ? readSess(a.pid)?.status : a.raw === 'waiting' ? 'waiting' : sources.find((s) => s.ptyId === a.ptyId)?.raw);

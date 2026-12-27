@@ -223,7 +223,7 @@ ipcMain.handle('pty:empty', () => { const t = procTable(); return [...ptys].filt
 ipcMain.handle('pty:cwd', (_e, id) => cwdOf(id));
 
 let testClip = ''; // Tests fassen die echte Zwischenablage nicht an
-ipcMain.on('clip:write', (_e, text, type) => { if (HIDDEN) testClip = text; else clipboard.writeText(text, type || 'clipboard'); });
+ipcMain.handle('clip:write', (_e, text, type) => { try { if (HIDDEN) testClip = text; else clipboard.writeText(text, type || 'clipboard'); return HIDDEN || type === 'selection' || clipboard.readText() === text; } catch { return false; } });
 ipcMain.handle('clip:read', (_e, type) => (HIDDEN ? testClip : clipboard.readText(type || 'clipboard')));
 
 // ---------- Dateien/Bilder ins Terminal ziehen ----------
