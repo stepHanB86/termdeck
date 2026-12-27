@@ -22,3 +22,4 @@ EOD
 gtk-update-icon-cache -q -t "$ICONS" 2>/dev/null || true
 update-desktop-database -q ~/.local/share/applications 2>/dev/null || true
 echo "Installiert: termdeck erscheint jetzt im App-Menü (ggf. 'termdeck' suchen)."
+echo "Beim ersten Start wählst du dein Team und gibst jeder Abteilung einen Ordner für ihre Projekte (README, „Before you start“)."

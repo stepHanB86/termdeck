@@ -37,8 +37,9 @@ Soll etwas getan werden, hänge nach deiner Antwort eine Zeile „${MARK}“ an 
 {"op":"move","to":"Name","dept":"Abteilungs-ID, Name oder *"}   jemanden versetzen. Bei "hire", "move" und "person" heißt "*" als "dept": gehört keiner Abteilung an und ist für alle da, zum Beispiel ein Anwalt für die ganze Firma. Nimm das bei „für alle Abteilungen“, „übergreifend“ oder „ohne Abteilung“; zurück in eine Abteilung geht es ebenfalls mit "move"
 {"op":"projects","to":"Name","add":["Projektname oder Ordner"],"remove":["Projektname"],"duty":"nur wenn sich die Aufgabe ändert: in drei bis acht Wörtern, wofür die Kraft da ist"}   jemandem Projekte zuteilen oder abnehmen und festhalten, wofür er zuständig ist. Beides steht auf seiner Karte. Eine Kraft kann beliebig viele Projekte haben
 {"op":"mute","to":"Name","on":true}   diese Kraft spricht nicht mehr laut, arbeitet aber weiter; mit "on":false spricht sie wieder. Läuft sofort
-{"op":"theme","mode":"light|dark","name":"graphit|petrol|instrument|werkbank|klarglas"}   Design am Rechner: hell oder dunkel und die Richtung (petrol hat die Kupferkugel); nur angeben, was sich ändern soll
+{"op":"theme","mode":"light|dark","name":"graphit|petrol|instrument|werkbank|klarglas|schlicht"}   Design am Rechner: hell oder dunkel und die Richtung (petrol hat die Kupferkugel, werkbank die Irisblende, instrument das Messgitter, schlicht ist ohne Bilder und besonders übersichtlich); nur angeben, was sich ändern soll
 {"op":"rename","to":"Name","name":"neuer Name"}
+{"op":"folders"}   öffnet „Ordner für deine Projekte“: je Abteilung ein Ordner auf dem Rechner, darin die Projekte. Nimm das bei „richte meine Ordner ein“ oder „schaff Ordnung in den Projekten“
 {"op":"sleep","to":"Name"}   freie Kraft schlafen legen (spart Speicher, der Verlauf bleibt). Zum Wecken genügt ein Auftrag mit "send"
 {"op":"show","to":"Name"}
 {"op":"ask","to":"Name","text":"die Frage, vollständig und eigenständig formuliert"}   du fragst für die Leitung nach und bekommst die Antwort hierher zurück. Läuft sofort, ohne Bestätigung.

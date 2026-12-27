@@ -9,15 +9,17 @@ function toHex([L, C, H]) { const a = C * Math.cos(H * Math.PI / 180), b = C * M
 
 // Farbpaare immer [hell, dunkel]. grund: Verlauf der Fläche von oben nach unten, metall: Material der Kugel, streif: Randlicht darauf
 const LIST = [
-  { id: 'graphit', name: 'Graphit', note: 'neutral und ruhig', grund: [['#caced5', '#caced5', '#caced5'], ['#1a1d22', '#1a1d22', '#1a1d22']], karte: ['#dfe2e7', '#262a31'], dim: ['#414954', '#a9b0bb'], metall: [[0.93, 0.81, 0.63], [0.60, 0.62, 0.66]], kugel: ['#99a2b1', '#6d7686'] },
-  { id: 'petrol', name: 'Petrol', note: 'mit Kupferkugel', ton: [150, 205], satt: [0.008, 0.019], auf: 0.018, ab: 0, grund: [['#dfe1da', '#dadcd5', '#cdd1cb'], ['#2c3c40', '#223033', '#182427']], karte: ['#e8e9e3', '#2c3b3e'], dim: ['#33403f', '#b4c0c0'], metall: [[0.86, 0.52, 0.33], [0.80, 0.47, 0.30]], streif: 0.12, kugel: ['#c17a50', '#b8693f'] },
-  { id: 'instrument', name: 'Instrument', note: 'kühl und präzise', ton: [250, 250], satt: [0.004, 0.004], auf: 0.004, ab: 0.008, grund: [['#dfe2e6', '#d3d7dc', '#c6cad0'], ['#30343a', '#25282d', '#1c1e22']], karte: ['#e2e5e9', '#2c2f35'], feld: '#c5cbd4', dim: ['#3a3f47', '#adb1b8'], metall: [[0.80, 0.82, 0.86], [0.66, 0.67, 0.70]], kugel: ['#a9adb5', '#868a92'] },
-  { id: 'werkbank', name: 'Werkbank', note: 'warm, dunkler Stahl', ton: [82, 70], satt: [0.013, 0.010], auf: 0.012, ab: 0.006, grund: [['#e2dcd0', '#d9d3c7', '#cbc4b6'], ['#3a342d', '#2d2924', '#231f1b']], karte: ['#e6e1d7', '#37322c'], dim: ['#3f3a31', '#bab3a8'], metall: [[0.50, 0.52, 0.56], [0.42, 0.45, 0.50]], kugel: ['#747b87', '#59616e'] },
-  { id: 'klarglas', name: 'Klarglas', note: 'blau und leicht', ton: [262, 268], satt: [0.012, 0.026], auf: 0.02, ab: 0, grund: [['#e3e7f2', '#d3d9e8', '#c1c8da'], ['#3a4468', '#252c43', '#1a1f31']], karte: ['#e9edf7', '#2e3650'], feld: '#c9d1e6', glas: ['#ffffff80', '#ffffff14'], dim: ['#363d52', '#bcc3d8'], metall: [[0.88, 0.90, 0.96], [0.74, 0.77, 0.84]], kugel: ['#b3bbd0', '#8e97b0'] },
+  { id: 'graphit', form: 'kreisel', name: 'Graphit', note: 'neutral und ruhig', grund: [['#caced5', '#caced5', '#caced5'], ['#1a1d22', '#1a1d22', '#1a1d22']], karte: ['#dfe2e7', '#262a31'], dim: ['#414954', '#a9b0bb'], metall: [[0.93, 0.81, 0.63], [0.60, 0.62, 0.66]], kugel: ['#99a2b1', '#6d7686'] },
+  { id: 'petrol', form: 'kupfer', name: 'Petrol', note: 'mit Kupferkugel', ton: [150, 205], satt: [0.008, 0.019], auf: 0.018, ab: 0, grund: [['#dfe1da', '#dadcd5', '#cdd1cb'], ['#2c3c40', '#223033', '#182427']], karte: ['#e8e9e3', '#2c3b3e'], dim: ['#33403f', '#b4c0c0'], metall: [[0.80, 0.40, 0.27], [0.76, 0.36, 0.24]], streif: 0.12, kugel: ['#b5623f', '#a95532'] },
+  { id: 'instrument', form: 'gitter', name: 'Instrument', note: 'kühl und präzise', ton: [250, 250], satt: [0.004, 0.004], auf: 0.004, ab: 0.008, grund: [['#dfe2e6', '#d3d7dc', '#c6cad0'], ['#30343a', '#25282d', '#1c1e22']], karte: ['#e2e5e9', '#2c2f35'], feld: '#c5cbd4', dim: ['#3a3f47', '#adb1b8'], metall: [[0.80, 0.82, 0.86], [0.66, 0.67, 0.70]], kugel: ['#a9adb5', '#868a92'] },
+  { id: 'werkbank', form: 'iris', name: 'Werkbank', note: 'warm, dunkler Stahl', ton: [82, 70], satt: [0.013, 0.010], auf: 0.012, ab: 0.006, grund: [['#e2dcd0', '#d9d3c7', '#cbc4b6'], ['#3a342d', '#2d2924', '#231f1b']], karte: ['#e6e1d7', '#37322c'], dim: ['#3f3a31', '#bab3a8'], metall: [[0.50, 0.52, 0.56], [0.42, 0.45, 0.50]], kugel: ['#747b87', '#59616e'] },
+  { id: 'klarglas', form: 'glas', name: 'Klarglas', note: 'blau und leicht', ton: [262, 268], satt: [0.012, 0.026], auf: 0.02, ab: 0, grund: [['#e3e7f2', '#d3d9e8', '#c1c8da'], ['#3a4468', '#252c43', '#1a1f31']], karte: ['#e9edf7', '#2e3650'], feld: '#c9d1e6', glas: ['#ffffff80', '#ffffff14'], dim: ['#363d52', '#bcc3d8'], metall: [[0.88, 0.90, 0.96], [0.74, 0.77, 0.84]], kugel: ['#b3bbd0', '#8e97b0'] },
+  { id: 'schlicht', form: 'schlicht', name: 'Schlicht', note: 'nur das Nötigste, ohne Bilder', ton: [260, 260], satt: [0.002, 0.003], auf: 0, ab: 0, flach: true, grund: [['#fbfbfc', '#fbfbfc', '#fbfbfc'], ['#121315', '#121315', '#121315']], karte: ['#ffffff', '#1a1b1e'], feld: '#eceef1', dim: ['#4a4f58', '#adb2bb'], metall: [[0.9, 0.9, 0.9], [0.6, 0.6, 0.6]], kugel: ['#ffffff', '#1c1d20'] },
 ];
 const get = (id) => LIST.find((t) => t.id === id) || LIST[0];
 function tint(t, hex) {
   const x = hex.toLowerCase(), alpha = x.slice(7); if (!t.ton) return hex; const [L, C] = toLch(x.slice(0, 7)); if (C > 0.03 || L > 0.985 || L < 0.12) return hex;
+  if (t.flach) return toHex([L > 0.74 && L < 0.93 ? 1 - (1 - L) * 0.42 : L < 0.36 ? L * 0.84 : L, Math.min(C, 0.004), 260]) + alpha; // Schlicht: Hell fast weiß, Dunkel fast schwarz
   const n = L < 0.55 ? 1 : 0, l = L + (n && L > 0.2 && L < 0.42 ? t.auf : 0) - (n && L <= 0.2 ? t.ab : 0); return toHex([l, Math.max(t.id === 'instrument' ? C * 0.35 : 0, t.satt[n] * (L > 0.88 ? 0.45 : 1)), t.ton[n]]) + alpha;
 }
 const ld = ([a, b]) => `light-dark(${a}, ${b})`;
@@ -37,28 +39,29 @@ ${TT} .tools button:not([data-a*=stop], [data-a*=halt]), ${TT} .nd-h i, ${TT} .o
 ${both(' .tm-side')} { border-left: 1px solid light-dark(#0000001a, #ffffff12); }
 `;
   if (t.id === 'petrol') c += `${both(' .tm-side')} { background: light-dark(#d2d6d0, #1f2b2e); }\n`;
-  if (t.id === 'werkbank') c += `${both(' .tm-stage')} { background: ${GRAIN}, linear-gradient(104deg, light-dark(#efe5d2, #403830) 0, ${g(1)} 42%, ${g(2)} 100%); } ${TT} .card, ${TT} .need { border-radius: 14px; }\n`;
-  if (t.id === 'instrument') c += `${TT} .card, ${TT} .need { border-radius: 9px; } ${TT} .card { box-shadow: inset 0 1px 0 light-dark(#fff, #ffffff26), 0 0 0 .5px light-dark(#0003, #0008); }
+  if (t.id === 'werkbank') c += `${both(' .tm-stage')} { background: ${GRAIN}, linear-gradient(104deg, light-dark(#efe5d2, #403830) 0, ${g(1)} 42%, ${g(2)} 100%); } \n`;
+  if (t.id === 'instrument') c += `${TT} .card { box-shadow: inset 0 1px 0 light-dark(#fff, #ffffff26), 0 0 0 .5px light-dark(#0003, #0008); }
 ${T} .tm-orb { position: relative; } ${T} .tm-orb::before, ${T} .tm-orb::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(light-dark(#14181eb0, #eceef2a8) 0 .32deg, transparent .32deg 3deg); -webkit-mask: radial-gradient(closest-side, transparent 95.5%, #000 96%); } ${T} .tm-orb::before { background: repeating-conic-gradient(light-dark(#14181e, #eceef2) 0 .6deg, transparent .6deg 30deg); -webkit-mask: radial-gradient(closest-side, transparent 92%, #000 92.5%); }
 ${T} .orb-st { margin-bottom: 22px; } body.light ${T} .tm-side { background: #cbd0d7; }\n`; // die Skala steht 9 Pixel über, der Text braucht Abstand dazu
   if (t.id === 'klarglas') c += `${both('')} { background: radial-gradient(900px 620px at 18% 8%, light-dark(#cfd8f2, #3c4a7c) 0, transparent 70%), radial-gradient(1000px 700px at 88% 92%, light-dark(#cdd3ec, #333c69) 0, transparent 70%), ${g(2)}; }
-${both(' .tm-stage')} { background: ${GRAIN}; } ${T} .tm-side.tm-side { background: light-dark(#ffffff66, #ffffff0d); } ${TT} .card, ${TT} .need { border-radius: 18px; } ${TT} .card { border-color: light-dark(#ffffffb0, #ffffff1f); }
+${both(' .tm-stage')} { background: ${GRAIN}; } ${T} .tm-side.tm-side { background: light-dark(#ffffff66, #ffffff0d); } ${TT} .card { border-color: light-dark(#ffffffb0, #ffffff1f); }
 body.light.team-mode #bar#bar { background: #b9c3dc; } body.light ${T} .cmd-row { background: #dfe5f4f7; }\n`;
+  if (t.flach) c = c.replaceAll(GRAIN + ', ', '');
   return c;
 }
-const done = new Map();
+const FORMEN = () => fs.readFileSync(path.join(__dirname, 'app', 'formen.css'), 'utf8'), done = new Map();
 // Die Stilvorlagen des Rechners, umgefärbt. Es gibt sie nur einmal: Jede Änderung an app/*.css gilt sofort für alle Designs
 function css(id) {
-  const t = get(id); if (!t.ton) return []; if (!done.has(id)) done.set(id, [...['style', 'team', 'ui', 'start', 'phone', 'social', 'social-bild', 'chronik'].map((f) => fs.readFileSync(path.join(__dirname, 'app', f + '.css'), 'utf8').replace(/#(?:[0-9a-f]{8}|[0-9a-f]{6})\b/gi, (m) => tint(t, m))), extra(t)]); return done.get(id);
+  const t = get(id); if (!t.ton) return []; if (!done.has(id)) done.set(id, [...['style', 'team', 'ui', 'start', 'phone', 'social', 'social-bild', 'chronik'].map((f) => fs.readFileSync(path.join(__dirname, 'app', f + '.css'), 'utf8').replace(/#(?:[0-9a-f]{8}|[0-9a-f]{6})\b/gi, (m) => tint(t, m))), extra(t), FORMEN()]); return done.get(id);
 }
-const list = () => LIST.map(({ id, name, note, grund, karte, dim, metall, streif, kugel }) => ({ id, name, note, grund, karte, dim, metall, streif, kugel }));
+const list = () => LIST.map(({ id, form, name, note, grund, karte, dim, metall, streif, kugel }) => ({ id, form, name, note, grund, karte, dim, metall, streif, kugel }));
 
 // ---------- Handy ----------
 const BASE = { btn: ['#eceef1', '#373b43'], press: ['#d3d7dd', '#444952'], well: ['#bbc0c8', '#15171b'], full: ['#20252d', '#e6e8ec'], ink: ['#12151a', '#f3f5f7'] };
 function phoneVars(t) { const v = Object.fromEntries(Object.entries(BASE).map(([k, p]) => [k, p.map((x, i) => (!i && k === 'well' && t.feld) || tint(t, x))])), g = t.grund; return { bg: [g[0][2], g[1][2]], oben: t.ton ? [g[0][1], g[1][1]] : [g[0][2], g[1][2]], panel: t.karte, ...v, dim: t.dim, m: t.kugel }; }
 const phone = () => ({
   'themen.css': `/* Aus themen.js erzeugt, nicht von Hand ändern */\n${LIST.map((t) => `${t.ton ? '' : ':root, '}[data-thema=${t.id}] { ${Object.entries(phoneVars(t)).map(([k, p]) => `--${k}: ${ld(p)};`).join(' ')} }`).join('\n')}\n`,
-  'themen.js': `// Aus themen.js erzeugt, nicht von Hand ändern\nwindow.THEMEN = ${JSON.stringify(LIST.map((t) => ({ id: t.id, name: t.name, note: t.note, oben: phoneVars(t).oben, metall: t.metall, streif: t.streif })))};\n`,
+  'themen.js': `// Aus themen.js erzeugt, nicht von Hand ändern\nwindow.THEMEN = ${JSON.stringify(LIST.map((t) => ({ id: t.id, form: t.form, name: t.name, note: t.note, oben: phoneVars(t).oben, metall: t.metall, streif: t.streif })))};\n`,
 });
 module.exports = { list, css, tint, phone, phoneVars, LIST };
 if (require.main === module) for (const [f, t] of Object.entries(phone())) fs.writeFileSync(path.join(__dirname, 'raum', 'web', 'handy', f), t);

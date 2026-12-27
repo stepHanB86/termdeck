@@ -145,7 +145,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **First start on a new computer:** Claude Code asks for its setup and once per folder whether it may work there. termdeck shows that question under **Für dich**; after you confirm it, waiting agents start by themselves and get their tasks. **Nicht jetzt** lets the agent sleep on; the next task asks again. The phone app shows the question, but you confirm it on the computer.
 - **No sound?** If Fish Audio rejects the key or the free limit is reached, the chat says so and offers the next step.
 - **Mute one agent or everybody:** while an agent speaks, a button with its name sits next to **Alle stumm** at the top, on its card and on its terminal. It stops at once; the others keep talking. The crossed-out speaker brings the voice back. Also by voice (“Mia stumm”, “Mia wieder laut”).
-- **Five designs, each dark and light:** Graphit, Petrol (with a copper sphere), Instrument, Werkbank and Klarglas. Choose under **Design** at the top left of the team view or by voice (“use the petrol design”, “switch to light”); terminals stay dark. All colors come from `themen.js`; after changing it, run `node themen.js` to update the phone app.
+- **Six designs, each dark and light, each with its own sphere, data lines and card shape:** Graphit (gyroscope), Petrol (copper), Instrument (measuring grid), Werkbank (iris shutter), Klarglas (glass) and Schlicht (no pictures, no sphere, just the essentials). Choose under **Design** at the top left of the team view or by voice (“use the petrol design”, “switch to light”); terminals stay dark. All colors come from `themen.js`; after changing it, run `node themen.js` to update the phone app.
 - **Readable chat:** steps are summed up in plain words (“Read 3 files and ran a command”), code blocks are folded and paths become file names. *Technical details* in the chat's menu brings everything back.
 - **Folders you have not trusted yet** never block an agent: it starts without them and the chat offers a button. You confirm in Claude Code itself, once.
 - **The Zentrale works by itself:** ask for a drawing, a PDF, a file or anything else a coding agent can do. It starts right away in its own Claude Code session (folder `Zentrale`) and reports back. Permission prompts of Claude Code still come to you.
@@ -473,6 +473,29 @@ On the next start, the tiles come back as they were, and each Claude session con
 - Optional: [Claude Code](https://docs.claude.com/en/docs/claude-code) and/or [Codex CLI](https://github.com/openai/codex)
   for the agent features
 
+## Before you start: folders
+
+termdeck works best when your computer is tidy: **one folder per area of your life or business, and inside it one folder per project.**
+Agents then find their work, and you can assign a project to someone with one click. An example:
+
+```
+~/Projekte/
+├── Privat/            one folder per department
+│   ├── Steuer/        one folder per project
+│   └── Unterlagen/    everything without a project
+├── Firma/
+│   ├── Webseite/
+│   └── Angebote/
+└── Videos/
+    └── Kanal/
+```
+
+You don't have to prepare this by hand. On the first start, after you picked your team, termdeck asks **where things should live**: it
+suggests a main folder and one folder per department, shows folders with projects it already found in your home directory, and creates
+only what is missing. It never moves, renames or deletes anything. Do you already keep your work in several folders? Assign each one to
+a department there. Later you find the same window under **Projekte → Ordner einrichten**, or say “richte meine Ordner ein”.
+Agents know the folder of their department and put new projects there.
+
 ## Installation
 
 ```bash
@@ -503,6 +526,10 @@ cd termdeck
 The script builds the app for your Mac, puts it into *Applications* and starts it. It needs Apple's command line tools
 (macOS offers to install them) and downloads Node.js into the project folder if you don't have it. To update later, quit
 TermDeck and run `git pull && ./install-mac.sh`. Your settings and your team are kept.
+
+To update **while TermDeck is running**, for example by one of its agents, use `git pull && ./install-mac.sh --warten`: it builds the new
+version and swaps it in as soon as you quit TermDeck (⌘Q), then opens it again. An agent can also do the whole setup for you: ask it to
+follow [docs/einrichten.md](docs/einrichten.md).
 
 To build disk images for other Macs instead:
 

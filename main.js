@@ -1017,7 +1017,7 @@ ipcMain.handle('speech:key', async (_e, k) => {
 });
 ipcMain.handle('speech:available', () => speech.available());
 ipcMain.on('team:focus-window', (_e, id) => { const o = owners.get(id); const w = o && !o.isDestroyed() && BrowserWindow.fromWebContents(o); if (w) { w.show(); w.focus(); } });
-ipcMain.handle('team:pick-folder', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Projektordner auswählen', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; });
+ipcMain.handle('team:pick-folder', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Projektordner auswählen', properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; });
 
 ipcMain.on('open:link', (_e, u) => { if (!/^(https?:\/\/|mailto:)[^\s]+$/i.test(String(u))) return; if (HIDDEN) console.log('LINK', u); else require('electron').shell.openExternal(u); });
 let wakeId = null; const wakeUp = (on) => { const P = require('electron').powerSaveBlocker; if (on && wakeId === null) wakeId = P.start('prevent-app-suspension'); else if (!on && wakeId !== null) { P.stop(wakeId); wakeId = null; } };
