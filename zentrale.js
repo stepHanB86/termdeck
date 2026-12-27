@@ -67,6 +67,7 @@ Sagt die Leitung „mal einen gelben Kreis“, „erstelle mir ein PDF“, „su
 {"op":"wa-read","to":"nur wenn es um eine bestimmte Person oder Gruppe geht"}   WhatsApp-Nachrichten vorlesen; ohne "to" alle neuen. Läuft sofort
 {"op":"wa-show","to":"nur wenn ein bestimmter Chat gemeint ist"}   WhatsApp auf dem Bildschirm zeigen. Läuft sofort
 {"op":"social-show","to":"home | videos | talk | future | setup"}   den Bereich Social zeigen: Überblick, Videos zur Freigabe, Kommentare, Prognose, Kanäle. Läuft sofort. Zahlen dazu stehen im Stand; veröffentlichen, freigeben und Kommentare beantworten kann nur die Leitung dort selbst, dafür gibt es keinen Schritt
+{"op":"chronik-show","to":"tag | entschieden | wissen","day":"JJJJ-MM-TT, nur wenn ein bestimmter Tag gemeint ist","q":"nur wenn nach etwas gesucht wird"}   die Chronik zeigen: Tagesbericht, Entscheidungen, Wissen des Teams. Läuft sofort. Was in den letzten Tagen geschah und was gilt, steht im Stand; beantworte Fragen dazu daraus und nenne Tag und Projekt
 {"op":"call-result","to":"nur wenn ein bestimmter Kontakt gemeint ist"}   Ergebnis des letzten Gesprächs nennen und das Protokoll zeigen. Läuft sofort
 {"op":"room-new","title":"Name des Raums, am besten Projekt und Kunde"}   neuen gemeinsamen Raum anlegen (Chat, Aufgaben, Dateien, Meeting) und den Einladungslink bereitlegen
 {"op":"room-show","to":"Raum oder Person darin"}   Raum zeigen. Läuft sofort
@@ -173,6 +174,12 @@ Keine Fragen, keine Pfade, keine Dateinamen, kein Markdown, nichts erfinden, nic
     });
   }
 
+  // Ein einzelner Lauf ohne Werkzeuge, für das Tagesprotokoll
+  function tell({ sys, text, model: m = 'sonnet', ms = 240000, think = true }) {
+    const bin = which('claude'); if (!bin) return Promise.resolve(null); const env = { ...process.env }; for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k]; if (!think) env.MAX_THINKING_TOKENS = '0';
+    return new Promise((resolve) => { let out = ''; const p = spawn(bin, ['-p', '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--model', m, '--effort', 'low', '--system-prompt', sys], { cwd: dir, env, stdio: ['pipe', 'pipe', 'ignore'] }), tm = setTimeout(() => { resolve(null); try { p.kill(); } catch {} }, ms); p.stdout.setEncoding('utf8'); p.stdout.on('data', (d) => { out += d; }); p.stdin.on('error', () => {}); p.on('error', () => { clearTimeout(tm); resolve(null); }); p.on('close', (c) => { clearTimeout(tm); let j = null; try { j = JSON.parse(out); } catch {} const u = j?.usage || {}; resolve(c === 0 && j && !j.is_error ? { text: String(j.result || '').trim(), use: { in: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), out: u.output_tokens || 0, usd: j.total_cost_usd || 0 } } : null); }); p.stdin.end(text); });
+  }
+
   // Anhänge: Bilder und PDF als Inhalt, Textdateien im Wortlaut, alles andere nur mit Pfad
   function attach(files) {
     const blocks = [], notes = [];
@@ -219,5 +226,5 @@ Keine Fragen, keine Pfade, keine Dateinamen, kein Markdown, nichts erfinden, nic
       p.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: att.blocks.length ? [...att.blocks, { type: 'text', text: content }] : content } }) + '\n');
     });
   }
-  return { ask, brief, stop, warm: (me) => { if (!foreign()) start(me); }, cancel: () => { if (turn) { const t = turn; stop(); t.end({ error: 'abgebrochen' }); } }, history: () => history.slice(-30), clear: () => { history = []; saveHist(); stop(); }, _parse: { visible, steps } };
+  return { ask, brief, tell, stop, warm: (me) => { if (!foreign()) start(me); }, cancel: () => { if (turn) { const t = turn; stop(); t.end({ error: 'abgebrochen' }); } }, history: () => history.slice(-30), clear: () => { history = []; saveHist(); stop(); }, _parse: { visible, steps } };
 };

@@ -1,5 +1,5 @@
 // termdeck – liest Sitzungsprotokolle (Claude Code, Codex) fortlaufend und macht daraus verständliche Aktivität
-const { peer } = require('./mandat.js');
+const { peer } = require('./mandat.js'), { parse: merk } = require('./merk.js');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -39,7 +39,7 @@ function describeTool(name, i = {}) {
 
 // Von Claude Code erzeugte Zusätze aus einem Auftragstext entfernen
 function cleanPrompt(t) {
-  t = String(t || '').replace(/\n*\[Firmenwissen\]\n[\s\S]*?\[Ende Firmenwissen\]/g, '').replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').replace(/<\/?pasted_content[^>]*>/g, '');
+  t = String(t || '').replace(/\n*\[(Firmenwissen|Neues im Teamwissen)\]\n[\s\S]*?\[Ende (Firmenwissen|Teamwissen)\]/g, '').replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').replace(/<\/?pasted_content[^>]*>/g, '');
   const cmd = /<command-name>([^<]*)<\/command-name>/.exec(t);
   if (cmd) return `${cmd[1]} ${(/<command-args>([^<]*)/.exec(t) || [])[1] || ''}`.trim();
   t = t.trim();
@@ -73,7 +73,7 @@ class Tail {
     this.first = 0; this.old = []; this.show = 120; this.reset();
   }
   reset() {
-    Object.assign(this, { events: [], nTool: 0, open: new Map(), todos: [], todoSeq: 0, prompt: '', promptAt: 0, result: '', resultAt: 0, model: null, ctx: 0, cwd: null, title: null, lastAt: 0, peerAt: 0, peers: [], interrupted: false, thinking: false, msgId: null, handback: false, alarmAt: 0, orders: [], fault: null });
+    Object.assign(this, { events: [], nTool: 0, open: new Map(), todos: [], todoSeq: 0, prompt: '', promptAt: 0, result: '', resultAt: 0, model: null, ctx: 0, cwd: null, title: null, lastAt: 0, peerAt: 0, peers: [], files: [], notes: [], interrupted: false, thinking: false, msgId: null, handback: false, alarmAt: 0, orders: [], fault: null });
   }
   // Die letzten Aufträge im Wortlaut; re = womit der Agent zuletzt aufgehört hat, damit ein bloßes „Ja“ verständlich bleibt
   order(text, t) { this.orders.push({ t, text: text.slice(0, 4000), re: this.result.slice(-900) }); if (this.orders.length > 12) this.orders.shift(); }
@@ -145,7 +145,7 @@ class Tail {
       const p = cleanPrompt(raw);
       if (!p) { if (/<task-notification>/.test(raw)) this.push({ t, k: 'note', icon: 'team', text: 'Rückmeldung aus dem Hintergrund' }); return; }
       if (d.isSidechain && this.prompt) return; // bei Unteragenten zählt nur der erste Auftrag
-      this.order(p, t); Object.assign(this, { prompt: p.slice(0, 12000), promptAt: t, interrupted: false, thinking: true }); this.peers = this.peers.filter((x) => x.t > t);
+      this.order(p, t); Object.assign(this, { prompt: p.slice(0, 12000), promptAt: t, interrupted: false, thinking: true }); this.peers = this.peers.filter((x) => x.t > t); this.files = []; this.notes = [];
       this.push({ t, k: 'prompt', icon: 'user', text: clip(p, 400), full: p.slice(0, 3000) });
       if (this.todos.length && this.todos.every((x) => x.status === 'completed')) this.todos = [];
       return;
@@ -160,13 +160,14 @@ class Tail {
     for (const x of c) {
       if (x.type === 'thinking') this.thinking = true;
       else if (x.type === 'text' && x.text.trim()) {
-        this.thinking = false;
+        this.thinking = false; { const mk = merk(x.text); if (mk.notes.length) { x.text = mk.text; for (const y of mk.notes) if (this.notes.length < 40) this.notes.push({ ...y, t }); if (!x.text.trim()) { this.resultAt = t; continue; } } } // Merkzeilen gehen ins Teamwissen, nicht in den Chat
         this.result = m.id && m.id === this.msgId ? `${this.result}\n${x.text}` : x.text; this.msgId = m.id; this.resultAt = t;
         this.push({ t, k: 'text', icon: 'say', text: clip(x.text.replace(/[*#`]/g, ''), 400), full: x.text.slice(0, 6000) });
       } else if (x.type === 'tool_use') {
         this.thinking = false;
         const [icon, text] = describeTool(x.name, x.input);
         const e = { t, k: 'tool', icon, text, tool: x.name, diff: diffText(x.input || {}) };
+        if (this.files.length < 3000) { if (x.input?.file_path) this.files.push({ t, f: String(x.input.file_path), ...(x.name === 'Read' ? { r: 1 } : {}) }); else if (x.name === 'Bash') this.files.push({ t, c: String(x.input?.command || '').slice(0, 1500), w: d.cwd || this.cwd || '' }); } // für die Chronik: welche Stellen, welcher Bereich
         if (x.name === 'Bash') e.detail = String(x.input?.command || '').slice(0, 1500);
         else if (x.name === 'AskUserQuestion') e.questions = (x.input?.questions || []).slice(0, 4).map((q) => ({ q: q.question, options: (q.options || []).map((o) => ({ label: o.label, d: o.description })), multi: !!q.multiSelect }));
         else if (x.input?.file_path) e.detail = String(x.input.file_path).replace(HOME, '~');
@@ -205,7 +206,7 @@ class Tail {
     }
     if (pl.type === 'custom_tool_call_output' || pl.type === 'function_call_output') { this.open.delete(pl.call_id); return; }
     if (pl.type !== 'item_completed') return;
-    const txt = (it.content || []).map((x) => x.text || '').join('\n').replace(/\n*\[Firmenwissen\]\n[\s\S]*?\[Ende Firmenwissen\]/g, '').trim(), file = (p) => decodeURIComponent(String(p || '').replace(/^file:\/\//, ''));
+    const txt = (it.content || []).map((x) => x.text || '').join('\n').replace(/\n*\[(Firmenwissen|Neues im Teamwissen)\]\n[\s\S]*?\[Ende (Firmenwissen|Teamwissen)\]/g, '').trim(), file = (p) => decodeURIComponent(String(p || '').replace(/^file:\/\//, ''));
     const bad = /^(failed|declined)$/.test(it.status || ''), tool = (icon, text, more) => this.push({ t, k: 'tool', icon, text, done: !bad, err: bad, ...more });
     if (it.type === 'UserMessage' && txt) { this.order(txt, t); Object.assign(this, { prompt: txt.slice(0, 12000), promptAt: t, interrupted: false }); this.push({ t, k: 'prompt', icon: 'user', text: clip(txt, 400), full: txt.slice(0, 3000) }); if (this.todos.every((x) => x.status === 'completed')) this.todos = []; }
     else if (it.type === 'AgentMessage' && txt) { this.result = txt; this.resultAt = t; this.push({ t, k: 'text', icon: 'say', text: clip(txt.replace(/[*#`]/g, ''), 400), full: txt.slice(0, 6000) }); }

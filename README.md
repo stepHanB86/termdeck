@@ -283,6 +283,22 @@ My video/
   Texte.json                             optional: titel, beschreibung, kurztext, schlagworte
 ```
 
+### Chronicle: what happened, what was decided, what the team knows
+
+**Chronik** in the top bar is the memory of your team. It fills itself; you only read, search and confirm.
+
+- **Tage:** one readable report per day. An overview, what is still open, a timeline per project, then the text for each project with every decision and its reason. Each paragraph names time, people, files and commits, and opens the stored messages behind it. Save it as PDF.
+- **Entschieden:** every decision with its reason, who made it and when. Replaced decisions stay readable.
+- **Wissen:** facts your agents found out. They add them at the end of an answer (`WISSEN: …`, `ENTSCHIEDEN: … | WEIL: …`, `VERALTET [id]: …`), TermDeck files them by project with name, time and source. Every agent gets the short version for its projects with its instructions and searches the rest before looking something up again. What you confirmed can only be changed by you; differing versions show up in *Für dich*.
+
+The report is written in three steps by small separate calls: a note per finished task, one section per project from its notes, the overview from the sections. Sentences without a source are dropped. Passwords and keys are removed before anything is stored. Under *Was gespeichert wird* you choose per project or folder: everything, result only, or nothing. Agents with a mailbox or phone, WhatsApp and calls are always result only. You can delete single tasks or whole days, and turn off the automatic report.
+
+Tax questions of the company can be reduced to the word "Steuerfrage" even when they come up in another project (same page, off by default).
+
+Messages are kept for 180 days (calls 30), one file per day. Reports, decisions and knowledge stay until you delete them.
+
+**Backup:** TermDeck keeps an encrypted copy (AES-256-GCM) of the chronicle, knowledge and messages, refreshed at most every six hours, one state per day, 30 days back. After each run everything is read back and compared. Deleted entries disappear from the backup after 30 days at the latest. *Was gespeichert wird* shows the last state, unpacks any day into a new folder (never over the original) and shows the key to write down. The copy lives on the same computer, so it protects against accidental deletion, not against a broken disk. To survive that, copy the folder elsewhere and keep the key outside this computer: without it no copy can be opened.
+
 ### Agents giving work to each other
 
 Ask an agent to give a colleague a task and it ends its answer with a line `AUFTRAG AN Name: the task`. TermDeck delivers it and wakes the colleague if asleep. Agents can also message each other directly. If that fails because the colleague is asleep, TermDeck notices, wakes them, delivers the message and brings the answer back. Every such conversation can be read in full: open an agent's *Kollegen* tab, *Verlauf → Gespräche*, or *Ganzes Gespräch* on any message. This only works out of an order you gave yourself, goes one step at most, and is not available to agents that read mail or messages from outside. Claude sessions carry the agent's name, so the list of sessions shows people instead of topics.
@@ -551,6 +567,7 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
   state of your team (titles, short reports, tasks, folders) is sent to Claude. If you never use it, nothing is sent.
 - **Tasks and knowledge go to the provider of the model you hire.** For Codex that is OpenAI, for OpenCode the provider you
   choose. The free `opencode/…` models run on the internet, too. Only local models keep everything on your machine.
+- **The daily report of the Chronik** sends excerpts of the day (tasks, results, without blocked areas) to Claude with your own login. You can turn it off; the chronicle itself is only stored on your machine.
 - **Fish Audio**, if set up, receives the texts that are read aloud. Without a key, speech output stays local.
 - Codex limits come from local files only. They show the state of your **last Codex activity**, and the details
   popover says how old they are.
@@ -580,6 +597,9 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 | Email settings for sending minutes | `~/.config/termdeck/mail.json` (password encrypted) |
 | Team: departments, names, tasks, reports, conversation | `~/.config/termdeck/team/` |
 | Social: channels, videos, comments (access keys encrypted) | `~/.config/termdeck/social/` |
+| Messages, one file per day | `~/.config/termdeck/team/nachrichten/` |
+| Chronicle, daily reports, rules | `~/.config/termdeck/team/chronik/` |
+| Encrypted backup of chronicle, knowledge, messages | `~/.local/share/termdeck/sicherung/` |
 | Knowledge (one readable file per department) | `~/.config/termdeck/team/wissen/` |
 | Speech output (Piper and voice) | `~/.local/share/termdeck/piper` |
 | Fish Audio voices | included in `assets/stimmen`, your own in `~/.local/share/termdeck/stimmen` |
@@ -614,6 +634,9 @@ muster.js          departments and agents for the first start and as templates
 agents.js          start and resume commands per provider
 opencode.js        OpenCode connection (local models and other providers)
 wissen.js          company and department knowledge
+verlauf.js         messages between you and your agents, one file per day
+gedaechtnis.js     chronicle and team knowledge: chronik.js, bericht.js, notizen.js, sperre.js, geheim.js, merk.js, rueckblick.js, sicherung.js (backup)
+app/chronik.js     Chronicle view
 app/start.js       introduction on first start
 verbund.js         connection to other people's TermDecks
 social.js, social/  channels, publishing, comments and forecast (YouTube, Instagram, Facebook)

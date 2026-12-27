@@ -113,7 +113,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
   });
   ipcMain.handle('phone:ask', async (_e, a) => { const r = await ask(String(a?.m || 'GET'), String(a?.p || ''), a?.b, a?.q); if (a?.p === '/calls/overview' && !r.error) sync(); { const d = !r.error && a?.m === 'DELETE' && /^\/calls\/jobs\/([\w-]+)$/.exec(String(a.p)); if (d) { orders.forget(d[1]); forgot(d[1]); } } return r; });
   ipcMain.handle('phone:voices', async () => { await sync(); return cfg?.mode === 'server' ? { state: 'haus', voices: HOUSE } : { state: 'lokal', voices: V.list }; });
-  ipcMain.handle('phone:pdf', async (_e, o) => { try { return await savePdf(String(o?.md || '').slice(0, 60000), String(o?.name || 'Gesprächsprotokoll').replace(/[\x00-\x1f/\\:*?"<>|]/g, ' ').trim().slice(0, 120)); } catch { return { error: 'Das PDF konnte nicht erstellt werden.' }; } });
+  ipcMain.handle('phone:pdf', async (_e, o) => { try { return await savePdf(String(o?.md || '').slice(0, 60000), String(o?.name || 'Gesprächsprotokoll').replace(/[\x00-\x1f/\\:*?"<>|]/g, ' ').trim().slice(0, 120), o?.kicker === 'Tagesbericht' ? 'Chronik' : 'Gesprächsprotokoll'); } catch { return { error: 'Das PDF konnte nicht erstellt werden.' }; } });
   ipcMain.on('phone:audio', (_e, a) => {
     if (a?.a === 'open') { talk = String(a.k); start().then(() => put({ a: 'open', k: talk, listen: !!a.listen }), (e) => { send({ a: 'end', k: talk, error: e.message }); talk = ''; }); }
     else if (a?.a === 'close') { talk = ''; put({ a: 'close' }); }

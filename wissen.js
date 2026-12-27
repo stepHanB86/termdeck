@@ -61,6 +61,7 @@ module.exports = function wissen({ dir, depts, team = () => '' }) {
     restore({ item }) { if (item?.id && !W.items.some((x) => x.id === item.id)) { W.items.push({ id: String(item.id), scope: scopeOk(item.scope), text: clean(item.text), by: clean(item.by), at: +item.at || Date.now() }); write(); } return { ok: true }; },
     // Vorschläge aus Berichten: gelten erst, wenn der Mensch sie übernimmt
     idea({ scope, text, by }) { text = clean(text); if (text.length < 8 || SECRET.test(text) || same(text) || W.ideas.some((x) => norm(x.text) === norm(text)) || (W.no || []).includes(norm(text))) return; W.ideas.push({ id: id(), scope: scopeOk(scope), text, by, at: Date.now() }); W.ideas = W.ideas.slice(-30); write(); },
+    moved: (i) => { W.ideas = W.ideas.filter((y) => y.id !== i); write(); }, // steht jetzt im Teamwissen
     ideaDone({ id: i, take, text, scope }) { const x = W.ideas.find((y) => y.id === i); if (!x) return { error: 'Vorschlag nicht gefunden' }; if (take) { const r = this.add({ scope: scope || x.scope, text: text || x.text, by: x.by }); if (r.error) return r; } else W.no = [...(W.no || []), norm(x.text)].slice(-200); W.ideas = W.ideas.filter((y) => y !== x); write(); return { ok: true }; },
     deptGone(i, to) { for (const x of [...W.items, ...W.ideas]) if (x.scope === i) x.scope = to || '*'; try { fs.unlinkSync(fileOf(i)); } catch {} write(); },
     // Zusatz für einen Auftrag: alles beim ersten Mal, danach nur, was seitdem dazukam

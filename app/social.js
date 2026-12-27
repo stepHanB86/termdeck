@@ -197,7 +197,7 @@ const TAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag
   const zeig = (on) => { page('videos').classList.toggle('zeigt', on); if (on) $('.so-post', root).scrollTop = 0; };
   function go(t) { if (tab !== t) $('video', root)?.pause(); if (t !== 'videos') zeig(false); tab = t; localStorage.setItem('termdeck.social', t); say(''); mark(); draw(); charts(); }
   async function show(on, to) {
-    if (to && DRAW[to]) tab = to; if (on === isOn()) { if (on) go(tab); return; } if (on) { window.phoneUi?.show(false); if (window.raumUi?.isOn()) await window.raumUi.show(false); }
+    if (to && DRAW[to]) tab = to; if (on === isOn()) { if (on) go(tab); return; } if (on) { window.phoneUi?.show(false); window.chronikUi?.show(false); if (window.raumUi?.isOn()) await window.raumUi.show(false); }
     root.hidden = !on; document.body.classList.toggle('social-on', on); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); const team = document.body.classList.contains('team-mode'); $('#view-team').classList.toggle('on', !on && team); $('#view-tiles').classList.toggle('on', !on && !team); for (const k of ['root', 'team']) document.getElementById(k).inert = on || (k === 'root' && team);
     if (!on) { $('video', root)?.pause(); return; } document.activeElement?.blur?.(); if (typeof setFocus === 'function') setFocus(null); mark(); if (!S) S = await deck.social('state'); go(tab);
   }

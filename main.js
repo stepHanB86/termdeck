@@ -977,7 +977,7 @@ ipcMain.handle('speech:duck', (_e, ms, hush) => (ms ? duck.on(ms, !!hush) : duck
 team = require('./team.js')({
   takeover, outs, idleSec, updated: () => fresh.ready(),
   hearing: () => fs.existsSync(VOICE_PY), speaking: speech.available, fish: () => speech.status().ready, codeDir: __dirname,
-  voices: speech.voices, brief: (r) => zentrale.brief(r),
+  voices: speech.voices, brief: (r) => zentrale.brief(r), ...(HIDDEN && !process.env.TERMDECK_CHRONIK ? {} : { tell: (r) => zentrale.tell(r) }), backup: { to: HIDDEN ? path.join(TEAM_BASE, 'sicherung') : path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'termdeck/sicherung'), vault: HIDDEN ? null : safeStorage },
   phone: () => phone, social: () => social, oc, which: whichBin, kidsOf: (ptyId) => { const p = ptys.get(ptyId); return p ? kidsOfPid(p.pid).length : 0; },
   codexModels: () => (whichBin('codex') ? agents.codexModels(CODEX_DIR) : []),
   // Schlafen: womit die Sitzung später weitergeht, ob im Terminal noch etwas anderes läuft, und Terminal schließen
@@ -1021,13 +1021,13 @@ ipcMain.handle('team:pick-folder', async (e) => { const r = await dialog.showOpe
 
 ipcMain.on('open:link', (_e, u) => { if (!/^(https?:\/\/|mailto:)[^\s]+$/i.test(String(u))) return; if (HIDDEN) console.log('LINK', u); else require('electron').shell.openExternal(u); });
 let wakeId = null; const wakeUp = (on) => { const P = require('electron').powerSaveBlocker; if (on && wakeId === null) wakeId = P.start('prevent-app-suspension'); else if (!on && wakeId !== null) { P.stop(wakeId); wakeId = null; } };
-const phone = require('./telefon.js')({ wake: wakeUp, boot: require('./mitstart.js')({ app, ...(HIDDEN ? { test: true, dir: path.join(TEAM_BASE, 'autostart') } : {}) }), ipcMain, session, back: (r) => team.callBack(r), forgot: (id) => team.forgetCall(id), own: () => ({ phone: team.leadPhone(), name: team.leadName() }), fishKey: () => { try { return speech.fishKey() || ''; } catch { return ''; } }, dir: TEAM_BASE, send: (m) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('phone:audio', m); }, safeStorage, savePdf: async (md, name) => {
-  const buf = await require('./pdf.js').protocolPdf(md, { fallbackTitle: name, kicker: 'Gesprächsprotokoll' }); let f = path.join(app.getPath('downloads'), name + '.pdf');
+const phone = require('./telefon.js')({ wake: wakeUp, boot: require('./mitstart.js')({ app, ...(HIDDEN ? { test: true, dir: path.join(TEAM_BASE, 'autostart') } : {}) }), ipcMain, session, back: (r) => team.callBack(r), forgot: (id) => team.forgetCall(id), own: () => ({ phone: team.leadPhone(), name: team.leadName() }), fishKey: () => { try { return speech.fishKey() || ''; } catch { return ''; } }, dir: TEAM_BASE, send: (m) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('phone:audio', m); }, safeStorage, savePdf: async (md, name, kicker = 'Gesprächsprotokoll') => {
+  const buf = await require('./pdf.js').protocolPdf(md, { fallbackTitle: name, kicker }); let f = path.join(app.getPath('downloads'), name + '.pdf');
   if (HIDDEN) f = path.join(TEAM_BASE, name + '.pdf'); else { const r = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow() || undefined, { defaultPath: f, filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled || !r.filePath) return { canceled: true }; f = r.filePath; }
   fs.writeFileSync(f, buf); return { ok: true, file: path.basename(f) };
 }, notify: (m) => { if (HIDDEN) return; const x = new Notification({ title: `Anruf von ${m.name}`, body: m.auto ? 'Der Assistent nimmt gleich an. Unter „Telefon“ kannst du selbst annehmen.' : 'Unter „Telefon“ kannst du annehmen.' }); x.on('click', () => { const w = BrowserWindow.getAllWindows()[0]; w?.show(); w?.focus(); w?.webContents.send('phone:audio', { a: 'show' }); }); brief(x, 45000); }, ...(process.env.TERMDECK_WA_LIB ? { lib: process.env.TERMDECK_WA_LIB } : {}) });
 
-app.on('will-quit', () => { phone.stop(); for (const p of ptys.values()) reap(p, true); team?.shutdown(); zentrale.stop(); speech.stop(); meetings?.shutdown(); try { voice?.proc.kill(); } catch {} stopLoop(); });
+app.on('will-quit', () => { phone.stop(); for (const p of ptys.values()) reap(p, true); team?.mem.stop(); team?.shutdown(); zentrale.stop(); speech.stop(); meetings?.shutdown(); try { voice?.proc.kill(); } catch {} stopLoop(); });
 
 app.whenReady().then(() => {
   phone.begin();

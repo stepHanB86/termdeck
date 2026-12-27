@@ -244,7 +244,7 @@
   function go(t) { const was = tab; tab = t; localStorage.setItem('termdeck.phone', t); fail(''); mark(); if (was === 'chat' && t !== 'chat') WA.leave(); if (cfg) { tick(true); if (t === 'chat') WA.enter(); } }
   async function show(on, to) {
     if (to && TABS.some(([k]) => k === to)) { if (tab === 'chat' && to !== 'chat') WA.leave(); tab = to; } if (on === isOn()) { if (on && to) go(tab); return; }
-    if (on) window.socialUi?.show(false); root.hidden = !on; document.body.classList.toggle('phone-on', on); btn.classList.toggle('on', on); const inTeam = document.body.classList.contains('team-mode'); $('#view-team').classList.toggle('on', !on && inTeam); $('#view-tiles').classList.toggle('on', !on && !inTeam);
+    if (on) { window.socialUi?.show(false); window.chronikUi?.show(false); } root.hidden = !on; document.body.classList.toggle('phone-on', on); btn.classList.toggle('on', on); const inTeam = document.body.classList.contains('team-mode'); $('#view-team').classList.toggle('on', !on && inTeam); $('#view-tiles').classList.toggle('on', !on && !inTeam);
     for (const k of ['root', 'team']) { const e = document.getElementById(k); if (e) e.inert = on || (k === 'root' && inTeam); }
     if (!on) { WA.leave(); return; } document.activeElement?.blur?.(); if (typeof setFocus === 'function') setFocus(null); if (!cfg) cfg = (await deck.phoneGet()).cfg; mark(); if (cfg && loc() && !cfg.sip && !cfg.ki && !O) { tab = 'setup'; set = 'sip'; mark(); } if (cfg) { if (!O) $('.ph-state', root).textContent = 'Verbindet …'; tick(true); if (tab === 'chat') WA.enter(); } else $('[data-do=local]', link).focus();
   }
