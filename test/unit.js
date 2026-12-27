@@ -60,6 +60,11 @@ console.log('Einzelprüfungen: alles in Ordnung');
   assert.equal(G.resumeCmd({ kind: 'codex', id, args: ['-c', G.NO_UPDATE, '-s', 'read-only', '--', 'x'], model: 'gpt-a' }), `codex resume -c ${G.NO_UPDATE} -s read-only --model gpt-a ${id}`);
   assert.equal(G.sessionId(`/x/rollout-2026-12-24T02-00-05-${id}.jsonl`), id); }
 // Firmenwissen
+// Nur das kostenlose Modell: Nirgends im Programm steht ein bezahltes, auch nicht als Ausweichlösung
+{ const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), bad = []; const go = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (!['node_modules', '.git', 'release', 'test', 'vendor', '.node'].includes(f.name)) go(p); } else if (/\.(js|mjs|py|sh|html|json)$/.test(f.name)) for (const m of fs.readFileSync(p, 'utf8').matchAll(/['"`](s\d[\d.]*(?:-pro|-mini)?(?:-free)?|drama-\d)['"`]/g)) if (/^(s1|s\d.*-|drama)/.test(m[1]) && !m[1].endsWith('-free')) bad.push(path.relative(root, p) + ': ' + m[1]); } }; go(root);
+  assert.deepEqual(bad, []); assert.equal(require('../fish.js').MODEL, 's3-pro-free');
+  // Kostenanzeige: Was vor der Umstellung bezahlt war, bleibt getrennt von dem, was seitdem kostenlos ist
+  const u = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'termdeck-test-')), 'v.json'), F = require('../fish.js')({ config: () => ({}), usageFile: u }); fs.writeFileSync(u, JSON.stringify({ month: new Date().toISOString().slice(0, 7), bytes: 500 })); assert.deepEqual([F.status().bytes, F.status().free], [500, 0]); fs.rmSync(path.dirname(u), { recursive: true }); }
 { const I = require('../app/intent.js'), depts = [{ id: 'l', name: 'LindenHof', projects: [{ name: 'RechnungsBuch' }] }, { id: 's', parent: 'l', name: 'Marketing' }, { id: 'v', name: 'Video' }], P = (t) => I.parse(t, { agents: [], depts });
   assert.deepEqual(P('Merk dir für LindenHof: Rechnungen gehen als PDF raus.'), { kind: 'learn', dept: 'l', text: 'Rechnungen gehen als PDF raus.' });
   assert.equal(P('Merk dir, dass wir freitags nichts veröffentlichen').text, 'Wir freitags nichts veröffentlichen'); assert.equal(P('Merke dir für alle, dass wir duzen').dept, '*'); assert.equal(P('Neue Aufgabe: Bilder prüfen').kind, 'task'); assert.equal(P('Zeig mir das Wissen').kind, 'know');

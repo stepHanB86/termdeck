@@ -1,6 +1,6 @@
 // termdeck – die eigenen Stimmen am Telefon: eine offene Leitung zu Fish Audio, Text geht hinein, während die Antwort noch entsteht,
 // Sprache kommt als 8-kHz-Ton heraus. Zwischen den Antworten bleibt die Leitung stehen, das spart den Aufbau.
-const { pack } = require('../fish.js'), URL_ = process.env.TERMDECK_FISH_LIVE || 'wss://api.fish.audio/v1/tts/live', MODEL = 's3-pro';
+const { pack, MODEL } = require('../fish.js'), URL_ = process.env.TERMDECK_FISH_LIVE || 'wss://api.fish.audio/v1/tts/live';
 function unpack(b) {
   let at = 0; const take = (n) => { if (at + n > b.length) throw new Error('msgpack'); at += n; return b.subarray(at - n, at); }, num = (n) => take(n).readUIntBE(0, Math.min(n, 6));
   const map = (n, d) => { const o = {}; while (n--) { const k = read(d); if (k !== '__proto__') o[k] = read(d); else read(d); } return o; }, list = (n, d) => Array.from({ length: n }, () => read(d));

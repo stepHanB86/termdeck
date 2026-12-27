@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 const klang = require('./klang.js');
 
-const MODEL = 's3-pro';
+const MODEL = 's3-pro-free'; // das kostenlose Modell, für alles, auch am Telefon. Ein Ausweichen auf ein bezahltes gibt es nicht
 const home = (p) => String(p || '').replace(/^~(?=\/|$)/, os.homedir());
 
 // Kleinster MessagePack-Schreiber: Fish nimmt Hörproben nur binär an
@@ -47,13 +47,13 @@ module.exports = function fish({ dir, config, usageFile }) {
     try {
       const r = await fetch((config()?.url || 'https://api.fish.audio') + '/v1/tts', { method: 'POST', headers: { Authorization: `Bearer ${k}`, 'Content-Type': 'application/msgpack', model: MODEL }, body: pack({ text: '', format: 'wav' }), signal: AbortSignal.timeout(12000) });
       if (r.ok || r.status === 400) { bad = 0; why = ''; return null; }
-      return { 401: 'Diesen Schlüssel kennt Fish Audio nicht.', 402: 'Der Schlüssel stimmt, aber das Guthaben bei Fish Audio ist aufgebraucht.', 403: 'Mit diesem Schlüssel darf nicht gesprochen werden. Leg bei Fish Audio einen ohne Einschränkung an.' }[r.status] || `Fish Audio antwortet mit Fehler ${r.status}. Versuch es gleich noch einmal.`;
+      return { 401: 'Diesen Schlüssel kennt Fish Audio nicht.', 402: 'Der Schlüssel stimmt, aber Fish Audio verlangt gerade Guthaben, auch für die kostenlose Fassung.', 403: 'Mit diesem Schlüssel darf nicht gesprochen werden. Leg bei Fish Audio einen ohne Einschränkung an.' }[r.status] || `Fish Audio antwortet mit Fehler ${r.status}. Versuch es gleich noch einmal.`;
     } catch { return 'Fish Audio ist gerade nicht erreichbar.'; }
   }
   const ready = () => !!key() && list().length > 0;
   const month = () => new Date().toISOString().slice(0, 7);
-  const usage = () => { try { const u = JSON.parse(fs.readFileSync(usageFile, 'utf8')); if (u.month === month()) return u; } catch {} return { month: month(), bytes: 0 }; };
-  function count(n) { const u = usage(); u.bytes += n; try { fs.writeFileSync(usageFile, JSON.stringify(u)); } catch {} }
+  const usage = () => { try { const u = JSON.parse(fs.readFileSync(usageFile, 'utf8')); if (u.month === month()) return u; } catch {} return { month: month(), bytes: 0 }; }; // bytes: alles im Monat, free: davon kostenlos
+  function count(n) { const u = usage(); u.bytes += n; u.free = (u.free || 0) + n; try { fs.writeFileSync(usageFile, JSON.stringify(u)); } catch {} }
 
   // Höchstens zwei Anfragen zugleich, sonst lehnt Fish ab und mitten in einer Meldung fehlt ein Satz
   let act = 0; const line = [], slot = () => new Promise((ok) => (act < 2 ? (act++, ok()) : line.push(ok))), free = () => { const n = line.shift(); if (n) n(); else act--; };
@@ -67,13 +67,13 @@ module.exports = function fish({ dir, config, usageFile }) {
       const r = await fetch((config().url || 'https://api.fish.audio') + '/v1/tts', {
         method: 'POST', signal: AbortSignal.timeout(45000), headers: { Authorization: `Bearer ${k}`, 'Content-Type': 'application/msgpack', model: MODEL },
         body: pack({ text, references: [{ audio: sample(v.id), text: v.text }], format: 'wav', sample_rate: 44100, language: 'de', latency: 'balanced' }) });
-      if (!r.ok) { why = { 401: 'Schlüssel ungültig', 402: 'Guthaben aufgebraucht', 429: 'zu viele Anfragen' }[r.status] || `Fehler ${r.status}`; if ([401, 402, 403].includes(r.status)) bad = Date.now() + 60000; return null; } // alles andere wird gleich noch einmal versucht
+      if (!r.ok) { why = { 401: 'Schlüssel ungültig', 402: 'Kostenlose Fassung abgelehnt', 429: 'Grenze der kostenlosen Nutzung erreicht' }[r.status] || `Fehler ${r.status}`; if ([401, 402, 403].includes(r.status)) bad = Date.now() + 60000; return null; } // alles andere wird gleich noch einmal versucht
       let w = level(Buffer.from(await r.arrayBuffer())); if (w.length < 2000) return null; if (v.klang) w = level(klang(w, v.klang));
       why = ''; count(Buffer.byteLength(text)); cache.set(ck, w); if (cache.size > 80) cache.delete(cache.keys().next().value);
       return w;
     } catch { why = 'nicht erreichbar'; return null; }
   }
   const hear = (id) => { const v = find(id), w = sample(id); return v?.klang && w ? klang(w, v.klang) : w; };
-  return { say, ready, check, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), key: !!key(), error: why, bytes: usage().bytes }) };
+  return { say, ready, check, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), key: !!key(), error: why, bytes: usage().bytes, free: usage().free || 0 }) };
 };
-module.exports.pack = pack; module.exports.level = level;
+module.exports.pack = pack; module.exports.MODEL = MODEL; module.exports.level = level;

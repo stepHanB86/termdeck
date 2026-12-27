@@ -47,7 +47,7 @@ module.exports = function speech({ tmpDir, config = () => ({}) }) {
   const short = new Map();
   async function say(text, id) {
     const t = speakable(text).slice(0, 1500); if (!t) return null;
-    // Kurze Bestätigungen kommen immer wieder: einmal erzeugen, danach sofort da und ohne Kosten
+    // Kurze Bestätigungen kommen immer wieder: einmal erzeugen, danach sofort da
     if (t.length <= 40 && fish.ready()) { const k = `${id || ''}|${t}`; if (!short.has(k)) { const w = await fish.say(t, id); if (!w?.byteLength) return w; if (short.size > 200) short.delete(short.keys().next().value); short.set(k, w); } return short.get(k); }
     return fish.ready() ? fish.say(t, id) : piper(t); // Eigene Stimmen werden nie durch eine fremde ersetzt: lieber still, der Text steht im Chat
   }
