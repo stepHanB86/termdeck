@@ -1,4 +1,4 @@
-// termdeck – Telefon und WhatsApp. Zwei Wege mit derselben Oberfläche:
+// termdeck – Telefon und WhatsApp. Drei Orte mit derselben Oberfläche, jederzeit umschaltbar:
 //  lokal:  eigene Telefonanlage und eigenes Handy direkt an diesem Rechner (telefon/lokal.js, eigener Prozess)
 //  dienst: derselbe Dienst wie lokal, aber rund um die Uhr auf einem eigenen Rechner (telefon/dienst.js), erreichbar per SSH
 //  server: ein vorhandener TARVI-Server bedient Leitung und WhatsApp, termdeck spricht per SSH mit ihm (telefon.py)
@@ -10,7 +10,7 @@ const HOST = /^(?!-)[A-Za-z0-9._-]+(@[A-Za-z0-9][A-Za-z0-9.:_-]*)?$/, NAME = /^[
 
 // Stimmen, mit denen der Telefonassistent auf dem TARVI-Server spricht
 const HOUSE = [['marin', 'Marin', 'w'], ['coral', 'Coral', 'w'], ['sage', 'Sage', 'w'], ['shimmer', 'Shimmer', 'w'], ['cedar', 'Cedar', 'm'], ['ballad', 'Ballad', 'm']].map(([id, name, sex]) => ({ id, name, sex, note: '', house: true }));
-module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, send, safeStorage, notify, savePdf, voiceDir = process.env.TERMDECK_STIMMEN || path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen'), back, lib = path.join(process.env.XDG_DATA_HOME || path.join(require('os').homedir(), '.local/share'), 'termdeck', 'whatsapp'), own = () => ({}), forgot = () => {} }) {
+module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, send, safeStorage, notify, savePdf, voiceDir = process.env.TERMDECK_STIMMEN || path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen'), back, lib = path.join(process.env.XDG_DATA_HOME || path.join(require('os').homedir(), '.local/share'), 'termdeck', 'whatsapp'), own = () => ({}), forgot = () => {}, wake = () => {}, boot = { get: () => false, set() {} } }) {
   const FILE = path.join(dir, 'telefon.json');
   const SIGN = 'Gesendet von T·A·R·V·I.\nMehr Infos unter tarvi.de'; // wortgleich mit app/whatsapp/service.py in TARVI
   let cfg = null, p = null, ready = null, n = 0, open = new Map(), idle = 0, talk = '', off = false, tries = 0, busy = false;
@@ -18,7 +18,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
   const server = (c) => { const r = { mode: 'server', ssh: String(c?.ssh || '').trim(), core: String(c?.core || 'jarvis-core').trim(), calls: String(c?.calls || 'tarvi-calls-worker').trim() }; return HOST.test(r.ssh) && NAME.test(r.core) && NAME.test(r.calls) ? r : null; };
   const house = (c) => { const r = { mode: 'dienst', ssh: String(c?.ssh || '').trim(), box: String(c?.box || 'termdeck-telefon').trim() }; return HOST.test(r.ssh) && NAME.test(r.box) ? r : null; }; let far = null, trying = false; const always = () => cfg?.mode === 'lokal' || cfg?.mode === 'dienst';
   try { const c = JSON.parse(fs.readFileSync(FILE, 'utf8')); cfg = c.mode === 'lokal' ? c : c.mode === 'dienst' ? house(c) : server(c); } catch {}
-  const store = () => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(cfg), { mode: 0o600 }); }, view = () => (!cfg ? null : cfg.mode === 'server' ? cfg : cfg.mode === 'dienst' ? { ...cfg, land: '49', sip: null, ki: false, fish: false, ...far, mine: !!fishKey(), keyring: true } : { mode: 'lokal', fish: !!fishKey(), land: cfg.land, sip: cfg.sip ? { host: cfg.sip.host, port: cfg.sip.port, user: cfg.sip.user, auth: cfg.sip.auth, has: !!cfg.sip.pass } : null, ki: !!cfg.ki, keyring: safe() });
+  const store = () => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(cfg), { mode: 0o600 }); if (cfg.ssh && ways[cfg.mode] !== cfg.ssh) { ways[cfg.mode] = cfg.ssh; saveWays(); } care(); }, view = () => (!cfg ? null : cfg.mode === 'server' ? cfg : cfg.mode === 'dienst' ? { ...cfg, land: '49', sip: null, ki: false, fish: false, ...far, mine: !!fishKey(), keyring: true } : { mode: 'lokal', fish: !!fishKey(), land: cfg.land, sip: cfg.sip ? { host: cfg.sip.host, port: cfg.sip.port, user: cfg.sip.user, auth: cfg.sip.auth, has: !!cfg.sip.pass } : null, ki: !!cfg.ki, keyring: safe() });
   // Reste der früheren Einbettung samt Anmeldung entfernen
   const OLD = path.join(dir, 'tarvi.json');
   const tidy = async () => { if (!fs.existsSync(OLD)) return; try { const s = session.fromPartition('persist:tarvi'); await s.clearStorageData(); await s.clearCache(); fs.unlinkSync(OLD); } catch {} };
@@ -78,16 +78,31 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
     if (c.sip === null) r.sip = null; else if (c.sip) { const s = { host: String(c.sip.host || '').trim(), port: +c.sip.port || 5060, user: String(c.sip.user || '').trim(), auth: String(c.sip.auth || '').trim() }, w = String(c.sip.password || ''); if (!NAME.test(s.host) || !/^[A-Za-z0-9_.+-]{1,64}$/.test(s.user) || (s.auth && !/^[A-Za-z0-9_.@+-]{1,64}$/.test(s.auth)) || s.port < 1 || s.port > 65535) return { error: 'Bitte Adresse und Benutzername der Telefonanlage prüfen.' }; if (/[\x00-\x1f\x7f]/.test(w)) return { error: 'Das Passwort enthält ungültige Zeichen.' }; if (!w && !(o.sip?.pass && o.sip.host === s.host && o.sip.user === s.user)) return { error: 'Bitte das Passwort des Telefons eingeben.' }; s.pass = w ? seal(w) : o.sip.pass; r.sip = s; }
     if (c.ki === null) r.ki = null; else if (c.ki) { const k = String(c.ki).trim(); if (!/^[\x21-\x7e]{20,400}$/.test(k)) return { error: 'Der Schlüssel ist unvollständig.' }; r.ki = seal(k); } return { cfg: r };
   }
-  ipcMain.handle('phone:get', () => { tidy(); return { cfg: view() }; });
+  // Beim Umzug kommen Kontakte, Anrufprofile und der Name mit, sonst nichts. Was am neuen Ort schon steht, bleibt und wird nicht verdoppelt
+  async function carry(from, to) {
+    const id = (d) => `${String(d.name || [d.first_name, d.last_name].filter(Boolean).join(' ') || d.company || '').toLowerCase()}|${String(d.phone || d.phones?.[0]?.number || '').replace(/\D/g, '')}`, seen = new Set((to.contacts || []).map((k) => id(k.document))), has = new Set((to.profiles || []).map((x) => (x.profile || x.document || x).name)); let n = 0;
+    for (const k of from.contacts || []) if (!seen.has(id(k.document)) && !(await ask('POST', '/calls/contacts', k.document)).error) { seen.add(id(k.document)); n++; }
+    for (const k of from.profiles || []) { const d = k.profile || k.document || k; if (!has.has(d.name)) await ask('POST', '/calls/profiles', { ...d, is_default: false }); }
+    if (from.preferences?.name && !to.preferences?.name) { const o = (await ask('GET', '/calls/overview')).body; if (o) await ask('PUT', '/calls/preferences', { revision: o.revision, preferences: { ...o.preferences, name: from.preferences.name } }); } return n;
+  }
+  // Früher benutzte Server, damit der Weg zurück ein Klick ist. Hier stehen nur Adressen, nie Passwörter
+  const WAYS = path.join(dir, 'telefon-orte.json'); let ways = {}; try { const w = JSON.parse(fs.readFileSync(WAYS, 'utf8')); ways = { awake: !!w.awake }; for (const k of ['server', 'dienst']) if (HOST.test(w[k] || '')) ways[k] = w[k]; } catch {}
+  const saveWays = () => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(WAYS, JSON.stringify(ways), { mode: 0o600 }); };
+  // Schläft der Rechner ein, klingelt nichts. Auf Wunsch bleibt er wach, solange termdeck den Anschluss selbst bedient
+  const care = () => wake(!!(ways.awake && cfg?.mode === 'lokal' && !off));
+  ipcMain.handle('phone:get', () => { tidy(); care(); return { cfg: view() }; });
+  ipcMain.handle('phone:place', (_e, o) => { try { if (typeof o?.awake === 'boolean') { ways.awake = o.awake; saveWays(); care(); } if (typeof o?.start === 'boolean') boot.set(o.start); return { ways: { ...ways }, start: boot.get() }; } catch (e) { return { error: e.message }; } });
   ipcMain.handle('phone:set', async (_e, c) => {
-    if (c?.mode === 'leer') { if (await calling()) return { error: 'Während eines Anrufs geht das nicht.' }; await swap(null); try { fs.unlinkSync(FILE); } catch {} return { cfg: null }; }
-    if (c?.mode === 'lokal') { const r = local(c); if (r.error) return r; if (await calling()) return { error: 'Während eines Anrufs geht das nicht.' }; await swap(r.cfg); store(); const x = await ask('GET', '/calls/overview'); return x.error ? x : { cfg: view() }; }
+    if (c?.mode === 'leer') { if (await calling()) return { error: 'Während eines Anrufs geht das nicht.' }; await swap(null); try { fs.unlinkSync(FILE); } catch {} care(); return { cfg: null }; }
+    if (c?.mode === 'lokal') {
+      const r = local(c); if (r.error) return r; if (await calling()) return { error: 'Während eines Anrufs geht das nicht.' }; const before = cfg, away = before && before.mode !== 'lokal', from = away ? (await ask('GET', '/calls/overview')).body || null : null;
+      await swap(r.cfg); const x = await ask('GET', '/calls/overview'); if (x.error) { if (away) { await swap(before); if (always()) start().catch(() => {}); } else store(); return x; } store(); const moved = from ? await carry(from, x.body) : undefined; return { cfg: view(), moved, lost: away && !from || undefined, twice: !!from?.inbound?.settings?.enabled || undefined }; }
     if (cfg?.mode === 'dienst' && c?.mode === 'dienst' && !c.ssh) { const { mode, fish, ...o } = c, x = await setup({ ...o, ...(fish === 'mein' ? { fish: fishKey() } : fish !== undefined ? { fish } : {}) }); if (x.error) return x; V.mark = ''; sync(); return { cfg: view() }; }
     if (await calling()) return { error: 'Während eines Anrufs geht das nicht.' };
     // Eigener Dienst zuerst; nur wenn es ihn dort nicht gibt, ein TARVI-Server. Beim Umzug kommen Kontakte und Profile mit, sonst nichts
     const h = house(c), before = cfg; if (!h) return { error: 'Bitte den Zugang in der Form name@server eingeben.' };
-    const from = before?.mode === 'server' && c.mode === 'dienst' ? (await ask('GET', '/calls/overview')).body : null; trying = true; far = null; await swap(h); const y = await ask('GET', '/calls/overview'); trying = false;
-    if (!y.error) { store(); let n = 0; if (from && !y.body.contacts.length) { for (const k of from.contacts || []) if (!(await ask('POST', '/calls/contacts', k.document)).error) n++; const has = new Set(y.body.profiles.map((x) => x.name)); for (const k of from.profiles || []) { const d = k.profile || k; if (!has.has(d.name)) await ask('POST', '/calls/profiles', { ...d, is_default: false }); } if (from.preferences?.name) await ask('PUT', '/calls/preferences', { revision: y.body.revision, preferences: { ...y.body.preferences, name: from.preferences.name } }); } return { cfg: view(), moved: from ? n : undefined }; }
+    const from = before && before.mode !== 'dienst' && c.mode === 'dienst' ? (await ask('GET', '/calls/overview')).body : null; let y = { error: '-' };
+    if (!c.only) { trying = true; far = null; await swap(h); y = await ask('GET', '/calls/overview'); trying = false; if (!y.error) { store(); return { cfg: view(), moved: from ? await carry(from, y.body) : undefined, twice: (before?.mode === 'server' && !!from?.inbound?.settings?.enabled) || undefined }; } }
     await swap(before); if (c.mode === 'dienst') { if (always()) start().catch(() => {}); return { error: /gerade nicht|beendet/.test(y.error) ? 'Auf diesem Server ist der Telefondienst von termdeck noch nicht eingerichtet.' : y.error }; }
     const r = server(c); await swap(r); const x = await ask('GET', '/whatsapp/status'); if (x.error) { await swap(before); return x; } store(); return { cfg: view() };
   });

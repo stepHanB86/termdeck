@@ -103,6 +103,9 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Waiting for you, top right:** permission requests, questions and answers that end in a question from any agent show
   up there with the command and matching buttons. Or say “Mia may do that”, “decline”, “option two”. A bare “yes” only
   counts if exactly one agent is waiting, and an answer never applies to a question that changed in the meantime.
+- **Better ways to answer:** besides yes and no, an open question offers two or three suggested answers, a field for your own words, “you decide” (never for risky steps) and “later”. Works in **Für dich**, in the chat, by voice and on the phone.
+- **Outdated questions disappear by themselves:** if you settled a question elsewhere, a small model compares it with what was said since and removes it, with the reason. When in doubt it stays. *Doch noch offen* brings it back for good.
+- **Cancel a voice input:** every running recording has a visible **Abbrechen** (or `Esc`), also while it is still being recognized. Nothing is sent or inserted.
 - **Fewer permission prompts (*Freigaben*):** choose once for the whole team whether Claude agents work on their own (Claude
   Code's `auto` mode, which still checks and blocks risky steps), ask every time, or keep what Claude Code is set to
   (the default). Tick areas such as deleting, publishing or installing, or add your own commands, that must always ask.
@@ -153,13 +156,14 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Responsibilities at a glance:** every card shows what the agent is for (a few words next to the name), all of its projects, and
   the current or last task. Click the projects on a card to change them. **Projects** in the top left lists every project with the
   people who look after it, so you can assign or remove them in one place.
-- **Phone and WhatsApp:** the third view connects your own phone system and your own phone. Two ways, same interface:
+- **Phone and WhatsApp:** the third view connects your own phone system and your own phone. Three places to run it, same interface. Choose under *Einstellungen → Verbindungsweg*, and switch at any time:
   - **On this computer:** termdeck registers like a regular IP phone (SIP/UDP, G.711) at a FRITZ!Box, a PBX or a SIP provider and
     links to WhatsApp as a companion device via QR code. Talk yourself, or let the assistant call and answer (needs your own OpenAI
     API key). It runs while termdeck is open. Passwords go into the system keyring. The WhatsApp module (Baileys, unofficial) is only
-    downloaded when you click install.
+    downloaded when you click install. No server needed; two optional switches start termdeck at login and keep the computer awake.
   - **On a server at home:** the same service in its own container (`telefon/server`), running around the clock even when termdeck is closed. termdeck reaches it over SSH, no open port. Credentials you enter go to that service only. Contacts and call profiles move over from a TARVI server. Setup: `telefon/server/LIESMICH.md`.
   - **Through your TARVI server:** line and pairing stay there; termdeck uses your existing SSH access.
+  - **Switching** takes contacts and call profiles along to this computer or your own service, without duplicates. Phone line, voice service and WhatsApp are set up once at the new place. Nothing is changed on the server you leave, so switch off call answering there. The way back is one click.
   Every call gets a written record (result, agreements, open points, tasks) you can edit, copy or save as PDF. The voice is chosen per
   call. WhatsApp shows your chats with replies, reactions, emoji, files and voice messages.
   A prepared WhatsApp goes out when you say “yes” or “send”, no click needed.

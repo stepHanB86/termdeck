@@ -42,7 +42,8 @@ module.exports = ({ file, nameOf, changed = () => {} }) => {
   function pair({ a, b, before, n = 60 } = {}) { const l = L.filter((x) => TALK(x) && ((x.from === a && x.to === b) || (x.from === b && x.to === a))), m = before ? l.filter((x) => x.t < before) : l; return { ok: true, n: l.filter((x) => x.kind !== 'ende').length, since: l[0]?.t || 0, list: m.slice(-n), more: m.length > n }; }
   // Bekommt eine Kraft eine neue Sitzung, gehen ihre Gespräche mit
   const move = (old, key) => { let n = 0; for (const x of L) { if (x.from === old) { x.from = key; n++; } if (x.to === old) { x.to = key; n++; } } if (n) { save(); changed(); } };
+  const after = (t) => L.filter((x) => x.t > t); // für die Prüfung, ob eine Frage noch offen ist
   const full = (run) => ({ ok: true, items: L.filter((x) => (x.run || x.thread || x.id) === run) });
   const get = (id) => ({ ok: true, item: L.find((x) => x.id === id) || null });
-  return { add, list, get, runs, pairs, pair, move, full, logged: () => L.some((x) => x.kind === 'fertig'), tail: () => L.filter((x) => !LOG.has(x.kind)).slice(-SHOWN), forget: (call) => { const n = L.length; L = L.filter((x) => x.call !== call); if (L.length !== n) { save(); changed(); } }, flush: () => timer && flush(), size: () => L.length };
+  return { add, after, list, get, runs, pairs, pair, move, full, logged: () => L.some((x) => x.kind === 'fertig'), tail: () => L.filter((x) => !LOG.has(x.kind)).slice(-SHOWN), forget: (call) => { const n = L.length; L = L.filter((x) => x.call !== call); if (L.length !== n) { save(); changed(); } }, flush: () => timer && flush(), size: () => L.length };
 };

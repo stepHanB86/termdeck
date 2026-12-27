@@ -571,3 +571,6 @@ body.single #btn-meet, body.single #btn-pause, body.single #btn-meetings { displ
   .m-cards { grid-template-columns: 1fr; }
   .m-tag:not(.dirty) { display: none; }
 }
+
+/* Aufnahme in einer Kachel verwerfen */
+.leaf.leaf .head .rec-ind .rec-x, .leaf.leaf .head .rec-ind .rec-x:hover { flex: none; width: auto; height: 20px; margin: 0 -5px 0 4px; padding: 0 9px; border: 0; border-radius: 6px; background: light-dark(#23262c, #f3f5f9); color: light-dark(#fff, #14171b); font: 650 11.5px/20px Manrope, sans-serif; cursor: pointer; } .leaf .rec-ind .rec-x:hover { filter: brightness(1.12); }

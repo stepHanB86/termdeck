@@ -817,9 +817,50 @@ module.exports = function team(deps) {
     if (n.length !== l.length || n.some((x, i) => x !== l[i])) { p.openQs = n; save(); publish(); }
   }
   function askOld({ key, at, say }) { // Ja, Nein oder weglegen
-    const p = S.people[key], q = p?.openQs?.find((x) => x.at === +at); if (!q) return { error: 'Das ist schon erledigt.' }; const drop = () => { p.openQs = p.openQs.filter((x) => x !== q); save(); publish(true); };
+    const p = S.people[key], a = agents.get(key), old = p?.openQs?.find((x) => x.at === +at), now = !old && a && questionOf(a, p), q = old || (now?.at === +at ? now : null); if (!q) return { error: 'Das ist schon erledigt.' }; const drop = () => { if (old) p.openQs = p.openQs.filter((x) => x !== q); else p.askOff = q.at; save(); publish(true); };
     if (!say) { drop(); return { ok: true }; } const r = ops.send({ to: key, text: `${clip(say, 2000)}\n\n(Antwort auf deine Frage: „${q.text.length > 300 ? '…' + q.text.slice(-300) : q.text}“)` }); if (r?.error) return r; drop(); return { ok: true, name: p.name };
   }
+  // „Später“: Die Frage wandert zu dem, was Zeit hat, und bleibt dort beantwortbar
+  function askLate({ key, at }) { const p = S.people[key], a = agents.get(key), q = p && a && questionOf(a, p); if (q?.at !== +at) return { error: 'Das ist schon erledigt.' }; p.openQs = [...(p.openQs || []).filter((x) => x.at !== q.at), { ...q, late: true }].slice(-5); p.askOff = q.at; save(); publish(true); return { ok: true }; }
+  // Von selbst Weggeräumtes zurückholen: Danach entscheidet nur noch die Leitung
+  function askBackAgain({ key, at }) { const p = S.people[key], q = p?.goneQs?.find((x) => x.at === +at); if (!q) return { error: 'Das ist nicht mehr da.' }; const { why, gone, ...o } = q; p.goneQs = p.goneQs.filter((x) => x !== q); p.openQs = [...(p.openQs || []), { ...o, keep: true }].slice(-5); save(); publish(true); return { ok: true }; }
+  // Ist eine Frage inzwischen überholt? Was danach geschah, liest das kleine Sprachmodell: Antworten an die Kraft selbst, ihre späteren Berichte
+  // und alles im Team, das dieselbe Sache betrifft. Sagt es klar „erledigt“, verschwindet die Frage. Im Zweifel und ohne Modell bleibt sie stehen
+  const flat = (x) => I.norm(`${x.say} ${x.text || ''}`);
+  function laterOf(key, q) {
+    const own = I.norm(q.ask || q.text).slice(0, 60); return book.after(q.at).filter((x) => !['hinweis', 'ende'].includes(x.kind) && !(x.from === key && x.t < q.at + 60000 && flat(x).includes(own)) && (key && (x.from === key || x.to === key) || alike(q.text, `${x.say} ${x.text || ''}`) >= 2));
+  }
+  async function overdue(name, key, q) { // { mark, done, why }; mark: bis hierhin geprüft
+    const l = laterOf(key, q), mark = l.at(-1)?.t || 0; if (!mark || mark <= (q.seen || 0)) return { mark }; const when = (t) => new Date(t).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const who = (x) => (x.kind === 'start' ? `${/^ablauf-/.test(x.thread || '') ? 'Automatischer Ablauf' : `Die Leitung${x.by ? ` über ${x.by}` : ''}`} an ${x.names[1]}` : x.kind === 'fertig' ? `Bericht von ${x.names[0]} an die Leitung` : x.kind === 'telefon' ? `Telefonat, danach an ${x.names[1]}` : `${x.names[0]} an ${x.names[1]}`);
+    const pick = l.length > 14 ? [...l.slice(0, 6), ...l.slice(-8)] : l, out = await Promise.resolve(brief({ still: true, name, prompt: clip(q.text, 700), result: pick.map((x) => `[${when(x.t)}] ${who(x)}: ${clip(String(x.text || x.say).replace(/\s+/g, ' '), 900)}`).join('\n\n') })).catch(() => null);
+    if (!out) return { fail: true }; const m = I.settled(out); return { mark, done: !!m, why: m ? clip(m, 160) : '' };
+  }
+  // Antworten zum Anklicken, wenn weder Ja noch Nein passt
+  async function offer(a, p, q) {
+    const out = await Promise.resolve(brief({ choose: true, name: p.name, prompt: clip(q.text, 700), result: a.tail?.resultAt === q.at ? String(a.tail.result || '').slice(-3500) : '' })).catch(() => null); if (!out) return null;
+    if (/KEINE AUSWAHL/i.test(out)) return []; const l = [...new Set(String(out).split('\n').map((x) => x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/^["„“]+|["“”]+$/g, '').trim()).filter((x) => x.length > 1 && x.length <= 90))].slice(0, 3); return l.length > 1 ? l : [];
+  }
+  let sorting = false, sortAt = 0;
+  async function sortAsks() {
+    if (sorting || Date.now() < sortAt || !up) return; sorting = true;
+    try {
+      for (const [key, p] of Object.entries(S.people)) {
+        const a = agents.get(key); if (!a || isHuman(a)) continue; const live = questionOf(a, p), l = [...(p.openQs || []), ...(live ? [live] : [])]; if (!l.length) { if (p.qs) { delete p.qs; save(); } continue; }
+        p.qs = Object.fromEntries(Object.entries(p.qs || {}).filter(([k]) => l.some((q) => String(q.at) === k)));
+        for (const q of l) {
+          const m = p.qs[q.at] ||= {}, here = () => (p.openQs || []).find((x) => x.at === q.at) || (questionOf(a, p)?.at === q.at ? 'live' : null);
+          if (!q.keep) { const r = await overdue(p.name, key, { ...q, seen: m.seen }); if (r.fail) { sortAt = Date.now() + 5 * 60000; return; }
+            if (r.mark > (m.seen || 0)) { m.seen = r.mark; save(); }
+            if (r.done) { const h = here(); if (!h) continue; if (h === 'live') p.askOff = q.at; else p.openQs = p.openQs.filter((x) => x !== h); const { late, ...o } = q; p.goneQs = [{ ...o, why: r.why, gone: Date.now() }, ...(p.goneQs || []).filter((x) => x.at !== q.at)].slice(0, 5); save(); publish(true); continue; } }
+          if (!q.yes && !q.need && !m.opts) { const o = await offer(a, p, q); if (!o) { sortAt = Date.now() + 5 * 60000; return; } if (p.qs?.[q.at]) { p.qs[q.at].opts = o; save(); publish(true); } }
+        }
+      }
+    } finally { sorting = false; sortAt = Math.max(sortAt, Date.now() + SORT); }
+  }
+  const SORT = +process.env.TERMDECK_SORT || 4000, optsOf = (p, q) => p.qs?.[q.at]?.opts || [];
+  // Dasselbe für liegengebliebene Vorschläge der Zentrale
+  const stillOpen = async ({ text, at, seen }) => { const r = await overdue(S.settings.name || 'Zentrale', null, { text: clip(text, 700), at: +at || 0, seen: +seen || 0 }); return { ok: true, mark: r.mark || +seen || 0, done: !!r.done, why: r.why || '' }; };
   // Wer steckt hinter einer Sitzungsadresse? Sie endet mit der Prozessnummer
   const byAddr = (x) => { const m = /(\d+)\.sock/.exec(String(x || '')); return (m && [...agents.values()].find((y) => String(y.pid) === m[1])) || null; };
   // Nach jedem Ergebnis: Braucht der Agent noch etwas, ohne ausdrücklich zu fragen? Das kleine Sprachmodell sieht nach, sonst gelten feste Wendungen
@@ -1322,7 +1363,7 @@ module.exports = function team(deps) {
       const vis = a.subs.filter((s) => s.status === 'working' || (s.end > turn && Date.now() - s.end < RECENT)).sort((x, y) => (x.status === 'working' ? 0 : 1) - (y.status === 'working' ? 0 : 1) || y.start - x.start).slice(0, 8);
       return { mute: p.mute || undefined, tel: !!p.phone || undefined, mail: !!p.mail || undefined, boxes: p.mail && p.boxes || undefined, ...(isHuman(a) ? { human: { deck: bund.byKey(a.key), unread: p.human.unread || 0, said: (() => { const m = p.human.chat?.at(-1); return m ? { me: m.me, t: m.t, st: m.st, text: clip(m.text || (m.files?.[0] ? path.basename(m.files[0]).replace(/^[a-z0-9]{6}-/i, m.me ? '$&' : '') : 'Datei'), 160) } : null; })(), mail: p.human.mail, phone: p.human.phone, auto: p.human.auto, link: linkOf(p), items: openItems(p).map((x) => ({ id: x.id, text: x.text, material: !!x.material, at: x.at, from: senderOf(x), sent: x.sent, fail: x.fail, ask: x.ask, thread: x.thread, point: !!x.point, state: x.point ? clip(x.material, 600) : '', project: x.project, branch: x.branch, source: x.source })), out: hand.waiting(a.key), inbox: hand.inbox(a.key) } } : {}), desk: p.desk || undefined, also: isHuman(a) ? [] : alsoOf(a.key).map(projOf), projs: isHuman(a) || p.desk ? [] : dutyDirs(a.key).map((d) => ({ name: projOf(d).name, dir: d })).filter((x, i, l) => l.findIndex((y) => y.name === x.name && (y.dir === x.dir || x.dir.startsWith(y.dir + '/'))) === i), duty: p.desk ? '' : dutyOf(p), ownDuty: p.duty || '', char: charOf(a.key), skills: p.skills || [], locked: isHuman(a) ? [] : lockedOf(a).map((d) => ({ name: projOf(d).name, path: d })), voice: voiceFor(a.key), ownVoice: voiceFor(a.key) === p.voice ? p.voice : null, talk: (() => { const g = inDialog(a.key); if (g) return { dialog: true, with: nameOf(other(g, a.key)), asks: g.turn === a.key, q: g.lines.at(-1)?.say || g.lines.at(-1)?.text || g.q }; const c = S.talks.find((x) => x.kind === 'consult' && x.stage === 'gather' && (x.to === a.key || x.srcs.some((y) => y.key === a.key && y.text === undefined))); if (c) return { with: c.to === a.key ? c.srcs.map((y) => S.people[y.key]?.name).join(', ') : S.people[c.to]?.name, asks: c.to === a.key, q: c.q }; const k = S.talks.find((x) => x.stage === 'wait' && (x.to === a.key || x.from === a.key)); return k ? { with: S.people[k.to === a.key ? k.from : k.to]?.name, asks: k.to === a.key, q: k.q } : null; })(), brief: p.brief?.at === work(a, p).at ? p.brief.text : null, hasReport: !!(t?.result || p.result), ord: p.ord, asleep: !!a.asleep, fresh: !!S.asleep[a.key]?.fresh, role: p.role || '', look: p.look || null, waking: !!a.waking, awake: !!p.awake, key: a.key, ptyId: a.ptyId, kind: a.kind, name: a.name, title: a.title, dept: a.dept, project: a.project, cwd: short(a.cwd), state: isHuman(a) && a.state === 'working' ? 'idle' : a.state, /* Menschen „arbeiten“ nicht für uns sichtbar: Offenes steht als Zahl da, nie als Dauerbetrieb */ since: a.since, model: a.model, modelId: modelNow(a), modelSoon: !!p.wish, ctx: a.ctx,
         activity: a.state === 'working' || a.state === 'background' ? t?.activity() || null : null, last: clip(work(a, p).text, 220), prog: progress(a), out: outs && !isHuman(a) && (a.state === 'done' || a.state === 'idle' || a.state === 'asleep') ? outs.of(a.key, work(a, p).at, work(a, p).text, a.cwd || a.startCwd) : [], lastAt: t?.lastAt || 0, todos: t?.todos?.length ? { done: t.todos.filter((x) => x.status === 'completed').length, all: t.todos.length, now: t.todos.find((x) => x.status === 'in_progress')?.text || '' } : null,
-        waiting: waitOf(a), question: questionOf(a, p), openQs: (p.openQs || []).map(({ at, text, ask, yes }) => ({ at, text, ask, yes: !!yes })), trouble: troubles.get(a.key) || null,
+        waiting: waitOf(a), question: ((q) => q && { ...q, opts: optsOf(p, q) })(questionOf(a, p)), openQs: (p.openQs || []).map((q) => ({ at: q.at, text: q.text, ask: q.ask, yes: !!q.yes, need: q.need || undefined, opts: optsOf(p, q) })), goneQs: (p.goneQs || []).filter((q) => Date.now() - q.gone < 864e5).map((q) => ({ at: q.at, text: q.ask || q.text, why: q.why, gone: q.gone })), trouble: troubles.get(a.key) || null,
         subs: vis.map((s) => ({ id: s.id, parent: s.parent, title: s.title, type: s.type, model: s.model, status: s.status, start: s.start, end: s.end, activity: s.status === 'working' ? tail(s.file).activity() : null })), subsTotal: a.subs.length, subsNow: a.subs.filter((s) => s.status === 'working').length, servers: found.agents[a.key]?.servers || [], cmds: found.agents[a.key]?.cmds || [] };
     });
     const arr = [...arrivals].map(([ptyId, x]) => ({ ptyId, name: x.name, dept: x.dept, title: x.title, at: x.at, kind: x.kind }));
@@ -1533,7 +1574,7 @@ module.exports = function team(deps) {
     'heard-del': ({ wrong }) => { if (S.heard) delete S.heard[wrong]; save(); publish(true); return { ok: true }; },
     'job-cancel': ({ id }) => { const j = S.jobs.find((x) => x.id === id); if (j?.status === 'sending') return { error: 'Wird gerade zugestellt.' }; S.jobs = S.jobs.filter((x) => x.id !== id); const t = j && S.tasks.find((x) => x.id === j.taskId); if (t && t.status === 'queued') { t.status = 'open'; t.assignee = null; } save(); return { ok: true }; },
     'job-now': ({ id }) => { const j = S.jobs.find((x) => x.id === id); if (!j) return { error: 'Auftrag nicht gefunden' }; delete j.quiet; Object.assign(j, { force: true, status: 'queued', retryAt: 0, tries: 0 }); save(); runJobs(); return { ok: true }; },
-    'ask-old': askOld, 'log-older': ({ key }) => { const t = agents.get(key)?.tail; if (!t?.older) return { more: false }; return { ok: true, more: t.older() }; },
+    'ask-old': askOld, 'ask-late': askLate, 'ask-again': askBackAgain, 'still-open': stillOpen, 'log-older': ({ key }) => { const t = agents.get(key)?.tail; if (!t?.older) return { more: false }; return { ok: true, more: t.older() }; },
     'ask-off': ({ key, at }) => { const p = S.people[key]; if (!p) return { error: 'Nicht mehr im Team.' }; p.askOff = +at || 0; save(); publish(true); return { ok: true }; },
     async answer({ key, choice, id, label }) {
       const a = need(key), p = ptys.get(a.ptyId);
@@ -1784,7 +1825,7 @@ module.exports = function team(deps) {
   const hereT = setInterval(() => { try { watchTrouble(); presence(); } catch (e) { console.error('anwesend', e); } }, process.env.TERMDECK_AWAY || process.env.TERMDECK_STILL ? 500 : 5000); hereT.unref?.();
   const scanT = setInterval(() => { try { scanServers(); measure(); } catch (e) { console.error('servers', e); } }, 3000);
   srv.docker(); const dockT = setInterval(() => srv.docker(), 30000);
-  const timer = setInterval(() => { try { refresh(); askLater(); } catch (e) { console.error('team', e); } }, 1000);
+  const timer = setInterval(() => { try { refresh(); askLater(); sortAsks().catch((e) => console.error('fragen', e)); } catch (e) { console.error('team', e); } }, 1000);
   // Ergebnis eines freigegebenen Anrufs an die Kraft, die ihn vorgeschlagen hat (auch wenn ihre Sitzung inzwischen eine andere ist)
   function callBack({ key, name, to, goal, text, own, orders = [], call }) {
     const a = agents.get(key) || byName(name); if (!a) return log('error', `Das Ergebnis des Anrufs bei ${to} konnte ${name} nicht erreichen.`, null); const l = own ? orders.map((x) => flatOf(safeText(x)).slice(0, 600)).filter(Boolean).slice(0, 20) : [], p = S.people[a.key];

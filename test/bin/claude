@@ -10,6 +10,10 @@ if '-p' in sys.argv:  # die Zentrale ruft das echte Claude Code auf, wenn der Te
         for _ in sys.stdin:
             l = json.load(open(D0 + '/zentrale.json')); x = l.pop(0) if l else 'Dazu fällt mir nichts ein.'; json.dump(l, open(D0 + '/zentrale.json', 'w')); print(json.dumps(dict(type='result', result=x)), flush=True)
         sys.exit()
+    if os.environ.get('TEST_URTEIL') and 'text' in sys.argv: # Ist eine Frage noch offen? Welche Antworten liegen nahe?
+        y = ' '.join(sys.argv); b = sys.stdin.read()
+        if 'WEITER OFFEN' in y: print('PUNKTE: Farbe beantwortet\nERLEDIGT: Die Leitung hat Grün gewählt.' if 'entschieden' in b.split('<danach>')[1] and 'Farbe' in b.split('<danach>')[0] else 'PUNKTE: unbeantwortet\nWEITER OFFEN'); sys.exit()
+        if 'KEINE AUSWAHL' in y: print('Blau\nGrün' if 'Farbe' in b else 'KEINE AUSWAHL'); sys.exit()
     if os.environ.get('TEST_LABEL') and 'text' in sys.argv and 'Überschrift' in ' '.join(sys.argv): sys.stdin.read(); print('„Kurz: ' + os.environ['TEST_LABEL'] + '“.'); sys.exit()
     if os.environ.get('TEST_BERICHT') and 'text' in sys.argv: # Kurzbericht
         if 'Zwei Kollegen' in ' '.join(sys.argv): print('A: Jonas, das Konzept steht, setz es bitte um.\nB: Mache ich, ich fange mit der Startseite an.'); sys.exit()

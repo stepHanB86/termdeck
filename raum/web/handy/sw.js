@@ -1,5 +1,5 @@
 // TermDeck am Handy – Mitteilungen und schneller Start. Zwischengespeichert wird nur die Oberfläche, nie ein Inhalt
-const V = 'td-handy-4', FILES = ['/handy/', '/handy/app.css', '/handy/themen.css', '/handy/themen.js', '/handy/thema.js', '/handy/app.js', '/handy/stimme.js', '/handy/aufnahme.js', '/handy/manifest.webmanifest', '/handy/icon-180.png', '/handy/icon-192.png', '/core.js', '/kreisel.js', '/markdown.js', '/fonts/manrope.woff2', '/fonts/urbanist.woff2'];
+const V = 'td-handy-5', FILES = ['/handy/', '/handy/app.css', '/handy/themen.css', '/handy/themen.js', '/handy/thema.js', '/handy/app.js', '/handy/stimme.js', '/handy/aufnahme.js', '/handy/manifest.webmanifest', '/handy/icon-180.png', '/handy/icon-192.png', '/core.js', '/kreisel.js', '/markdown.js', '/fonts/manrope.woff2', '/fonts/urbanist.woff2'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => Promise.all(l.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 // Immer zuerst frisch vom Server; ist er nicht schnell genug da, die gespeicherte Oberfläche

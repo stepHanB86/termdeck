@@ -92,7 +92,7 @@ contextBridge.exposeInMainWorld('deck', {
   phonePdf: (o) => ipcRenderer.invoke('phone:pdf', o),
   openLink: (u) => ipcRenderer.send('open:link', u),
   phoneGet: () => ipcRenderer.invoke('phone:get'),
-  phoneSet: (c) => ipcRenderer.invoke('phone:set', c),
+  phoneSet: (c) => ipcRenderer.invoke('phone:set', c), phonePlace: (o) => ipcRenderer.invoke('phone:place', o),
   phoneAsk: (a) => ipcRenderer.invoke('phone:ask', a),
   phoneInstall: () => ipcRenderer.invoke('phone:wa-install'),
   phoneAudio: (a) => ipcRenderer.send('phone:audio', a),
