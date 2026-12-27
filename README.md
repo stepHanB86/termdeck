@@ -289,7 +289,7 @@ My video/
 
 - **Tage:** one readable report per day. An overview, what is still open, a timeline per project, then the text for each project with every decision and its reason. Each paragraph names time, people, files and commits, and opens the stored messages behind it. Save it as PDF. *Berichtigen* corrects or strikes any passage; later rewrites keep your wording.
 
-Ready-made texts in an answer are always visible with a copy button, links open in the browser, and an agent that needs you to act ends with a numbered list *Das machst du als Nächstes* that also appears under *Für dich*. Messages between Claude Code agents are delivered at once, even while the recipient is working; your own tasks keep their order.
+Ready-made texts in an answer are always visible with a copy button, links open in the browser, and an agent that needs you to act ends with a numbered list *Das machst du als Nächstes* that also appears under *Für dich*. Files an agent hands over stay selectable on its card, across later answers and restarts. Messages between Claude Code agents are delivered at once, even while the recipient is working; your own tasks keep their order.
 - **Entschieden:** every decision with its reason, who made it and when. Replaced decisions stay readable.
 - **Wissen:** facts your agents found out. They add them at the end of an answer (`WISSEN: …`, `ENTSCHIEDEN: … | WEIL: …`, `VERALTET [id]: …`), TermDeck files them by project with name, time and source. Every agent gets the short version for its projects with its instructions and searches the rest before looking something up again. What you confirmed can only be changed by you; differing versions show up in *Für dich*.
 

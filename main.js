@@ -963,7 +963,7 @@ ipcMain.handle('img:thumb', (_e, p) => {
   } catch { return null; }
 });
 ipcMain.handle('out:thumb', (_e, id) => outs.thumb(String(id), small));
-ipcMain.handle('out:open', async (_e, id, folder) => { const x = outs.get(String(id)); if (!x) return { error: 'Das gibt es nicht mehr.' }; if (HIDDEN || SHOT) { console.log('OPEN', x.path || x.url); return { ok: true }; } const el = require('electron').shell; if (x.url) await el.openExternal(x.url); else if (folder) el.showItemInFolder(x.path); else { const e = await el.openPath(x.path); if (e) return { error: 'Die Datei ließ sich nicht öffnen.' }; } return { ok: true }; });
+ipcMain.handle('out:open', async (_e, id, folder) => { const x = outs.get(String(id)); if (!x) return { error: 'Das gibt es nicht mehr.' }; if (HIDDEN || SHOT) { console.log('OPEN', x.path || x.url); if (!folder) outs.seen(x.id); return { ok: true }; } const el = require('electron').shell; if (x.url) await el.openExternal(x.url); else if (folder) el.showItemInFolder(x.path); else { const e = await el.openPath(x.path); if (e) return { error: 'Die Datei ließ sich nicht öffnen.' }; outs.seen(x.id); } return { ok: true }; });
 // Schlüssel für Fish Audio: in der Oberfläche eingetragen und verschlüsselt abgelegt oder aus einer eigenen Datei (speech.keyFile)
 let fishKey_ = null; const speechConf = () => { const c = settings().speech || {}; if (!c.sealed) return c; if (fishKey_?.pass !== c.sealed.pass || (!fishKey_.key && Date.now() - fishKey_.at > 30000)) fishKey_ = { pass: c.sealed.pass, key: mail.unseal(c.sealed), at: Date.now() }; return { ...c, key: fishKey_.key }; };
 const speech = require('./speech.js')({ tmpDir: path.join(TEAM_BASE, 'team'), config: speechConf });
