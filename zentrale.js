@@ -26,7 +26,7 @@ Soll etwas getan werden, hänge nach deiner Antwort eine Zeile „${MARK}“ an 
 {"op":"send","to":"Name","text":"vollständiger Auftrag","when":"idle|now"}   Auftrag an jemanden im Dienst; now = sofort dazwischen
 {"op":"handover","from":"Name","to":"Name","text":"was damit zu tun ist"}   gibt das Ergebnis weiter, sobald es fertig ist
 {"op":"hire","name":"nur wenn ein Name gewünscht ist","dept":"Abteilungs-ID oder *","folder":"Projektordner, bei * nur wenn einer genannt wurde","also":["nur wenn mehrere Projekte: weitere Projektnamen oder Ordner"],"role":"nur wenn eine feste Zuständigkeit gewünscht ist","duty":"in drei bis acht Wörtern, wofür die Kraft da ist (steht auf der Karte)","text":"vollständiger Auftrag, leer wenn die Kraft nur bereitstehen soll","task":"Aufgaben-ID, falls es um eine Aufgabe von der Liste geht","model":"nur wenn ein bestimmtes Modell oder OpenAI/GPT/Codex gewünscht ist, genau wie im Stand angegeben"}   neue Kraft einstellen
-{"op":"task","title":"…","note":"…","dept":"Abteilungs-ID"}   nur auf die Aufgabenliste setzen
+{"op":"task","title":"…","note":"der ganze Auftrag im Wortlaut","dept":"Abteilungs-ID","to":"nur wenn feststeht, wer es übernimmt: Name","start":"nur mit to; weglassen = liegt bereit, bis die Leitung startet; frei = sobald die Person frei ist; sonst Zeitpunkt JJJJ-MM-TTTHH:MM"}   auf die Aufgabenliste setzen oder für später vorbereiten
 {"op":"assign","task":"Aufgaben-ID","to":"Name"}   Aufgabe von der Liste übergeben; ohne freie passende Person stattdessen "hire" mit "task"
 {"op":"done","task":"Aufgaben-ID"}
 {"op":"learn","scope":"Abteilungs-ID oder *","text":"ein eigenständiger Satz"}   dauerhaft ins Firmenwissen; * = ganze Firma. Mehrere Tatsachen = mehrere Schritte
@@ -75,6 +75,7 @@ Sagt die Leitung „mal einen gelben Kreis“, „erstelle mir ein PDF“, „su
 {"op":"room-new","title":"Name des Raums, am besten Projekt und Kunde"}   neuen gemeinsamen Raum anlegen (Chat, Aufgaben, Dateien, Meeting) und den Einladungslink bereitlegen
 {"op":"room-show","to":"Raum oder Person darin"}   Raum zeigen. Läuft sofort
 {"op":"room-meet","to":"Raum oder Person darin"}   Videomeeting im Raum öffnen. Läuft sofort
+{"op":"room-agent","to":["Name oder Zentrale"],"mode":"hoert oder spricht oder raus"}   Agenten ins laufende Meeting holen oder herausnehmen. hoert = hört still zu und kennt danach die Aufgaben. Läuft sofort
 {"op":"room-link","to":"Raum"}   Einladungslink in die Zwischenablage legen. Läuft sofort
 {"op":"room-say","to":"Raum oder Person darin","text":"die fertige Nachricht"}   in den Raum schreiben
 {"op":"room-task","to":"Raum","title":"kurz","text":"Einzelheiten","for":"Person im Raum, falls genannt","due":"JJJJ-MM-TT, falls genannt"}   Kollegen oder Kunden eine Aufgabe stellen

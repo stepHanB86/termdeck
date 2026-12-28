@@ -1044,7 +1044,7 @@ app.on('web-contents-created', (_e, wc) => wc.on('context-menu', (_ev, p) => {
 app.whenReady().then(createWindow);
 // Räume mit Kollegen und Kunden
 let raeume = null;
-app.whenReady().then(() => { raeume = require('./raeume.js')({ ipcMain, session, WebContentsView, desktopCapturer, clipboard, shell: HIDDEN ? { openExternal: (u) => console.log('OPEN', u) } : require('electron').shell, dir: TEAM_BASE, getWin: () => win, broadcast, team: () => team, meetings, hidden: HIDDEN, notify: (title, body, id) => {
+app.whenReady().then(() => { raeume = require('./raeume.js')({ ipcMain, session, WebContentsView, desktopCapturer, clipboard, shell: HIDDEN ? { openExternal: (u) => console.log('OPEN', u) } : require('electron').shell, dir: TEAM_BASE, getWin: () => win, broadcast, team: () => team, meetings, transcribe: process.env.TERMDECK_RUNDE ? require(process.env.TERMDECK_RUNDE).transcribe : transcribe, tell: process.env.TERMDECK_RUNDE ? require(process.env.TERMDECK_RUNDE).tell : (r) => zentrale.tell(r), hidden: HIDDEN, notify: (title, body, id) => {
   if (HIDDEN || SHOT || (win && !win.isDestroyed() && win.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('raum:event', { kind: 'open', id }); }); brief(x); } }); });
 app.on('will-quit', () => raeume?.stop());
 // Eigene Kanäle bei YouTube, Instagram und Facebook

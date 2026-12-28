@@ -167,6 +167,7 @@ def plan(p):
         steps = [('fragen', F if 'MEHR' in p else F[:1]), ('say', 'Alles notiert.')]; return
     if 'DATEIFRAGE' in p: steps = [('datei', ['Create file', 'neu.txt', ['1 Erste Zeile', '2 Zweite Zeile']]), ('say', 'Datei angelegt.')]; return
     if 'ERLAUBNIS' in p: steps = [('ask', 'Bash', dict(command='rm -r ./build', description='Alten Build-Ordner löschen')), ('say', 'Der Build-Ordner ist weg.')]
+    elif 'EINZELFREIGABE' in p: steps = [('ask', 'Bash', dict(command='git push -q origin main', description='Stand hochladen')), ('say', 'Hochgeladen.')]
     elif 'DAUERT' in p: steps = [tool('Read', dict(file_path='/x/plan.md'), 5), ('say', 'Erledigt: ' + p.strip())]
     elif 'LANGE' in p: steps = [tool('Read', dict(file_path='/x/plan.md'), 9), ('say', 'Lange Arbeit abgeschlossen.')]
     elif 'SERVER' in p: # abgelöst wie beim Original: eigene Sitzung, Elternprozess weg, Herkunft nur noch in der Umgebung
@@ -209,7 +210,7 @@ def advance():
     elif s[0] == 'fault': rec('assistant', [dict(type='text', text=s[2])], isApiErrorMessage=True, error=s[1])
     elif s[0] == 'fragen': tid_ = tid; dlg = dict(q=s[1], i=0, cur=0, own=None, a=[[] for _ in s[1]]); status('waiting', 'input needed')
     elif s[0] == 'datei': dlg = dict(q=[], i=1, text=s[1]); status('waiting', 'permission prompt')
-    elif s[0] == 'ask': rec('assistant', [dict(type='tool_use', id=tid, name=s[1], input=s[2])]); options = ['Ja', 'Ja, immer', 'Nein (esc)']; status('waiting', 'permission prompt')
+    elif s[0] == 'ask': rec('assistant', [dict(type='tool_use', id=tid, name=s[1], input=s[2])]); options = ['Ja', 'Nein (esc)'] if s[2].get('command', '').startswith('git push') else ['Ja', 'Ja, immer', 'Nein (esc)']; status('waiting', 'permission prompt')
     elif s[0] == 'sub':
         d = f'{log[:-6]}/subagents'; os.makedirs(d, exist_ok=True); b = f'{d}/agent-a{uuid.uuid4().hex[:10]}'
         json.dump(dict(agentType='general-purpose', description=s[1], model='claude-haiku-5-5', spawnDepth=1, toolUseId=tid), open(b + '.meta.json', 'w'))

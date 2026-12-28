@@ -1,0 +1,4 @@
+// Attrappe für Agenten im Meeting: hört nichts Echtes, antwortet festgelegt
+const fs = require('fs'), f = process.env.TERMDECK_RUNDE_TEXT; let n = 0;
+module.exports = { transcribe: async () => { let l = []; try { l = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {} const t = l.shift() || ''; if (t) fs.writeFileSync(f, JSON.stringify(l)); return { text: t }; },
+  tell: async (q) => (/wertest den Mitschrieb/.test(q.sys) ? { text: JSON.stringify({ kurz: ['Es ging um die neue Startseite.'], entscheidungen: ['Die Startseite bekommt zwei Spalten.'], aufgaben: [{ titel: 'Startseite umbauen', text: 'Zwei Spalten, das Foto links.', fuer: 'Mia', bis: 'Freitag' }, { titel: 'Server prüfen', text: 'Reicht der Platz?', fuer: '' }] }) } : { text: ['Ich würde das Foto links setzen.', 'Der Server schafft das ohne Umbau.', 'Dann sollten wir die Texte kürzen.', 'Kürzere Texte laden auch schneller.'][n++ % 4] }) };

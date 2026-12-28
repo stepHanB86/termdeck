@@ -142,6 +142,9 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
   If a session ends or its terminal does not come back after a restart, the agent stays on call. TermDeck runs only once; a
   second start brings the open window to the front.
 - **Thrown jobs:** a job flies as a ball from the orb to the agent, a handover from agent to agent; the lines stay.
+- **Immer erlauben:** if Claude Code only offers yes or no for a command, the card adds this button. after a confirmation, termdeck remembers the command for all Claude agents in all projects; it applies the next time an
+  agent starts. Deleting, `sudo`, downloads and similar commands cannot be allowed this way. The list is under *Freigaben*.
+- **Prepared tasks (*Aufgaben → Auftrag vorbereiten*):** long text by typing or voice, files, who does it, and when it starts: when you click **Starten**, once the agent is free, right away, or at a set time.
 - **First start on a new computer:** Claude Code asks for its setup and once per folder whether it may work there. termdeck shows that question under **Für dich**; after you confirm it, waiting agents start by themselves and get their tasks. **Nicht jetzt** lets the agent sleep on; the next task asks again. The phone app shows the question, but you confirm it on the computer.
 - **No sound?** If Fish Audio rejects the key or the free limit is reached, the chat says so and offers the next step.
 - **Mute one agent or everybody:** while an agent speaks, a button with its name sits next to **Alle stumm** at the top, on its card and on its terminal. It stops at once; the others keep talking. The crossed-out speaker brings the voice back. Also by voice (“Mia stumm”, “Mia wieder laut”).
@@ -422,6 +425,13 @@ On the next start, the tiles come back as they were, and each Claude session con
   of all programs keeps the others in view and has the buttons for microphone, camera and end sharing.
 - **Immer aufnehmen und Protokoll schreiben** records every meeting of a room. The minutes are visible to you only until you
   have checked them and click **Protokoll freigeben**. Record only with the consent of everyone.
+- **Agenten** in the meeting bar brings the control room or any of your agents into the meeting, up to eight; every participant with termdeck can
+  bring their own. *Hört still zu* (the default) only writes down who said what. *Spricht mit* answers when its name comes up, when you
+  click **Beitrag**, or in a discussion you start with a topic; it ends by itself and **Anhalten** stops it at once. Everybody else in the meeting is asked
+  first: agents hear and write nothing until all have agreed, and anyone can withdraw consent at any time. When a guest joins, the agents' last work report is left out. Speech is recognized locally on the computer of whoever brought them; only text is stored. To answer and to summarize, the transcript goes to Claude.
+  Agents speak without any tools, so nothing said in a meeting can start work. **Übrige Agenten stumm** keeps everyone else silent meanwhile.
+- After the meeting you get a summary, the decisions and suggested tasks with a matching agent (*Nach dem Meeting*). Nothing starts until you assign it. Agents
+  that took part know the summary from their next task on.
 - Everything is end-to-end encrypted. You run the server yourself, see `raum/server/LIESMICH.md`.
 
 ### Meeting minutes

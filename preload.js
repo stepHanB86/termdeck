@@ -70,7 +70,7 @@ contextBridge.exposeInMainWorld('deck', {
   focusWindowOf: (id) => ipcRenderer.send('team:focus-window', id),
   teamPickFolder: () => ipcRenderer.invoke('team:pick-folder'),
   zentraleAsk: (text, me, files, hint) => ipcRenderer.invoke('zentrale:ask', text, me, files, hint),
-  raum: (op, a) => ipcRenderer.invoke('raum', op, a), raumVoice: (m) => ipcRenderer.send('raum:voice', m), onRaum: (fn) => ipcRenderer.on('raum:state', (_e, d) => fn(d)), onRaumEvent: (fn) => ipcRenderer.on('raum:event', (_e, d) => fn(d)), onRaumRecord: (fn) => ipcRenderer.on('raum:record', async (_e, d) => ipcRenderer.send(d.back, await fn(d))),
+  raum: (op, a) => ipcRenderer.invoke('raum', op, a), raumVoice: (m) => ipcRenderer.send('raum:voice', m), onRunde: (fn) => ipcRenderer.on('raum:runde', (_e, d) => fn(d)), onRaum: (fn) => ipcRenderer.on('raum:state', (_e, d) => fn(d)), onRaumEvent: (fn) => ipcRenderer.on('raum:event', (_e, d) => fn(d)), onRaumRecord: (fn) => ipcRenderer.on('raum:record', async (_e, d) => ipcRenderer.send(d.back, await fn(d))),
   shareSet: (on) => ipcRenderer.invoke('share:set', !!on), onShare: (fn) => ipcRenderer.on('team:share', (_e, d) => fn(d)),
   zentraleHistory: () => ipcRenderer.invoke('zentrale:history'),
   zentraleWarm: (me) => ipcRenderer.send('zentrale:warm', me),
