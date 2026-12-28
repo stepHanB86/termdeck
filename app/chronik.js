@@ -130,7 +130,7 @@
   root.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (fx) { e.stopPropagation(); fx = null; document.activeElement?.blur(); return draw(); } if (find.value || seite || edit || neu || filter) { e.stopPropagation(); find.value = ''; seite = ''; edit = ''; neu = false; filter = ''; document.activeElement?.blur(); draw(); } });
   async function show(on, to) {
     if (to?.day) { day = to.day; month = day.slice(0, 7); tab = 'tag'; } if (to?.tab) { tab = to.tab; filter = ''; seite = ''; } if (to) { find.value = to.q || ''; treffer = null; } const such = () => to?.q && find.oninput(); if (on === isOn()) { if (on) { await load(); oben(); such(); } return; }
-    if (on) { window.phoneUi?.show(false); window.socialUi?.show(false); if (window.raumUi?.isOn()) await window.raumUi.show(false); }
+    if (on) { window.phoneUi?.show(false); window.socialUi?.show(false); window.bueroUi?.show(false); if (window.raumUi?.isOn()) await window.raumUi.show(false); }
     root.hidden = !on; document.body.classList.toggle('chronik-on', on); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); const team = document.body.classList.contains('team-mode'); $('#view-team').classList.toggle('on', !on && team); $('#view-tiles').classList.toggle('on', !on && !team); for (const k of ['root', 'team']) document.getElementById(k).inert = on || (k === 'root' && team);
     if (!on) return; document.activeElement?.blur?.(); if (typeof setFocus === 'function') setFocus(null); await load(); such();
   }

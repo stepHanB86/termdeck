@@ -1,6 +1,6 @@
 // termdeck – Hauptprozess: Fenster, PTYs, Sitzung speichern
 const { app, BrowserWindow, ipcMain, clipboard, Menu, session, safeStorage, dialog, Notification, protocol, WebContentsView, desktopCapturer } = require('electron');
-protocol.registerSchemesAsPrivileged([require('./raeume.js').SCHEME, require('./social.js').SCHEME]); // Räume laufen unter einer eigenen Herkunft
+protocol.registerSchemesAsPrivileged([require('./raeume.js').SCHEME, require('./social.js').SCHEME, require('./buero.js').SCHEME]); // Räume laufen unter einer eigenen Herkunft
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -24,7 +24,7 @@ let win = null;
 let meetings = null; // siehe meeting.js
 let team = null; // siehe team.js
 const allWins = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
-const broadcast = (ch, ...args) => { if (ch === 'meetings:changed') setTimeout(() => raeume?.onMeeting(args[0]), 0); for (const w of allWins()) w.webContents.send(ch, ...args); };
+const broadcast = (ch, ...args) => { if (ch === 'meetings:changed') setTimeout(() => raeume?.onMeeting(args[0]), 0); if (ch === 'buero:state' || ch === 'social:state') setTimeout(() => handy?.bereich(ch.split(':')[0]), 0); for (const w of allWins()) w.webContents.send(ch, ...args); };
 
 function cwdOf(id) {
   const p = ptys.get(id);
@@ -978,7 +978,7 @@ team = require('./team.js')({
   takeover, outs, idleSec, updated: () => fresh.ready(),
   hearing: () => fs.existsSync(VOICE_PY), speaking: speech.available, fish: () => speech.status().ready, codeDir: __dirname,
   voices: speech.voices, brief: (r) => zentrale.brief(r), ...(HIDDEN && !process.env.TERMDECK_CHRONIK ? {} : { tell: (r) => zentrale.tell(r) }), backup: { to: HIDDEN ? path.join(TEAM_BASE, 'sicherung') : path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'termdeck/sicherung'), vault: HIDDEN ? null : safeStorage },
-  phone: () => phone, social: () => social, oc, which: whichBin, kidsOf: (ptyId) => { const p = ptys.get(ptyId); return p ? kidsOfPid(p.pid).length : 0; },
+  phone: () => phone, social: () => social, buero: () => buero, oc, which: whichBin, kidsOf: (ptyId) => { const p = ptys.get(ptyId); return p ? kidsOfPid(p.pid).length : 0; },
   codexModels: () => (whichBin('codex') ? agents.codexModels(CODEX_DIR) : []),
   // Schlafen: womit die Sitzung später weitergeht, ob im Terminal noch etwas anderes läuft, und Terminal schließen
   claudeFile: (cwd, id) => path.join(CLAUDE_DIR, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`),
@@ -1053,9 +1053,18 @@ app.whenReady().then(() => { social = require('./social.js')({ ipcMain, dir: TEA
   tint: (f) => { try { const im = require('electron').nativeImage.createFromPath(f); if (im.isEmpty()) return null; const b = im.resize({ width: 24, height: 24, quality: 'good' }).toBitmap(); let R = 0, G = 0, B = 0, W = 0; for (let i = 0; i < b.length; i += 4) { const [x, y, z] = [b[i + 2], b[i + 1], b[i]], hi = Math.max(x, y, z), lo = Math.min(x, y, z), w = ((hi - lo) / 255) ** 2 + 0.002; R += x * w; G += y * w; B += z * w; W += w; } return [R / W, G / W, B / W].map(Math.round); } catch { return null; } }, open: (u) => { if (HIDDEN) { console.log('OPEN', u); if (process.env.TERMDECK_SOCIAL_API) fetch(u).catch(() => {}); } else require('electron').shell.openExternal(u); }, pick: async (o) => { if (HIDDEN) return process.env.TERMDECK_SOCIAL_PICK ? fs.readFileSync(process.env.TERMDECK_SOCIAL_PICK, 'utf8').trim() : null; const r = await dialog.showOpenDialog(win, o); return r.canceled ? null : r.filePaths[0] || null; },
   ...(HIDDEN && process.env.TERMDECK_SOCIAL_API ? { urls: JSON.parse(process.env.TERMDECK_SOCIAL_API), beat: 700, igWait: 50 } : {}), notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.executeJavaScript("window.socialUi.show(true, 'videos')"); }); brief(x); } }); });
 app.on('will-quit', () => social?.stop());
+// Büro: Buchhaltung der Firma und Haushalt, mit Ablage und Werkzeug für die Kräfte
+let buero = null;
+app.whenReady().then(() => { const attrappe = process.env.TERMDECK_BUERO_KI; buero = require('./buero.js')({ ipcMain, dir: TEAM_BASE, session, broadcast, team: () => team, node: process.execPath, druck: (h, o) => require('./pdf.js').druck(h, o), briefe: () => team?.briefe || null, ki: HIDDEN ? (attrappe ? async () => ({ text: fs.readFileSync(attrappe, 'utf8') }) : null) : (r) => zentrale.tell(r), mail: () => mail,
+  save: async (name, inhalt) => { if (HIDDEN) { const f = path.join(TEAM_BASE, name); fs.writeFileSync(f, inhalt); return f; } const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name) }); if (r.canceled || !r.filePath) return null; fs.writeFileSync(r.filePath, inhalt, { mode: 0o600 }); return r.filePath; },
+  pickDir: async () => { if (HIDDEN) return process.env.TERMDECK_BUERO_ORDNER || null; const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; },
+  open: (f) => { if (HIDDEN) console.log('OPEN', f); else require('electron').shell.openPath(f); }, reveal: (f) => { if (HIDDEN) console.log('REVEAL', f); else require('electron').shell.openPath(f); },
+  klein: (b, w) => { try { const im = require('electron').nativeImage.createFromBuffer(b); return im.isEmpty() || im.getSize().width <= w ? null : im.resize({ width: w, quality: 'best' }).toJPEG(86); } catch { return null; } },
+  notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.executeJavaScript('window.bueroUi.show(true)'); }); brief(x); } }); });
+app.on('will-quit', () => buero?.stop());
 // TermDeck am Handy
 let handy = null;
-app.whenReady().then(() => { handy = require('./mobil.js')({ ipcMain, dir: TEAM_BASE, broadcast, team: () => team, getWin: () => win, transcribe, prepare: () => startVoice(), say: (t, v) => speech.say(t, v), sample: (id) => speech.sample(id), idleSec, drop: writeDrop, outs,
+app.whenReady().then(() => { handy = require('./mobil.js')({ ipcMain, dir: TEAM_BASE, broadcast, team: () => team, getWin: () => win, transcribe, prepare: () => startVoice(), say: (t, v) => speech.say(t, v), sample: (id) => speech.sample(id), idleSec, ber: require('./handy-bereiche.js')({ buero: () => buero, social: () => social, film: require('./film.js')({ dir: TEAM_BASE }), klein: (b, w) => { const im = require('electron').nativeImage.createFromBuffer(b); return im.isEmpty() || im.getSize().width <= w ? null : im.resize({ width: w, quality: 'best' }).toJPEG(80); } }), drop: writeDrop, outs,
   ...(HIDDEN && process.env.TERMDECK_PUSH_LOG ? { sendPush: async (sub, m) => { fs.appendFileSync(process.env.TERMDECK_PUSH_LOG, JSON.stringify(m) + '\n'); return { ok: true }; } } : {}),
   notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); }); brief(x); } });
   team.do('state').then((s) => handy.state(s), () => {}); });

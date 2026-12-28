@@ -92,6 +92,7 @@ contextBridge.exposeInMainWorld('deck', {
   phonePdf: (o) => ipcRenderer.invoke('phone:pdf', o),
   openLink: (u) => ipcRenderer.send('open:link', u),
   social: (op, a) => ipcRenderer.invoke('social', op, a), onSocial: (cb) => ipcRenderer.on('social:state', (_e, s) => cb(s)), onSocialPct: (cb) => ipcRenderer.on('social:pct', (_e, p) => cb(p)),
+  buero: (op, a) => ipcRenderer.invoke('buero', op, a), onBuero: (cb) => ipcRenderer.on('buero:state', (_e, s) => cb(s)), pfad: (f) => { try { return require('electron').webUtils.getPathForFile(f); } catch { return ''; } },
   phoneGet: () => ipcRenderer.invoke('phone:get'),
   phoneSet: (c) => ipcRenderer.invoke('phone:set', c), phonePlace: (o) => ipcRenderer.invoke('phone:place', o),
   phoneAsk: (a) => ipcRenderer.invoke('phone:ask', a),

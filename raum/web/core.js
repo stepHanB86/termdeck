@@ -78,7 +78,8 @@ const Raum = (() => {
   }
   async function create(base, key, { title, about = '', lobby = true, host = secret(32) } = {}) {
     const room = { base, id: roomId(), secret: secret(), host }, K = await keys(room.secret, room.id);
-    let r; try { r = await fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-create': key }, body: JSON.stringify({ id: room.id, auth: await sha(K.auth), host: await sha(host), lobby, title: await K.pack({ title }) }) }); } catch { throw new Error('Der Raum-Server ist gerade nicht erreichbar.'); }
+    const an = async () => ({ id: room.id, auth: await sha(K.auth), host: await sha(host), lobby, title: await K.pack({ title }) }); if (typeof key === 'function') { const y = await key(await an()); if (!y?.ok) throw new Error(y?.error || 'Der Raum ließ sich nicht anlegen.'); return room; } // Ein verbundenes TermDeck meldet den Raum an. Es sieht nur Prüfsummen, nie das Geheimnis
+    let r; try { r = await fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-create': key }, body: JSON.stringify(await an()) }); } catch { throw new Error('Der Raum-Server ist gerade nicht erreichbar.'); }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`); return room;
   }
   return { client, create, keys, fold, blank, parseLink, linkOf, roomId, secret, uid, sha, STATES };

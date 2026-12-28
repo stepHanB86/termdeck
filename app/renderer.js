@@ -476,7 +476,7 @@ function handleKey(e, pane) {
     if (k === 'w') { closePane(focusedId); return false; }
     if (k === 'b') { balance(); return false; }
     if (k === 'o') { openTakeover(); return false; }
-    if (k === 'e' && !SINGLE) { if (window.phoneUi?.isOn()) window.phoneUi.show(false); else if (window.socialUi?.isOn()) window.socialUi.show(false); else if (window.chronikUi?.isOn()) window.chronikUi.show(false); else window.teamUi?.toggle(); return false; }
+    if (k === 'e' && !SINGLE) { if (window.phoneUi?.isOn()) window.phoneUi.show(false); else if (window.socialUi?.isOn()) window.socialUi.show(false); else if (window.bueroUi?.isOn()) window.bueroUi.show(false); else if (window.chronikUi?.isOn()) window.chronikUi.show(false); else window.teamUi?.toggle(); return false; }
     if (k === 'm' && !SINGLE) { window.teamUi?.mute(); return false; }
     if (e.code === 'Space' && window.teamUi?.ownsVoice()) { window.teamUi.talk(); return false; }
     if (e.code === 'Space') { toggleVoice(focusedId || rec?.paneId); return false; }

@@ -92,4 +92,14 @@ ${mdToHtml(body)}
   }
 }
 
-module.exports = { protocolPdf };
+// Fertiges HTML (Rechnung, Mahnung, Bericht) als PDF; das Blatt bringt Ränder und Schriften selbst mit
+async function druck(html, { titel = '' } = {}) {
+  const win = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false, partition: 'termdeck-pdf' } }), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'termdeck-pdf-')), file = path.join(dir, 'blatt.html');
+  fs.writeFileSync(file, html, { mode: 0o600 });
+  try {
+    win.webContents.on('will-navigate', (e) => e.preventDefault()); await win.loadFile(file); await new Promise((r) => setTimeout(r, 200));
+    return await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, generateDocumentOutline: true, displayHeaderFooter: true, headerTemplate: '<div></div>', footerTemplate: `<div style="width:100%;font-family:'Liberation Sans',sans-serif;font-size:7pt;color:#6b7280;padding:0 18mm;display:flex;justify-content:space-between"><span>${esc(titel)}</span><span>Seite <span class="pageNumber"></span> von <span class="totalPages"></span></span></div>` });
+  } finally { win.destroy(); fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+module.exports = { protocolPdf, druck };

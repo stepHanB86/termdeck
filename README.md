@@ -285,6 +285,24 @@ My video/
   Texte.json                             optional: titel, beschreibung, kurztext, schlagworte
 ```
 
+### Büro: bookkeeping and household, run together with your agents
+
+The **Büro** view has two sides, **Geschäftlich** (business) and **Privat**. It needs no extra software and no account; every book is a local
+SQLite file on your machine.
+
+- **Business:** quotes, invoices with consecutive numbers, partial and final invoices, reminders, recurring invoices, e-invoices (XRechnung),
+  receipts, bank statements (CSV and CAMT.053), cash book, assets, trips, working hours, VAT, cash-basis profit statement, monthly closing and
+  DATEV export. Rules follow German law, including the small-business exemption. It is a tool, not tax advice, and it never files anything itself.
+- **Private:** shopping lists, pantry, meal plan, household budget, contracts with notice periods, savings goals, chores and documents. A shopping
+  list can be shared with someone whose TermDeck is connected to yours.
+- **Reads what you drop:** put a PDF or photo into the Büro (or into its inbox folder, or fetch it from a connected mailbox). Text recognition and
+  your own Claude login read supplier, date, amount, tax rates and deadlines. Amounts that cannot be confirmed are left for you to check.
+- **Agents work there too:** give an agent access under **Einrichten**. It gets its own command line tool, limited to its side. It prepares
+  everything; booking, issuing, deleting and sending wait for your yes. Ready-made workflows can run on a schedule.
+- **Nothing gets lost:** issued invoices and bookings are never changed, only reversed, and linked by a check chain. A backup is made every day
+  (14 days and 12 months, optionally in a second folder) and can be test-restored with one click.
+- **On your phone:** the same Büro and Social views, plus a document scanner that finds the edges, straightens the page and makes a PDF.
+
 ### Chronicle: what happened, what was decided, what the team knows
 
 **Chronik** in the top bar is the memory of your team. It fills itself; you only read, search and confirm.
@@ -312,8 +330,10 @@ Terminals in which nothing runs are not reopened at the next start. When an agen
 minutes. Terminals you opened yourself stay until you close them; **Unbenutzte schließen** in the tile view closes all empty ones.
 
 ### TermDeck on your phone
-A small web app for your team: talk to the control room, chat with every agent, answer questions, see tasks. No app store.
-1. Set up a room server once (see *Rooms*). The phone app is served by it under `/handy/`.
+A small web app for your team: talk to the control room, chat with every agent, answer questions, see tasks, run
+Büro and Social, scan receipts and letters. No app store.
+1. Set up a room server once (see *Rooms*). The phone app is served by it under `/handy/`. Without a server of your own it also works through a
+   connected TermDeck whose owner has one (see *Connect with someone else's TermDeck*): it only registers the room and never sees its key.
 2. Choose **Handy** in the team view and scan the QR code with your phone.
 3. Put the page on the home screen, compare the four digits on both screens and accept at the computer.
 4. Set up Face ID, Touch ID or your fingerprint. TermDeck asks for it on every start and before anything is deleted or sent.

@@ -15,6 +15,7 @@ HILFE = """Befehle:
   suche "Text" [--tage 365] [--ordner …]   nach Absender, Betreff und Inhalt suchen
   lies NUMMER [--ordner …]                 eine E-Mail ganz lesen
   anhang NUMMER NR [--ordner …]            einen Anhang in den Ordner Eingang speichern
+  beleg NUMMER [NR]                        Rechnung oder Beleg aus dem Anhang ins Büro legen
   ordner                                   Ordner des Postfachs auflisten
   postfaecher                              Postfächer deiner Abteilung auflisten
 Bei mehreren Postfächern: --postfach ADRESSE
@@ -55,6 +56,11 @@ def body(m):
 def when(m):
     try: return email.utils.parsedate_to_datetime(str(m["date"])).astimezone().strftime("%d.%m.%Y %H:%M")
     except Exception: return "ohne Datum"
+
+
+def stamp(m):
+    try: return int(email.utils.parsedate_to_datetime(str(m["date"])).timestamp())
+    except Exception: return 0
 
 
 def utf7(s):  # Ordnernamen mit Umlauten
@@ -102,13 +108,19 @@ def holen(q):
             except imaplib.IMAP4.error: ok = "NO"
             if ok != "OK": return {"error": "suche"}
         else: d = M.uid("SEARCH", None, "SINCE", since)[1]
-        ids = (d[0] or b"").split() if d else []; total = len(ids); ids = ids[-LIMIT:]
+        ids = (d[0] or b"").split() if d else []; total = len(ids); ids = ids[-400 if cmd == "anhaenge" else -LIMIT:]
         out = []
+        if ids and cmd == "anhaenge":  # nur E-Mails mit Rechnung, Beleg oder Foto im Anhang; der Aufbau genügt, der Inhalt bleibt auf dem Server
+            mit = []
+            for x in M.uid("FETCH", b",".join(ids).decode(), "(UID BODYSTRUCTURE)")[1]:
+                s = (b" ".join(x) if isinstance(x, tuple) else x or b"").decode("utf-8", "replace"); u = re.search(r"UID (\d+)", s)
+                if u and (re.search(r'"(application|text)" "(pdf|xml|x-pdf)"', s, re.I) or re.search(r'"[^"]*\.(pdf|xml|jpe?g|png|heic)(\?=)?"', s, re.I) and re.search(r'"attachment"', s, re.I)): mit.append(u[1].encode())
+            ids = mit[-60:]
         if ids:
             for x in M.uid("FETCH", b",".join(ids).decode(), "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")[1]:
                 if not isinstance(x, tuple): continue
                 h = x[0].decode("ascii", "replace"); m = email.message_from_bytes(x[1], policy=email.policy.default); u = re.search(r"UID (\d+)", h)
-                out.append({"id": u[1] if u else "?", "new": "\\Seen" not in h, "from": clean(m["from"], 90), "subject": clean(m["subject"], 140), "date": when(m)})
+                out.append({"id": u[1] if u else "?", "new": "\\Seen" not in h, "from": clean(m["from"], 90), "subject": clean(m["subject"], 140), "date": when(m), "ts": stamp(m)})
         return {"list": out[::-1], "total": total}
     finally:
         try: M.logout()
@@ -140,14 +152,15 @@ def werkzeug(a):
         else: rest.append(x)
     cmd = rest.pop(0) if rest else ""
     if cmd in ("whatsapp", "anrufe", "entwurf", "anruf", "vorschlaege"): pass
-    elif cmd not in ("neu", "suche", "lies", "anhang", "ordner", "postfaecher"): print(HILFE); return 0 if cmd in ("", "hilfe", "--help") else 2
+    elif cmd not in ("neu", "suche", "lies", "anhang", "beleg", "ordner", "postfaecher"): print(HILFE); return 0 if cmd in ("", "hilfe", "--help") else 2
     q = {"key": o.get("als"), "cmd": cmd, "days": o.get("tage") or (365 if cmd == "suche" else 2), "folder": o.get("ordner"), "box": o.get("postfach")}
     if cmd == "whatsapp": q["text"] = " ".join(rest)
     if cmd == "entwurf": q["an"] = rest[0] if rest else ""; q["text"] = " ".join(rest[1:])
     if cmd == "anruf": q["an"], q["ziel"], q["text"] = (rest + ["", "", ""])[0], (rest + ["", "", ""])[1], " ".join(rest[2:])
     if cmd == "suche": q["text"] = " ".join(rest)
-    if cmd in ("lies", "anhang"): q["id"] = rest[0] if rest else ""
+    if cmd in ("lies", "anhang", "beleg"): q["id"] = rest[0] if rest else ""
     if cmd == "anhang": q["nr"] = rest[1] if len(rest) > 1 else 1
+    if cmd == "beleg" and len(rest) > 1: q["nr"] = rest[1]
     try:
         s = socket.socket(socket.AF_UNIX); s.settimeout(60); s.connect(o["kanal"]); s.sendall(json.dumps(q).encode() + b"\n"); b = b""
         while True:

@@ -1,0 +1,19 @@
+// termdeck – Büro: fertige Abläufe für die zuständige Kraft. Gebucht, ausgestellt und gesendet wird dabei nie ohne das Ja der Leitung
+'use strict';
+const WERK = [1, 2, 3, 4, 5], X = 'Schau zuerst mit deinem Büro-Werkzeug nach, trag Ergebnisse dort ein und fasse dich im Bericht kurz. Ist nichts zu tun, sag: NICHTS ZU TUN.';
+module.exports = [
+  { id: 'belege', bereich: 'firma', name: 'Belege vorbereiten', wann: 'werktags um 17 Uhr', when: { kind: 'daily', at: '17:00', days: WERK }, kurz: 'Neue Belege prüfen, Konto und Steuersatz vorschlagen, passende Bankumsätze zuordnen und zur Freigabe legen.',
+    text: `Geh die neuen Belege durch (f.belege status=inbox). Sieh jede Datei an und ergänze Lieferant, Datum, Betrag, Steuersatz und Konto. Was vollständig und eindeutig ist, bittest du zu buchen. Passt ein offener Bankumsatz (f.bank) zu einem Beleg oder einer Rechnung, bitte um die Zuordnung. Unklares nennst du mit einer konkreten Frage. ${X}` },
+  { id: 'mahnen', bereich: 'firma', name: 'Offene Rechnungen nachhalten', wann: 'montags um 9 Uhr', when: { kind: 'daily', at: '09:00', days: [1] }, kurz: 'Überfällige Rechnungen finden und die Erinnerung fertig zur Freigabe legen.',
+    text: `Prüf die offenen Rechnungen (f.rechnungen status=open) und die Bankumsätze: Ist etwas bezahlt, aber noch nicht zugeordnet? Für jede wirklich überfällige Rechnung liest du den Text der nächsten Mahnstufe (f.mahntext) und bittest dann um die Mahnung. Nenne Kunde, Betrag und Tage. ${X}` },
+  { id: 'monat', bereich: 'firma', name: 'Monatsabschluss vorbereiten', wann: 'am 3. jedes Monats um 9 Uhr', when: { kind: 'monthly', day: 3, at: '09:00' }, kurz: 'Vormonat prüfen, Lücken nennen und das Ergebnis erklären.',
+    text: `Bereite den Abschluss des Vormonats vor: f.abschluss und f.pruefen zeigen, was fehlt. Räum auf, was du kannst, und nenne den Rest als kurze Liste. Erklär danach in drei Sätzen, wie der Monat lief: Einnahmen, größte Ausgaben, was bleibt. Festgeschrieben wird erst, wenn die Leitung das will. ${X}` },
+  { id: 'steuer', bereich: 'firma', name: 'Umsatzsteuer vorbereiten', wann: 'am 5. jedes Monats um 9 Uhr', when: { kind: 'monthly', day: 5, at: '09:00' }, kurz: 'Ist eine Voranmeldung fällig, Zahlen prüfen und zum Übertragen bereitlegen.',
+    text: `Sieh mit f.ust-liste nach, ob diesen Monat eine Voranmeldung fällig ist. Wenn ja: Prüf die Zahlen gegen Rechnungen und Belege, nenne Zahllast, Abgabetag und alles, was noch fehlt. Abgegeben wird nur von der Leitung im Portal der Finanzverwaltung. ${X}` },
+  { id: 'einkauf', bereich: 'privat', name: 'Woche und Einkauf planen', wann: 'samstags um 9 Uhr', when: { kind: 'daily', at: '09:00', days: [6] }, kurz: 'Essensplan vorschlagen, Vorräte prüfen und die Einkaufsliste füllen.',
+    text: `Plan die kommende Woche: Sieh Vorräte, Rezepte und den Essensplan an. Trag für leere Tage einfache Vorschläge ein, setz Knappes und fehlende Zutaten auf die Einkaufsliste und nenn, was bald abläuft. ${X}` },
+  { id: 'haushalt', bereich: 'privat', name: 'Haushaltsbuch prüfen', wann: 'sonntags um 18 Uhr', when: { kind: 'daily', at: '18:00', days: [0] }, kurz: 'Neue Einträge einordnen, fällige Fixkosten abhaken und sagen, wie der Monat steht.',
+    text: `Geh das Haushaltsbuch durch: Ordne neue Einträge (p.geld status=neu) der richtigen Kategorie zu und sieh nach, ob fällige Fixkosten bezahlt sind. Sag in drei Sätzen, wie viel diesen Monat noch frei ist und wo ein Budget eng wird. ${X}` },
+  { id: 'fristen', bereich: 'privat', name: 'Fristen und Verträge im Blick', wann: 'montags um 8 Uhr', when: { kind: 'daily', at: '08:00', days: [1] }, kurz: 'Kündigungsfristen, Termine und neue Schreiben prüfen und rechtzeitig Bescheid geben.',
+    text: `Sieh Fristen (p.fristen), Verträge (p.fixe) und neue Dokumente (p.akten status=neu) durch. Nenne, was in den nächsten vier Wochen fällig ist oder gekündigt werden kann, mit Datum und deiner Empfehlung. Ordne neue Dokumente ein. ${X}` },
+];

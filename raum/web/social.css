@@ -59,7 +59,7 @@
 #social .so-coms .so-wish { display: flex; align-items: center; gap: 9px; margin: -4px 0 12px; font-size: 14px; color: var(--u-dim); } #social .so-wish .pi { width: 17px; height: 17px; } #social .so-crew label.so-need { display: flex; align-items: flex-start; margin: 14px 0 4px; padding: 0; background: none; color: var(--u-ink); } #social .so-need input { margin-top: 3px; } #social .so-need i { display: block; font-size: 13px; font-weight: 450; color: var(--u-dim); }
 #social .so-cmp table { table-layout: fixed; } #social .so-cmp thead th:first-child { width: 32%; } #social .so-cmp tbody th { width: auto; } #social .so-cmp tbody th :is(button, .nb) { grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: start; } #social .so-cv .so-chart { overflow: hidden; } #social .so-cv .so-chart svg { position: absolute; inset: 0 auto auto 0; }
 @media (min-width: 1021px) { #social .so-g:has(> .so-hist) { align-items: stretch; } }
-/* Rückmeldung Sina: eine Statuszeile, große Vorschaubilder, schmal erst Liste, dann Video */
+/* Gestaltung: eine Statuszeile, große Vorschaubilder, schmal erst Liste, dann Video */
 #social .so-dotg { display: inline-block; width: 8px; height: 8px; margin-right: 11px; border-radius: 50%; background: light-dark(#a8751d, #e0af68); vertical-align: 2px; }
 #social h1.so-weit { font-size: clamp(28px, 3vw, 42px); text-wrap: balance; }
 #social .so-foot { flex-wrap: wrap; } #social button.so-stat { flex: 0 0 100%; min-width: 0; box-sizing: border-box; display: flex; justify-content: flex-start; align-items: center; gap: 10px; min-height: 32px; padding: 0; background: none; box-shadow: none; font-size: 14px; text-align: left; white-space: nowrap; } #social .so-stat b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; } #social .so-stat i { margin-left: auto; font-weight: 500; color: var(--u-dim); text-decoration: underline; text-underline-offset: 4px; } #social .so-stat:hover i { color: var(--u-ink); } #social :is(.so-stat, .so-det) .pi { width: 18px; height: 18px; flex: none; }
@@ -76,7 +76,7 @@
 #social .so-foot :is(.yes, .so-trotz) { margin-left: auto; } @media (max-width: 1240px) { #social .so-foot p.wo { display: none; } } /* die Kanäle stehen weiter oben im Inhalt */
 @media (min-width: 721px) and (max-width: 1020px) { #social .so-foot { gap: 7px 14px; padding-block: 8px 10px; } }
 
-/* ---------- Neue Gestaltung (Konzept Sina): Das Video auf der Bühne beleuchtet seine Umgebung, alles andere bleibt ruhig ---------- */
+/* ---------- Neue Gestaltung  : Das Video auf der Bühne beleuchtet seine Umgebung, alles andere bleibt ruhig ---------- */
 #social { --yt: light-dark(#d23b2a, #ee6a45); --ig: light-dark(#c2569f, #d868b8); --fb: light-dark(#1d5fc0, #3b8fe6); --gold: light-dark(#7d5200, #e9b862); }
 #social .k-youtube { --k: var(--yt); } #social .k-instagram { --k: var(--ig); } #social .k-facebook { --k: var(--fb); }
 #social .so-home > :is(section) { margin-top: 44px; } #social .so-home > section:first-child { margin-top: 0; } #social .so-home h2 { font: 600 20px/1.3 Urbanist, sans-serif; letter-spacing: -.008em; }
@@ -149,3 +149,4 @@
 #social .ph-state.bad { color: var(--u-dim); }
 #social .so-alle { margin: 14px 0 -4px; font-size: 13px; color: var(--u-dim); }
 @media (min-width: 601px) and (max-width: 1300px) { #social .so-zuletzt .so-tag:nth-child(n + 5) { display: none; } } @media (min-width: 1301px) and (max-width: 1480px) { #social .so-zuletzt .so-tag:nth-child(n + 6) { display: none; } } @media (max-width: 600px) { #social .so-zuletzt .so-tag:nth-child(n + 5) { display: none; } }
+@media (max-width: 600px) { #social .so-einer.so-coms header { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 14px; } #social .so-einer.so-coms header > div { flex: 1 1 0; min-width: 0; } #social .so-einer.so-coms header > :is(img, .so-none) { flex: 0 0 63px; width: 63px; min-width: 0; height: 112px; object-fit: cover; } }
