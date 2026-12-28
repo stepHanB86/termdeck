@@ -1,0 +1,7 @@
+// termdeck – langsamer Stimmendienst: mehrere Sätze nebeneinander, aber nie über der Grenze, die der Dienst nennt
+const http=require('http'),assert=require('assert');let now=0,max=0,lim=50;
+const wav=Buffer.alloc(8044);wav.write('RIFF',0);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(44100,24);wav.writeUInt32LE(88200,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(8000,40);for(let i=44;i<8044;i+=2)wav.writeInt16LE(Math.round(6000*Math.sin(i/9)),i);
+const s=http.createServer((q,r)=>{q.resume();q.on('end',()=>{max=Math.max(max,++now);setTimeout(()=>{now--;r.setHeader('ratelimit-limit-concurrency',lim);r.end(wav)},400)})}).listen(0,'127.0.0.1',async()=>{
+const F=require('../fish.js')({config:()=>({key:'x'.repeat(20),url:'http://127.0.0.1:'+s.address().port}),usageFile:require('path').join(require('os').tmpdir(),'termdeck-test-stimmen-'+process.pid+'.json')});
+const lauf=async p=>{max=0;const w=await Promise.all([...Array(8)].map((_,i)=>F.say(p+' Satz '+i,F.voices()[0].id)));assert.ok(w.every(x=>x?.length));return max};
+assert.equal(await lauf('a'),4);assert.equal(await lauf('b'),6);lim=3;await lauf('c');assert.equal(await lauf('d'),2);assert.ok(F.status().took>=400);try{require('fs').unlinkSync(require('path').join(require('os').tmpdir(),'termdeck-test-stimmen-'+process.pid+'.json'))}catch{} console.log('Stimmendienst: alles in Ordnung');s.close();process.exit()});

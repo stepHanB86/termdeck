@@ -56,18 +56,19 @@ module.exports = function fish({ dir, config, usageFile }) {
   const usage = () => { try { const u = JSON.parse(fs.readFileSync(usageFile, 'utf8')); if (u.month === month()) return u; } catch {} return { month: month(), bytes: 0 }; }; // bytes: alles im Monat, free: davon kostenlos
   function count(n) { const u = usage(); u.bytes += n; u.free = (u.free || 0) + n; try { fs.writeFileSync(usageFile, JSON.stringify(u)); } catch {} }
 
-  // Höchstens zwei Anfragen zugleich, sonst lehnt Fish ab und mitten in einer Meldung fehlt ein Satz
-  let act = 0; const line = [], slot = () => new Promise((ok) => (act < 2 ? (act++, ok()) : line.push(ok))), free = () => { const n = line.shift(); if (n) n(); else act--; };
-  async function say(text, id) { await slot(); try { for (let i = 0; i < 4; i++) { if (i) await new Promise((ok) => setTimeout(ok, [0, 600, 1500, 3000][i])); const w = await once(text, id); if (w || Date.now() < bad || !key()) return w; } return null; } finally { free(); } }
+  // Die kostenlose Fassung braucht zeitweise 40 Sekunden je Anfrage, egal wie viele zugleich laufen: also mehrere Sätze nebeneinander, aber immer mit Abstand zur Grenze, die Fish nennt
+  let act = 0, most = 4, took = 0; const line = [], slot = () => new Promise((ok) => (act < most ? (act++, ok()) : line.push(ok))), free = () => { const n = line.shift(); if (n) n(); else act--; };
+  async function say(text, id) { await slot(); const t0 = Date.now(); try { for (let i = 0; i < 4 && Date.now() - t0 < 90000; i++) { if (i) await new Promise((ok) => setTimeout(ok, [0, 600, 1500, 3000][i])); const w = await once(text, id); if (w || Date.now() < bad || !key()) return w; } return null; } finally { free(); } }
   async function once(text, id) {
     const v = find(id) || list()[0], k = key();
     if (!v || !k || Date.now() < bad) return null;
     const ck = v.id + '|' + text;
     if (cache.has(ck)) { const w = cache.get(ck); cache.delete(ck); cache.set(ck, w); return w; }
     try {
-      const r = await fetch((config().url || 'https://api.fish.audio') + '/v1/tts', {
-        method: 'POST', signal: AbortSignal.timeout(45000), headers: { Authorization: `Bearer ${k}`, 'Content-Type': 'application/msgpack', model: MODEL },
+      const t0 = Date.now(), r = await fetch((config().url || 'https://api.fish.audio') + '/v1/tts', {
+        method: 'POST', signal: AbortSignal.timeout(100000), headers: { Authorization: `Bearer ${k}`, 'Content-Type': 'application/msgpack', model: MODEL },
         body: pack({ text, references: [{ audio: sample(v.id), text: v.text }], format: 'wav', sample_rate: 44100, language: 'de', latency: 'balanced' }) });
+      const lim = +r.headers.get('ratelimit-limit-concurrency'); if (lim > 0) most = Math.max(1, Math.min(6, lim - 1)); took = Date.now() - t0;
       if (!r.ok) { why = { 401: 'Schlüssel ungültig', 402: 'Kostenlose Fassung abgelehnt', 429: 'Grenze der kostenlosen Nutzung erreicht' }[r.status] || `Fehler ${r.status}`; if ([401, 402, 403].includes(r.status)) bad = Date.now() + 60000; return null; } // alles andere wird gleich noch einmal versucht
       let w = level(await studio.fern(level(Buffer.from(await r.arrayBuffer())))); if (w.length < 2000) return null; if (v.klang) w = level(klang(w, v.klang)); // erst reinigen, dann Klangfarbe, immer gleich laut
       why = ''; count(Buffer.byteLength(text)); cache.set(ck, w); if (cache.size > 80) cache.delete(cache.keys().next().value);
@@ -75,6 +76,6 @@ module.exports = function fish({ dir, config, usageFile }) {
     } catch { why = 'nicht erreichbar'; return null; }
   }
   const hear = (id) => { const v = find(id), w = sample(id); return v?.klang && w ? klang(w, v.klang) : w; };
-  return { say, ready, check, leitung, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), key: !!key(), error: why, bytes: usage().bytes, free: usage().free || 0 }) };
+  return { say, ready, check, leitung, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), took, key: !!key(), error: why, bytes: usage().bytes, free: usage().free || 0 }) };
 };
 module.exports.pack = pack; module.exports.MODEL = MODEL; module.exports.level = level;
