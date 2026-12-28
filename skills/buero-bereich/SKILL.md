@@ -21,6 +21,7 @@ Der Pfad steht in deinen Vorgaben. Aufruf: `WERKZEUG BEFEHL feld=wert feld="mehr
 3. Mehrere Steuersätze auf einem Bon werden aufgeteilt, nicht gemittelt.
 4. Steht eine Frist im Schreiben, trag sie mit ein.
 5. Einen Betrag, den du nicht sicher lesen kannst, lässt du offen und fragst.
+6. „Gelesen“ setzt termdeck, „bestätigt“ setzt nur ein Mensch mit „Stimmt so“. Erst dann zählt die Vorsteuer. Leg der Leitung unbestätigte Belege vor, Leistungen aus dem Ausland zuerst, und trag das Leistungsdatum ein, wenn es dasteht.
 
 ## Geschäftlich
 - **Rechnung:** Kunde (`f.kontakt`), dann `f.entwurf` mit Leistung, Zeitraum und Preis, dann `f.ausstellen`. Die Nummer entsteht erst mit dem Ja der Leitung und nie zweimal. Falsches wird storniert, nicht geändert.
