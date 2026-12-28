@@ -1,0 +1,12 @@
+// Von Hand, kostet wenige Cent: echtes Live-Gespräch mit künstlichem Mikrofon. node test/live-echt.js <ton.wav> <telefon.json>
+const { lab } = require('./lab.js'), fs = require('fs'), path = require('path'), os = require('os');
+(async () => {
+  const [wav, tel, stimme = 'marin', modell = 'schnell'] = process.argv.slice(2), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-live-')), F = await require('./anlage.js').fish(), st = path.join(dir, 'stimmen'); fs.mkdirSync(st); fs.writeFileSync(path.join(st, 'a.wav'), Buffer.alloc(4000)); fs.writeFileSync(path.join(st, 'stimmen.json'), JSON.stringify([{ id: 'a', name: 'A', sex: 'w', note: '', file: 'a.wav', text: 'Probe' }])); const L = await lab({ dir, w: 1400, h: 900, settings: { speech: { key: 'probe-0123456789abcdef' } }, extra: { TERMDECK_FISH_LIVE: F.url, PATH: `/usr/bin:/bin:${path.join(__dirname, 'bin')}` }, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}%noloop`, '--autoplay-policy=no-user-gesture-required'] });
+  try {
+    if (tel) { const o = JSON.parse(fs.readFileSync(tel, 'utf8')); fs.writeFileSync(path.join(L.B, 'telefon.json'), JSON.stringify(o)); const r = await L.ev(`return await deck.phoneSet({mode:'server',only:true,...${JSON.stringify(o)}}) || 'kein Weg'`); if (r?.error || typeof r === 'string') console.log('Telefon:', JSON.stringify(r)); }
+    await L.click('#view-team'); console.log('Zustand', JSON.stringify(await L.ev(`return await deck.live('wahl',{stimme:'${stimme}',modell:'${modell}'})`)));
+    await L.ev(`window._p=[];window._t=performance.now();document.querySelector('.cmd-live').click();let s='';setInterval(()=>{const T=window.teamUi._T,x=T.leitung?T.leitung.state:'aus';if(x!==s){s=x;window._p.push([Math.round(performance.now()-window._t),x])}},20)`);
+    await L.sleep(9000); if (process.env.BILD) await L.shot(process.env.BILD); for (let i = 0; i < 160; i++) { await L.sleep(500); if (i > 6 && await L.ev(`return !window.teamUi._T.leitung`)) break; }
+    console.log((await L.ev('return window._p')).map((x) => `${(x[0] / 1000).toFixed(2)} ${x[1]}`).join('\n')); for (const m of await L.ev(`return window.teamUi._T.chat.map(x=>[x.who,x.text])`)) console.log(m.join(': ')); console.log(JSON.stringify(await L.ev(`return await deck.buero('p.einkauf')`)).slice(0, 700)); console.log('Fehler', L.errors.slice(0, 5));
+  } finally { await L.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); }
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -24,7 +24,9 @@ let win = null;
 let meetings = null; // siehe meeting.js
 let team = null; // siehe team.js
 const allWins = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
-const broadcast = (ch, ...args) => { if (ch === 'meetings:changed') setTimeout(() => raeume?.onMeeting(args[0]), 0); if (ch === 'buero:state' || ch === 'social:state') setTimeout(() => handy?.bereich(ch.split(':')[0]), 0); for (const w of allWins()) w.webContents.send(ch, ...args); };
+// Ein Schleier für alle Kräfte: Die Cloud-KI sieht Platzhalter, die Leitung sieht hier wieder die echten Werte
+const Schleier = require('./schwaerzen.js').schleier({ namen: () => buero?.eigene?.() || [], max: 60000, ab: 1000 + Math.floor(Math.random() * 8000) * 10 });
+const broadcast = (ch, ...args) => { if (ch === 'meetings:changed') setTimeout(() => raeume?.onMeeting(args[0]), 0); if (ch === 'buero:state' || ch === 'social:state') setTimeout(() => handy?.bereich(ch.split(':')[0]), 0); if (/^team:/.test(ch) && Schleier.n) args = args.map(Schleier.zeig); for (const w of allWins()) w.webContents.send(ch, ...args); };
 
 function cwdOf(id) {
   const p = ptys.get(id);
@@ -975,6 +977,7 @@ app.on('will-quit', () => share.stop());
 const duck = (MAC ? require('./mac.js').leiser : require('./leiser.js'))({ file: path.join(TEAM_BASE, 'team', 'leiser.json'), ownPids: () => [process.pid, ...app.getAppMetrics().map((m) => m.pid)], enabled: () => team?.ducking() !== false, soft: () => team?.hushing() });
 ipcMain.handle('speech:duck', (_e, ms, hush) => (ms ? duck.on(ms, !!hush) : duck.off())); duck.heal(); app.on('will-quit', () => duck.stop());
 team = require('./team.js')({
+  schleier: Schleier, lesen: (d) => buero?.lesen?.(d) || Promise.resolve(''),
   takeover, outs, idleSec, updated: () => fresh.ready(),
   hearing: () => fs.existsSync(VOICE_PY), speaking: speech.available, fish: () => speech.status().ready, codeDir: __dirname,
   voices: speech.voices, brief: (r) => zentrale.brief(r), ...(HIDDEN && !process.env.TERMDECK_CHRONIK ? {} : { tell: (r) => zentrale.tell(r) }), backup: { to: HIDDEN ? path.join(TEAM_BASE, 'sicherung') : path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'termdeck/sicherung'), vault: HIDDEN ? null : safeStorage },
@@ -1004,10 +1007,11 @@ ipcMain.handle('zentrale:history', () => zentrale.history());
 ipcMain.on('zentrale:warm', (_e, me) => zentrale.warm(me));
 ipcMain.on('zentrale:cancel', () => zentrale.cancel());
 ipcMain.on('zentrale:clear', () => zentrale.clear());
-ipcMain.handle('speech:say', (_e, text, voice) => speech.say(text, voice));
+ipcMain.handle('speech:say', (_e, text, voice) => speech.say(Schleier.laut(text), voice));
 ipcMain.on('themes', (e, id) => { try { e.returnValue = id ? require('./themen.js').css(id) : require('./themen.js').list(); } catch (err) { console.error('Design', err.message); e.returnValue = []; } });
-ipcMain.handle('speech:sample', (_e, id) => speech.sample(id));
+ipcMain.handle('speech:sample', (_e, id) => { const h = /^haus:([a-z]{3,12})$/.exec(String(id)); if (h) try { return fs.readFileSync(path.join(__dirname, 'assets', 'haus', h[1] + '.wav')); } catch { return null; } return speech.sample(id); });
 ipcMain.handle('speech:status', () => { const own = !!settings().speech?.sealed, s = speech.status(); return { ...s, own, lost: own && !s.key }; });
+const live = require('./live.js')({ ipcMain, settings, merken: (o) => { fs.writeFileSync(SETTINGS_FILE + '.neu', JSON.stringify({ ...settings(), ...o }, null, 2), { mode: 0o600 }); fs.renameSync(SETTINGS_FILE + '.neu', SETTINGS_FILE); }, mail: () => mail, phone: () => phone, speech, schleier: Schleier, win: () => win }); app.on('will-quit', () => live.stop());
 ipcMain.handle('speech:key', async (_e, k) => {
   k = String(k || '').trim(); if (k && !/^[\w.-]{16,200}$/.test(k)) return { error: 'Das sieht nicht nach einem Schlüssel aus.' };
   if (k) { const e = await speech.check(k); if (e) return { error: e }; }
@@ -1055,16 +1059,17 @@ app.whenReady().then(() => { social = require('./social.js')({ ipcMain, dir: TEA
 app.on('will-quit', () => social?.stop());
 // Büro: Buchhaltung der Firma und Haushalt, mit Ablage und Werkzeug für die Kräfte
 let buero = null;
-app.whenReady().then(() => { const attrappe = process.env.TERMDECK_BUERO_KI; buero = require('./buero.js')({ ipcMain, dir: TEAM_BASE, session, broadcast, team: () => team, node: process.execPath, druck: (h, o) => require('./pdf.js').druck(h, o), briefe: () => team?.briefe || null, ki: HIDDEN ? (attrappe ? async () => ({ text: fs.readFileSync(attrappe, 'utf8') }) : null) : (r) => zentrale.tell(r), mail: () => mail,
+app.whenReady().then(() => { const attrappe = process.env.TERMDECK_BUERO_KI; buero = require('./buero.js')({ ipcMain, dir: TEAM_BASE, session, broadcast, schleier: Schleier, team: () => team, node: process.execPath, druck: (h, o) => require('./pdf.js').druck(h, o), briefe: () => team?.briefe || null, ki: HIDDEN ? (attrappe ? async () => ({ text: fs.readFileSync(attrappe, 'utf8') }) : null) : (r) => zentrale.tell(r), mail: () => mail,
   save: async (name, inhalt) => { if (HIDDEN) { const f = path.join(TEAM_BASE, name); fs.writeFileSync(f, inhalt); return f; } const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name) }); if (r.canceled || !r.filePath) return null; fs.writeFileSync(r.filePath, inhalt, { mode: 0o600 }); return r.filePath; },
   pickDir: async () => { if (HIDDEN) return process.env.TERMDECK_BUERO_ORDNER || null; const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; },
   open: (f) => { if (HIDDEN) console.log('OPEN', f); else require('electron').shell.openPath(f); }, reveal: (f) => { if (HIDDEN) console.log('REVEAL', f); else require('electron').shell.openPath(f); },
   klein: (b, w) => { try { const im = require('electron').nativeImage.createFromBuffer(b); return im.isEmpty() || im.getSize().width <= w ? null : im.resize({ width: w, quality: 'best' }).toJPEG(86); } catch { return null; } },
+  pixel: (b, l) => { try { const N = require('electron').nativeImage; let im = N.createFromBuffer(b); if (im.isEmpty()) return null; const { width, height } = im.getSize(), p = require('./schwaerzen.js').brennen(Buffer.from(im.toBitmap()), width, height, l); im = N.createFromBitmap(p, { width, height }); if (width > 1700) im = im.resize({ width: 1700, quality: 'best' }); return im.toJPEG(84); } catch { return null; } },
   notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.executeJavaScript('window.bueroUi.show(true)'); }); brief(x); } }); });
 app.on('will-quit', () => buero?.stop());
 // TermDeck am Handy
 let handy = null;
-app.whenReady().then(() => { handy = require('./mobil.js')({ ipcMain, dir: TEAM_BASE, broadcast, team: () => team, getWin: () => win, transcribe, prepare: () => startVoice(), say: (t, v) => speech.say(t, v), sample: (id) => speech.sample(id), idleSec, ber: require('./handy-bereiche.js')({ buero: () => buero, social: () => social, film: require('./film.js')({ dir: TEAM_BASE }), klein: (b, w) => { const im = require('electron').nativeImage.createFromBuffer(b); return im.isEmpty() || im.getSize().width <= w ? null : im.resize({ width: w, quality: 'best' }).toJPEG(80); } }), drop: writeDrop, outs,
+app.whenReady().then(() => { handy = require('./mobil.js')({ ipcMain, dir: TEAM_BASE, broadcast, team: () => team, getWin: () => win, transcribe, prepare: () => startVoice(), say: (t, v) => speech.say(Schleier.laut(t), v), sample: (id) => speech.sample(id), idleSec, ber: require('./handy-bereiche.js')({ buero: () => buero, social: () => social, film: require('./film.js')({ dir: TEAM_BASE }), klein: (b, w) => { const im = require('electron').nativeImage.createFromBuffer(b); return im.isEmpty() || im.getSize().width <= w ? null : im.resize({ width: w, quality: 'best' }).toJPEG(80); } }), drop: writeDrop, outs,
   ...(HIDDEN && process.env.TERMDECK_PUSH_LOG ? { sendPush: async (sub, m) => { fs.appendFileSync(process.env.TERMDECK_PUSH_LOG, JSON.stringify(m) + '\n'); return { ok: true }; } } : {}),
   notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); }); brief(x); } });
   team.do('state').then((s) => handy.state(s), () => {}); });

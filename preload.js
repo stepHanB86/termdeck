@@ -82,6 +82,7 @@ contextBridge.exposeInMainWorld('deck', {
   say: (text, voice) => ipcRenderer.invoke('speech:say', text, voice),
   themes: () => ipcRenderer.sendSync('themes'),
   themeCss: (id) => ipcRenderer.sendSync('themes', String(id)),
+  live: (op, a) => ipcRenderer.invoke('live', op, a), onLiveTon: (f) => ipcRenderer.on('live:ton', (_e, n, b) => f(n, b)), onLiveStumm: (f) => ipcRenderer.on('live:stumm', (_e, t) => f(t)),
   saySample: (id) => ipcRenderer.invoke('speech:sample', id),
   sayKey: (k) => ipcRenderer.invoke('speech:key', k),
   sayStatus: () => ipcRenderer.invoke('speech:status'),

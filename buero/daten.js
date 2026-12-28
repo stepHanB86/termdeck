@@ -62,7 +62,7 @@ const JSONS = { rechnungen: ['buyer', 'seller', 'lines'], belege: ['splits', 'su
 const iban = (x) => { const t = String(x || '').replace(/\s/g, '').toUpperCase(); if (!t) return ''; const ok = /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(t) && (!t.startsWith('DE') || t.length === 22) && BigInt((t.slice(4) + t.slice(0, 4)).replace(/[A-Z]/g, (c) => c.charCodeAt(0) - 55)) % 97n === 1n; if (!ok) no('Diese IBAN stimmt nicht. Bitte prüfen, meist ist es ein Zahlendreher.'); return t; };
 const eine = (s, n = 200) => String(s ?? '').replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), mehr = (s, n = 2000) => String(s ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '').trim().slice(0, n);
 
-const NEU = [['belege', 'confirmed_on', 'TEXT'], ['belege', 'confirmed_by', "TEXT NOT NULL DEFAULT ''"], ['firma', 'report_from', 'TEXT']];
+const NEU = [['belege', 'confirmed_on', 'TEXT'], ['belege', 'confirmed_by', "TEXT NOT NULL DEFAULT ''"], ['firma', 'report_from', 'TEXT'], ['dinge', 'shop', "TEXT NOT NULL DEFAULT ''"], ['haeufig', 'shop', "TEXT NOT NULL DEFAULT ''"]];
 function oeffnen(file, schema = SCHEMA) {
   const { DatabaseSync } = require('node:sqlite'); if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(file); db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA recursive_triggers = ON; PRAGMA busy_timeout = 4000;'); for (const s of schema) db.exec(s);

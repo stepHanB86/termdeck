@@ -51,6 +51,7 @@ module.exports = function fish({ dir, config, usageFile }) {
     } catch { return 'Fish Audio ist gerade nicht erreichbar.'; }
   }
   const ready = () => !!key() && list().length > 0;
+  const leitung = (id) => { const v = find(id) || list()[0], k = key(); return v && k && Date.now() >= bad ? { key: k, audio: sample(v.id), text: v.text } : null; }; // für das Live-Gespräch
   const month = () => new Date().toISOString().slice(0, 7);
   const usage = () => { try { const u = JSON.parse(fs.readFileSync(usageFile, 'utf8')); if (u.month === month()) return u; } catch {} return { month: month(), bytes: 0 }; }; // bytes: alles im Monat, free: davon kostenlos
   function count(n) { const u = usage(); u.bytes += n; u.free = (u.free || 0) + n; try { fs.writeFileSync(usageFile, JSON.stringify(u)); } catch {} }
@@ -74,6 +75,6 @@ module.exports = function fish({ dir, config, usageFile }) {
     } catch { why = 'nicht erreichbar'; return null; }
   }
   const hear = (id) => { const v = find(id), w = sample(id); return v?.klang && w ? klang(w, v.klang) : w; };
-  return { say, ready, check, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), key: !!key(), error: why, bytes: usage().bytes, free: usage().free || 0 }) };
+  return { say, ready, check, leitung, sample: hear, key, voices: () => list().map(({ id, name, sex, note, group, stil, ok }) => ({ id, name, sex, note, ...(group ? { group, stil, ok } : {}) })), status: () => ({ ready: ready(), key: !!key(), error: why, bytes: usage().bytes, free: usage().free || 0 }) };
 };
 module.exports.pack = pack; module.exports.MODEL = MODEL; module.exports.level = level;

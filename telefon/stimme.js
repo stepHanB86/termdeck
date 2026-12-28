@@ -12,7 +12,7 @@ function unpack(b) {
   }; return read();
 }
 // play(pcm) bekommt den Ton, fail(text) alles, was bei einer Störung noch nicht zu hören war
-function speaker({ key, text, audio, play, fail }) {
+function speaker({ key, text, audio, play, fail, rate = 8000 }) {
   let ws = null, wait = [], turn = null, rest = Buffer.alloc(0), guard = 0;
   const send = (o) => { const d = pack(o); if (ws?.readyState === 1) ws.send(d); else wait.push(d); };
   function lost() { const t = turn; turn = null; ws = null; wait = []; rest = Buffer.alloc(0); clearTimeout(guard); if (t) fail(t.heard ? '' : t.said.join(' ')); }
@@ -23,7 +23,7 @@ function speaker({ key, text, audio, play, fail }) {
   }
   function drop() { clearTimeout(guard); turn = null; wait = []; rest = Buffer.alloc(0); const s = ws; ws = null; try { s?.close(); } catch {} }
   return { warm: open, busy: () => !!turn, drop,
-    say(t) { t = String(t).trim(); if (!t) return; if (turn?.over) drop(); open(); if (!turn) { turn = { said: [], heard: false }; send({ event: 'start', request: { text: '', references: [{ audio, text }], format: 'pcm', sample_rate: 8000, latency: 'low', language: 'de' } }); watch(); } turn.said.push(t); send({ event: 'text', text: t + ' ' }); send({ event: 'flush' }); },
+    say(t) { t = String(t).trim(); if (!t) return; if (turn?.over) drop(); open(); if (!turn) { turn = { said: [], heard: false }; send({ event: 'start', request: { text: '', references: [{ audio, text }], format: 'pcm', sample_rate: rate, latency: 'low', language: 'de' } }); watch(); } turn.said.push(t); send({ event: 'text', text: t + ' ' }); send({ event: 'flush' }); },
     end() { if (turn && !turn.over) { turn.over = true; send({ event: 'stop' }); } } };
 }
 module.exports = { speaker, unpack, pack };

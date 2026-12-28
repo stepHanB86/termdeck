@@ -288,6 +288,13 @@ My video/
   Texte.json                             optional: titel, beschreibung, kurztext, schlagworte
 ```
 
+### Live conversation with your control centre
+
+The control centre only listens after a click. For a real back-and-forth, press **Live**: you speak, it answers within about a second, takes orders for your
+team, fills the shopping list and the books, and tells you when an agent is done. End it with *Gespräch beenden*, a click on the sphere, or by saying so.
+It uses OpenAI's realtime model (your own key, or your TARVI server) and costs roughly 2 to 3 cents per minute; its voice is the one you chose for the
+control centre.
+
 ### Büro: bookkeeping and household, run together with your agents
 
 The **Büro** view has two sides, **Geschäftlich** (business) and **Privat**. It needs no extra software and no account; every book is a local
@@ -304,6 +311,11 @@ SQLite file on your machine.
   everything; booking, issuing, deleting and sending wait for your yes. Ready-made workflows can run on a schedule.
 - **Nothing gets lost:** issued invoices and bookings are never changed, only reversed, and linked by a check chain. A backup is made every day
   (14 days and 12 months, optionally in a second folder) and can be test-restored with one click.
+- **One line for everything:** type or say "milk and bread at the corner shop", "rent 850 euros monthly" or "lunch 18.63 for two burgers". If it is not
+  clear whether an expense is private or business, the Büro asks, and a business expense without a receipt stays marked until you add one.
+- **Fixed and variable costs per month:** one page shows both next to your income, with a table of all twelve months. Shopping lists can be split by shop.
+- **Private by design:** files are read on your own computer. If the AI has to help, it only receives text with names, addresses, bank details and
+  numbers replaced; *Das sieht die KI* shows exactly that text and the blacked-out page. Mail agents get their messages and attachments the same way.
 - **On your phone:** the same Büro and Social views, plus a document scanner that finds the edges, straightens the page and makes a PDF.
 
 ### Chronicle: what happened, what was decided, what the team knows

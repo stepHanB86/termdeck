@@ -56,17 +56,23 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
   const mark = () => { const t = DIRS.map((d) => { try { return fs.statSync(path.join(d, 'stimmen.json')).mtimeMs; } catch { return ''; } }).join('|'); return /\d/.test(t) ? `${cfg?.ssh}|${t}` : ''; };
   function deckVoices() { const o = []; for (const d of DIRS) try { for (const v of JSON.parse(fs.readFileSync(path.join(d, 'stimmen.json'), 'utf8'))) { const at = v.id && v.file && path.join(d, path.basename(v.file)); if (at && !o.some((x) => x.id === v.id) && fs.existsSync(at)) o.push({ ...v, at }); } } catch {} return o; }
   function sync() {
-    if (cfg?.mode !== 'dienst') return Promise.resolve(); // Der TARVI-Server spricht am Telefon mit seinen eigenen Stimmen
+    const haus = cfg?.mode === 'server'; if (cfg?.mode !== 'dienst' && !(haus && V.kann)) return Promise.resolve(); // Ein älterer TARVI-Server spricht am Telefon nur mit seinen eigenen Stimmen
     const m = mark(); if (V.job) return V.job; if (!m || (V.mark === m && V.state === 'da')) return Promise.resolve();
     return V.job = (async () => {
       const l = deckVoices(), raw = (v) => fs.readFileSync(v.at), meta = (v) => ({ id: v.id, name: v.name, sex: v.sex, note: v.note || '', text: v.text || '' });
       const r = await ask('PUT', '/calls/voices', { voices: l.map((v) => ({ ...meta(v), hash: crypto.createHash('sha256').update(raw(v)).digest('hex') })) }); if (r.error) { V.state = r.status === 404 || r.status === 405 ? 'alt' : 'neu'; return; }
+      if (haus) { V.fehlt = new Set(r.body.missing || []); r.body.missing = []; } // dort liegen nur die Stimmen, die wirklich telefonieren: Die Aufnahme geht mit, sobald eine gewählt ist
       const bad = new Set(); for (const k of r.body.missing || []) { const v = l.find((x) => x.id === k); if (!v) continue; const x = await ask('POST', '/calls/voices', { ...meta(v), data: raw(v).toString('base64') }); if (x.error) bad.add(k); }
       V.list = l.filter((v) => !bad.has(v.id)).map(({ id, name, sex, note, group }) => ({ id, name, sex, note, group })); V.state = 'da'; V.mark = bad.size ? '' : m;
     })().catch(() => {}).finally(() => { V.job = null; });
   }
   const put = (o) => p?.stdin.write(JSON.stringify(o) + '\n');
-  const ask = (m, path, b, q) => rpc({ m, p: path, b, q }), setup = async (c) => { const r = await rpc({ setup: c }); if (!r.error) far = r.body.cfg; return r; };
+  const wahl = (b) => { const l = [b?.voice, b?.preferences?.voice, b?.profile?.voice]; return l.filter((v) => /^deck:/.test(v || '')).map((v) => v.slice(5)); };
+  async function bring(ids) { await sync(); for (const k of new Set(ids)) { const v = V.fehlt?.has(k) && deckVoices().find((x) => x.id === k); if (!v) continue; const x = await rpc({ m: 'POST', p: '/calls/voices', b: { id: v.id, name: v.name, sex: v.sex, note: v.note || '', text: v.text || '', data: fs.readFileSync(v.at).toString('base64') } }); if (x.error) return { error: `Die Stimme ${v.name} ließ sich nicht übertragen. ${x.error}` }; V.fehlt.delete(k); } return {}; }
+  const ask = async (m, path, b, q) => {
+    const haus = cfg?.mode === 'server'; if (haus && m !== 'GET' && /^\/calls\/(jobs|preferences|profiles)/.test(path)) { const w = wahl(b); if (w.length) { const e = await bring(w); if (e.error) return e; } }
+    const r = await rpc({ m, p: path, b, q }); if (haus && path === '/calls/overview' && !r.error) { const s = r.body.preferences || {}; V.kann = 'deck_voices' in s; if (V.kann) bring([s, ...(r.body.profiles || []).map((x) => x.profile || x.document || x)].flatMap(wahl)).catch(() => {}); } return r;
+  }, setup = async (c) => { const r = await rpc({ setup: c }); if (!r.error) far = r.body.cfg; return r; };
   async function rpc(o) {
     try { await start(); } catch (e) { return { error: e.message, off: true }; }
     rest(); const id = ++n;
@@ -112,7 +118,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
     return new Promise((r) => { const q = spawn('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps', '--save-exact', ...PACKS], { cwd: lib, stdio: ['ignore', 'ignore', 'pipe'] }), t = setTimeout(() => q.kill(), 300e3); let e = ''; q.stderr.on('data', (d) => { e = (e + d).slice(-1500); }); q.on('error', () => { e = 'npm fehlt'; }); q.on('close', async (c) => { clearTimeout(t); busy = false; if (c !== 0) return r({ error: /npm fehlt/.test(e) ? 'Dafür wird npm gebraucht. Installiere Node.js und versuche es erneut.' : 'Die Installation hat nicht geklappt. Prüfe die Internetverbindung.' }); if (cfg?.mode === 'lokal' && !(await calling())) { await stop(); start().catch(() => {}); } r({ ok: true }); }); });
   });
   ipcMain.handle('phone:ask', async (_e, a) => { const r = await ask(String(a?.m || 'GET'), String(a?.p || ''), a?.b, a?.q); if (a?.p === '/calls/overview' && !r.error) sync(); { const d = !r.error && a?.m === 'DELETE' && /^\/calls\/jobs\/([\w-]+)$/.exec(String(a.p)); if (d) { orders.forget(d[1]); forgot(d[1]); } } return r; });
-  ipcMain.handle('phone:voices', async () => { await sync(); return cfg?.mode === 'server' ? { state: 'haus', voices: HOUSE } : { state: 'lokal', voices: V.list }; });
+  ipcMain.handle('phone:voices', async () => { await sync(); return cfg?.mode === 'server' ? { state: V.kann && V.state === 'da' ? 'da' : 'haus', voices: V.kann && V.state === 'da' ? [...HOUSE, ...V.list] : HOUSE } : { state: 'lokal', voices: V.list }; });
   ipcMain.handle('phone:pdf', async (_e, o) => { try { return await savePdf(String(o?.md || '').slice(0, 60000), String(o?.name || 'Gesprächsprotokoll').replace(/[\x00-\x1f/\\:*?"<>|]/g, ' ').trim().slice(0, 120), o?.kicker === 'Tagesbericht' ? 'Chronik' : 'Gesprächsprotokoll'); } catch { return { error: 'Das PDF konnte nicht erstellt werden.' }; } });
   ipcMain.on('phone:audio', (_e, a) => {
     if (a?.a === 'open') { talk = String(a.k); start().then(() => put({ a: 'open', k: talk, listen: !!a.listen }), (e) => { send({ a: 'end', k: talk, error: e.message }); talk = ''; }); }
@@ -120,7 +126,8 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
     else if (a?.d) { if ((p?.stdin.writableLength || 0) < 16000) put({ a: 'send', d: Buffer.from(a.d).toString('base64') }); }
     else if (a?.t) put({ a: 'send', t: a.t });
   });
-  const names = async () => { if (cfg?.mode === 'server') return HOUSE; if (cfg?.mode === 'lokal') return fishKey() ? deckVoices() : []; await sync(); return V.state === 'da' && (cfg?.mode !== 'dienst' || far?.fish) ? V.list : []; }, orders = require('./telefon/auftrag.js')({ ask, send, voices: names, dir, back, own, strict: () => cfg?.mode === 'server', sign: () => (cfg?.mode === 'server' ? SIGN : '') });
+  const names = async () => { if (cfg?.mode === 'server') { if (V.kann) await sync(); return V.kann && V.state === 'da' ? [...HOUSE, ...V.list] : HOUSE; } if (cfg?.mode === 'lokal') return fishKey() ? deckVoices() : []; await sync(); return V.state === 'da' && (cfg?.mode !== 'dienst' || far?.fish) ? V.list : []; }, orders = require('./telefon/auftrag.js')({ ask, send, voices: names, dir, back, own, strict: () => cfg?.mode === 'server', sign: () => (cfg?.mode === 'server' ? SIGN : '') });
   ipcMain.handle('phone:do', async (_e, o) => (cfg ? orders.run(o) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet. Das geht oben unter „Telefon“.' }));
-  return { ask, view, agent: (who, q) => (cfg ? orders.agent(who, q) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet.' }), brief: (t) => (cfg ? orders.brief(t) : Promise.resolve(null)), renamed: (key, name) => orders.renamed(key, name), forget: (id) => orders.forget(id), set: () => !!cfg, begin() { if (always()) start().catch(() => {}); }, stop() { off = true; return stop(); } };
+  const live = { kann: () => cfg?.mode === 'server', zugang: async (b) => { const r = await rpc({ live: { zugang: b } }); return r.error ? { error: r.error } : r.body; }, verbrauch: (v) => { rpc({ live: { verbrauch: v } }).catch(() => {}); } };
+  return { live, ask, view, agent: (who, q) => (cfg ? orders.agent(who, q) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet.' }), brief: (t) => (cfg ? orders.brief(t) : Promise.resolve(null)), renamed: (key, name) => orders.renamed(key, name), forget: (id) => orders.forget(id), set: () => !!cfg, begin() { if (always()) start().catch(() => {}); }, stop() { off = true; return stop(); } };
 };

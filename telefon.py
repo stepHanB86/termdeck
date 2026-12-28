@@ -140,6 +140,23 @@ class Audio:
                 self.task.cancel()
 
 
+LIVE = ("gpt-realtime-2.1-mini", "gpt-realtime-2.1")
+
+
+def live(x):
+    """Live-Gespräch mit der Zentrale: ein Zugang für eine Minute. Der Schlüssel selbst bleibt auf dem Server; der Verbrauch zählt bei TARVI mit."""
+    if "verbrauch" in x:
+        from usage import store
+        v = dict(x["verbrauch"]); model = v.pop("model", "")
+        return {"ok": model in LIVE and store.record("realtime", model, **{k: int(n) for k, n in v.items() if k in store.COUNTERS})}
+    from voice.realtime import create_realtime_secret
+    s = x["zugang"]["session"]
+    if s.get("model") not in LIVE or s.get("type") != "realtime":
+        raise ValueError("Modell nicht freigegeben")
+    r = create_realtime_secret({"expires_after": {"anchor": "created_at", "seconds": 60}, "session": s})
+    return {"value": r["value"]}
+
+
 async def main(host):
     out = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8")
     os.dup2(2, 1)               # Ausgaben fremder Module dürfen das Protokoll nicht stören
@@ -152,6 +169,8 @@ async def main(host):
     async def answer(m):
         async with gate:
             try:
+                if "live" in m:
+                    return put({"id": m["id"], "body": await asyncio.to_thread(live, m["live"])})
                 method, path = str(m.get("m")), str(m.get("p"))
                 if not allowed(method, path):
                     return put({"id": m["id"], "error": "Dieser Weg ist nicht freigegeben."})
