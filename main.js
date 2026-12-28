@@ -289,7 +289,7 @@ function withCwds(node, t = procTable()) {
     const op = p && !cpid && !xpid && findProc(p.pid, t, 'opencode'), oid = op && openSession(op), prog = p && team?.progOf(node.ptyId);
     if (oid) out.codex = `${agents.q(oc.bin() || 'opencode')} -s ${oid}`;
     else if (prog && kidsOfPid(p.pid).length) out.prog = { token: prog.token, cmd: prog.cmd };
-    if (xf) out.codex = agents.resumeCmd({ kind: 'codex', id: agents.sessionId(xf), args: argsOf(xpid), model: readCodex(xf).model });
+    if (xf) out.codex = agents.resumeCmd({ kind: 'codex', id: agents.sessionId(xf), args: argsOf(xpid), model: readCodex(xf).model, cwd: out.cwd });
     return out;
   }
   return { ...node, a: withCwds(node.a, t), b: withCwds(node.b, t) };
@@ -985,7 +985,7 @@ team = require('./team.js')({
   codexModels: () => (whichBin('codex') ? agents.codexModels(CODEX_DIR) : []),
   // Schlafen: womit die Sitzung später weitergeht, ob im Terminal noch etwas anderes läuft, und Terminal schließen
   claudeFile: (cwd, id) => path.join(CLAUDE_DIR, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`),
-  argsOf, resumeCmd: (a) => a.kind === 'prog' ? null : a.kind === 'opencode' ? `${agents.q(oc.bin() || 'opencode')} -s ${a.key.slice(9)}` : agents.resumeCmd({ kind: a.kind, id: a.kind === 'claude' ? a.key : agents.sessionId(a.file), args: argsOf(a.pid), model: a.model }),
+  argsOf, resumeCmd: (a) => a.kind === 'prog' ? null : a.kind === 'opencode' ? `${agents.q(oc.bin() || 'opencode')} -s ${a.key.slice(9)}` : agents.resumeCmd({ kind: a.kind, id: a.kind === 'claude' ? a.key : agents.sessionId(a.file), args: argsOf(a.pid), model: a.model, cwd: a.startCwd || a.cwd }),
   otherWork: (ptyId, pid) => { const p = ptys.get(ptyId); if (!p) return false; const own = new Set([pid]); for (let x = ppidOf(pid); x > 1 && x !== p.pid; x = ppidOf(x)) own.add(x); return kidsOfPid(p.pid).some((k) => !own.has(k)); },
   inMain: (ptyId) => !!win && !win.isDestroyed() && owners.get(ptyId) === win.webContents,
   closePty: (ptyId) => { const p = ptys.get(ptyId); if (p) { reap(p); try { p.kill(); } catch {} } },

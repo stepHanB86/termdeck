@@ -7,7 +7,7 @@ const path = require('path');
 const os = require('os');
 const { Tail, clip } = require('./transcript.js');
 const { speakable } = require('./speech.js');
-const { NO_UPDATE, q } = require('./agents.js');
+const AG = require('./agents.js'), { NO_UPDATE, q } = AG;
 const D = require('./app/dialog.js'), I = require('./app/intent.js'); // Gliederung und Namen der Bereiche, auch im Fenster benutzt
 
 const HOME = os.homedir();
@@ -179,7 +179,7 @@ module.exports = function team(deps) {
       arrivals.delete(ptyId);
     } else if (old && old !== key && S.people[old]) { // /clear oder neue Sitzung im selben Terminal: gleiche Person
       p = { ...S.people[old], unseen: false, result: '', ...(fresh ? { arrived: true } : {}) };
-      delete S.people[old]; agents.delete(old); flows.rekey(old, key);
+      delete S.people[old]; delete S.asleep[old]; agents.delete(old); flows.rekey(old, key);
       for (const t of S.tasks) if (t.assignee === old) t.assignee = key;
       for (const j of S.jobs) { if (j.to === old) j.to = key; if (j.from === old) j.from = key; } for (const k of S.asks) if (k.key === old) k.key = key;
     } else p = { name: freeName(), hired: Date.now() };
@@ -262,6 +262,7 @@ module.exports = function team(deps) {
       } else {
         // Codex legt sein Protokoll erst mit dem ersten Auftrag an, und eine Rückfrage steht nur auf dem Bildschirm
         key = file ? 'codex:' + path.basename(file, '.jsonl') : `codex:neu-${s.pid}`;
+        { const h = file && S.asleep[key] && agents.get(key); if (h?.asleep && (h.locked || Date.now() - proz.startMs(s.pid) < 4000)) { seen.add(key); continue; } } // wach ist erst, wer den Start überstanden hat und seinen Verlauf wirklich offen hat
         const w = lookAt(s.ptyId); raw = w ? 'waiting' : s.raw || 'idle'; sess = w ? { waitingFor: w.why } : null;
       }
       if (seen.has(key)) continue; // dieselbe Sitzung zweimal offen: eine Karte genügt
@@ -270,7 +271,7 @@ module.exports = function team(deps) {
       if (s.ptyId) ptyKey.set(s.ptyId, key);
       let a = agents.get(key);
       if (!a) { a = { key, prev: null, calm: 0, since: Date.now(), here: Date.now() }; agents.set(key, a); }
-      if (a.asleep) { const back = S.asleep[key]?.back && !a.waking; Object.assign(a, { asleep: false, waking: 0, wakes: 0, wakeErr: '', wakePty: null, gate: undefined, seen: '', prev: null, here: Date.now(), lastState: null }); delete S.asleep[key]; if (!back) log('wake', `${p.name} ist wieder wach`, key); save(); }
+      if (a.asleep) { const back = S.asleep[key]?.back && !a.waking; Object.assign(a, { asleep: false, plain: false, locked: false, waking: 0, wakes: 0, wakeErr: '', wakePty: null, gate: undefined, seen: '', prev: null, here: Date.now(), lastState: null }); delete S.asleep[key]; if (!back) log('wake', `${p.name} ist wieder wach`, key); save(); }
       const t = kind === 'opencode' ? oc.tail(s.id) : kind === 'prog' ? progs.get(s.ptyId)?.tail : file ? tail(file, kind) : null;
       Object.assign(a, { ptyId: s.ptyId || null, pid: s.pid, kind, raw, waitingFor: sess?.waitingFor || null, name: p.name, startCwd: sess?.cwd || t?.cwd || null, cwd: t?.cwd || sess?.cwd || null,
         session: topic(sess?.name, p, a.key) || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', title: headline(a.key, t) || topic(sess?.name, p, a.key) || t?.title || clip(t?.prompt, 70) || 'Neue Sitzung', model: kind === 'prog' ? s.name : t?.model || null, ctx: t?.ctx || 0, tail: t, file,
@@ -284,7 +285,7 @@ module.exports = function team(deps) {
     }
     sleepers(); for (const k of people()) seen.add(k);
     for (const [k, a] of agents) if (!seen.has(k) && !a.asleep) {
-      agents.delete(k); if (k.startsWith('codex:neu-')) { delete S.people[k]; continue; }
+      agents.delete(k); if (k.startsWith('codex:neu-')) { const p = S.people[k], h = !leaving && rehome(k); if (h) { keep(h); sleepers(); log('sleep', `${p.name} steht wieder mit dem bisherigen Verlauf bereit`, h); } else if (!leaving && p && p.fixed && !p.gone && !p.desk && (p.role || p.look || p.voice)) backToStart(k); else delete S.people[k]; continue; }
       const p = S.people[k]; if (p) p.lastSeen = Date.now();
       if (p?.last && !leaving) { if ((p.role || p.fixed || p.look || p.voice) && keep(k)) { sleepers(); continue; } delete p.last; } // Sitzungen ohne feste Stelle dürfen einfach enden
       for (const t of S.tasks) if (t.assignee === k && t.status === 'running') { t.status = 'review'; t.note2 = `${p?.name || 'Der Agent'} ist nicht mehr da.`; save(); }
@@ -435,14 +436,15 @@ module.exports = function team(deps) {
   // Nur ganze Angaben streichen: „…/sites“ steckt auch in „…/sites/büro“, der Rest bliebe sonst am Befehl kleben und die Sitzung startet nie wieder
   const dropDir = (cmd, d) => cmd.split(` ${q(`--add-dir=${d}`)}`).reduce((x, y) => (/^(\s|$)/.test(y) ? x + y : `${x} ${q(`--add-dir=${d}`)}${y}`));
   function dirsCmd(cmd, key, none) {
-    const p = S.people[key], l = openDirs(key, /^\s*codex/.test(cmd) ? 'codex' : 'claude'); for (const d of new Set([...(p?.dirs || []), ...alsoOf(key)])) cmd = dropDir(cmd, d); if (none) l.length = 0; if (p) { if (l.length) p.dirs = l; else delete p.dirs; }
+    const p = S.people[key], cx = /^\s*codex resume\b/.test(cmd), l = openDirs(key, /^\s*codex/.test(cmd) ? 'codex' : 'claude'), old = [...(p?.dirs || []), ...alsoOf(key)]; if (!cx) for (const d of new Set([...(p?.dirs || []), ...alsoOf(key)])) cmd = dropDir(cmd, d); if (none) l.length = 0; if (p) { if (l.length) p.dirs = l; else delete p.dirs; }
+    if (cx) return AG.codexDirs(cmd, l, old, S.asleep[key]?.cwd);
     return l.length ? cmd.replace(/^(\s*(?:claude|codex resume|codex))\b/, (m) => `${m}${l.map((d) => ` ${q(`--add-dir=${d}`)}`).join('')}`) : cmd;
   }
   // Läuft die Sitzung noch ohne die freigegebenen Ordner (neu zugeteilt oder nach einem Neustart), wird sie bei nächster Ruhe neu geöffnet
-  const redo = new Map();
+  const redo = new Map(), given = new Map(); // given: Kraft -> wann zuletzt etwas zugestellt wurde
   function needDirs(a) {
     if (!a.ptyId || !a.pid || !['claude', 'codex'].includes(a.kind) || !S.people[a.key]?.also?.length) return false; const l = openDirs(a.key, a.kind), sig = l.join('\n'), r = redo.get(a.key);
-    if (r?.pid === a.pid && r.sig === sig) return r.need; const args = argsOf(a.pid) || [], n = r?.sig === sig ? r.n + 1 : 0, need = n < 3 && l.some((d) => !args.includes(`--add-dir=${d}`)); redo.set(a.key, { pid: a.pid, sig, n, need }); return need;
+    if (r?.pid === a.pid && r.sig === sig) return r.need; const args = argsOf(a.pid) || [], n = r?.sig === sig ? r.n + 1 : 0, cx = a.kind === 'codex', has = cx ? AG.codexRoots(args) : [], need = n < 3 && !(cx && (args.includes('resume') && !args.includes('-c') || !AG.rootsFit(args, a.startCwd))) && l.some((d) => (cx ? !has.includes(d) : !args.includes(`--add-dir=${d}`))); redo.set(a.key, { pid: a.pid, sig, n, need }); return need;
   }
   // Wer fremde Nachrichten liest, muss abgeschottet laufen. Läuft eine Sitzung ohne (gerade erst freigegeben, von Hand geöffnet), startet sie bei nächster Ruhe von selbst neu
   const shut_ = new Map();
@@ -491,7 +493,8 @@ module.exports = function team(deps) {
       }
     }
   }
-  const napBlock = (a, jobs) => (a.asleep ? `${a.name} schläft schon.` : !a.ptyId ? `${a.name} läuft außerhalb von TermDeck.` : a.raw !== 'idle' || a.subs.some((s) => s.status === 'working') ? `${a.name} ist gerade beschäftigt.`
+  const justGiven = (a) => { const at = given.get(a.key) || 0, d = Date.now() - at, t = a.tail; if (d > 45000 || (t?.resultAt || 0) >= at - 1000) return false; return d < 12000 || (t?.promptAt || 0) < at - 3000; }; // eben zugestellt: Das Programm meldet erst Augenblicke später, dass es arbeitet
+  const napBlock = (a, jobs) => (a.asleep ? `${a.name} schläft schon.` : justGiven(a) ? `${a.name} ist gerade beschäftigt, eben kam ein Auftrag.` : !a.ptyId ? `${a.name} läuft außerhalb von TermDeck.` : a.raw !== 'idle' || a.subs.some((s) => s.status === 'working') ? `${a.name} ist gerade beschäftigt.`
     : S.jobs.some((j) => (j.to === a.key && j.status !== 'failed' && !(jobs && j.status === 'queued')) || (j.from === a.key && j.status === 'sending')) || busyJobs.has(a.key) ? `Für ${a.name} liegt noch ein Auftrag bereit.`
     : found.agents[a.key]?.servers.length ? `${a.name} hat noch einen Server laufen.` : found.agents[a.key]?.cmds.length || otherWork(a.ptyId, a.pid) ? `Im Terminal von ${a.name} läuft noch etwas.`
     : a.kind === 'prog' ? `${a.model} kann eine beendete Sitzung nicht fortsetzen, ${a.name} bleibt deshalb wach.`
@@ -533,13 +536,20 @@ module.exports = function team(deps) {
     if (a.lastPid !== a.pid) { a.lastCmd = resumeCmd(a); a.lastPid = a.pid; } if (!a.lastCmd) return; delete p.gone; // wieder geöffnet, wieder im Dienst
     p.last = { kind: a.kind, title: a.title, session: a.session, cwd: a.startCwd || a.cwd, cmd: a.lastCmd, file: a.file, model: a.model, ctx: a.ctx, dept: a.dept, project: a.project }; save();
   }
+  // Eine Codex-Sitzung ohne Auftrag hat noch keinen Verlauf. Endet sie, gehört die Kraft zurück zu ihrem letzten Gespräch, sonst wäre sie weg oder käme als Fremde wieder
+  function rehome(k) {
+    const p = S.people[k], f = k.startsWith('codex:neu-') && p?.last?.kind === 'codex' && p.last.file; if (!f || !fs.existsSync(f)) return null; const nk = 'codex:' + path.basename(f, '.jsonl'); if (S.people[nk] || S.asleep[nk]) return null;
+    S.people[nk] = { name: p.name, dept: p.dept, fixed: p.fixed, hired: p.hired, lastSeen: Date.now(), last: p.last, title: p.last.title, ...(p.dirs ? { dirs: p.dirs } : {}), ...(p.model ? { model: p.model } : {}), kn: p.kn || 0, nn: p.nn || 0 }; const talks = S.talks; inherit(k, nk); S.talks = talks; for (const t of S.talks) { for (const x of ['to', 'from', 'turn']) if (t[x] === k) t[x] = nk; for (const x of [...(t.srcs || []), ...(t.lines || [])]) if (x.key === k) x.key = nk; } save(); return nk;
+  }
+  // Noch gar kein Gespräch: Die Kraft bleibt mit Rolle und Aussehen auf Abruf und beginnt beim nächsten Auftrag
+  function backToStart(k) { const p = S.people[k], d = home(p.dept) || S.depts[0], nk = standby({ name: p.name, dep: d, folder: p.last?.cwd || p.cwd0 || HOME, quiet: true, role: p.role, voice: p.voice, also: p.also }); inherit(k, nk); S.people[nk].first = p.model?.id || 'codex'; log('sleep', `${p.name} steht wieder auf Abruf bereit`, nk); sleepers(); }
   function keep(k) { const p = S.people[k]; if (!p?.last || p.gone || S.asleep[k] || leaving || !fs.existsSync(p.last.file)) return false; S.asleep[k] = { ...p.last, back: true, at: Date.now() }; save(); return true; }
   for (const [k, p] of Object.entries(S.people)) if (!p.human && (!p.desk || k === S.settings.desk)) { // der Rechner der Zentrale gehört dazu, sonst gelten seine Aufträge nach dem Start als verloren
     if (!p.last && !p.gone && !S.asleep[k] && !p.stand && p.role && UU.test(k)) try { // feste Kraft ohne Vermerk: Verlauf auf der Festplatte suchen
       const base = path.join(claudeDir, 'projects'); for (const d of fs.readdirSync(base)) { const f = path.join(base, d, `${k}.jsonl`); if (!fs.existsSync(f)) continue; const fd = fs.openSync(f, 'r'), b = Buffer.alloc(262144), n = fs.readSync(fd, b, 0, b.length, 0); fs.closeSync(fd);
         const cwd = [...b.toString('utf8', 0, n).matchAll(/"cwd":("(?:[^"\\]|\\.)*")/g)].map((m) => { try { return JSON.parse(m[1]); } catch { return ''; } }).find((x) => x.replace(/[^a-zA-Z0-9]/g, '-') === d); if (cwd) p.last = { kind: 'claude', title: p.title || 'Steht bereit', cwd, cmd: `claude --resume ${k}`, file: f, model: null, ctx: 0, dept: p.dept }; break; }
     } catch {}
-    keep(k);
+    keep(rehome(k) || k);
   }
   function wake(a) {
     const x = S.asleep[a.key]; if (!x) return { error: 'Schläft nicht.' };
@@ -553,7 +563,7 @@ module.exports = function team(deps) {
     { const p = S.people[a.key], m = x.fresh && p?.first; if (m) { a.waking = Date.now(); a.wakes = (a.wakes || 0) + 1; delete p.first; setModel({ key: a.key, model: m }).then((r) => { if (r.start) return broadcast('team:event', { kind: 'first', start: r.start }); a.waking = 0; if (r.error) { p.first = m; log('error', `${a.name}: ${r.error}`, a.key); } publish(true); }, () => { a.waking = 0; p.first = m; }); return { ok: true }; } }
     if (x.fresh && fs.existsSync(x.file)) { x.fresh = false; x.cmd = x.cmd.replace('--session-id', '--resume'); } // hat inzwischen ein Gespräch
     if (x.kind === 'claude') { x.cmd = briefCmd(x.cmd, a.key); if (S.people[a.key]) delete S.people[a.key].alsoNew; }
-    if (x.kind === 'claude' || x.kind === 'codex') x.cmd = dirsCmd(x.cmd, a.key, a.wakes >= 1 && a.wakeErr); if (x.kind === 'claude') x.cmd = free(x.cmd, a.key); // nach einem Fehlstart einmal ohne weitere Ordner versuchen
+    if (x.kind === 'claude' || x.kind === 'codex') x.cmd = dirsCmd(x.cmd, a.key, a.wakes >= 1 && a.wakeErr); if (x.kind === 'codex' && a.plain) x.cmd = AG.codexPlain(x.cmd); if (x.kind === 'claude') x.cmd = free(x.cmd, a.key); // nach einem Fehlstart einmal ohne weitere Ordner versuchen
     if (!x.fresh && x.kind !== 'opencode' && !fs.existsSync(x.file)) return { error: `Der Verlauf von ${a.name} ist nicht mehr auf der Festplatte.` };
     if (/--append-system-prompt-file/.test(x.cmd)) S.people[a.key].kn = Date.now(); // liest das Wissen beim Start neu
     a.waking = Date.now(); a.wakes = (a.wakes || 0) + 1;
@@ -568,12 +578,15 @@ module.exports = function team(deps) {
   // Manche Sitzungen fragen beim Fortsetzen, ob eine Zusammenfassung reicht. Hier soll immer der volle Verlauf zurückkommen.
   async function woke({ key, ptyId }) {
     const a = agents.get(key); if (!a) return { error: 'unbekannt' };
-    a.wakePty = ptyId; let dead = 0, same = 0, was = '';
+    a.wakePty = ptyId; a.locked = false; if (a.kind === 'codex') ptyKey.set(ptyId, key); let dead = 0, shut = 0, same = 0, was = '';
     for (let i = 0; i < 50 && a.asleep && ptys.has(ptyId); i++) {
       await sleep(700); const s = await screenOf(ptyId), l = s?.text.split('\n') || [];
       // Programm schon wieder beendet: nicht minutenlang warten, sondern gleich noch einmal versuchen oder den Grund nennen
       dead = i > 5 && /\b(claude|codex|opencode)\b/.test(s?.text || '') && !kidsOf(ptyId) ? dead + 1 : 0;
       if (dead >= 3) { const why = l.map((x) => x.trim()).filter((x) => /error|fehler|not found|nicht gefunden|no conversation|invalid|unknown/i.test(x) && !/--resume/.test(x)).at(-1) || 'Die Sitzung hat sich beim Start gleich wieder beendet.'; a.waking = 0; closePty(ptyId); if (a.wakes >= 2) { noWake(a, why); return { error: why }; } a.wakeErr = why; await sleep(500); return a.asleep ? wake(a) : { ok: true }; }
+      if (a.kind === 'codex' && /open in another (app|window|terminal)/i.test(s?.text || '')) { // Codex hält den Verlauf noch an anderer Stelle offen, meist in seinem eigenen Hintergrunddienst
+        a.locked = true; a.seen = 'Der Verlauf ist noch an anderer Stelle geöffnet'; if (++shut === 4 && !a.plain) { a.plain = true; closePty(ptyId); await sleep(700); a.waking = 0; return a.asleep ? wake(a) : { ok: true }; } if (shut % 3 === 0) ptys.get(ptyId)?.write('r'); continue;
+      } else if (a.locked && s?.prompt) a.locked = false;
       if (/Adding a new directory/i.test(s?.text || '')) { // doch eine Rückfrage: ohne diesen Ordner neu starten, statt hängen zu bleiben
         const flat = s.text.replace(/\s+/g, ''), x = alsoOf(key), hit = x.filter((d) => flat.includes(d)); for (const d of hit.length ? hit : x) asked.set(d, trustOf[d]?.hasTrustDialogAccepted === true); closePty(ptyId); await sleep(900); a.waking = 0; return a.asleep ? wake(a) : { ok: true };
       }
@@ -1425,7 +1438,7 @@ module.exports = function team(deps) {
   }
   const rawOf = (a) => (a.kind === 'opencode' ? oc.tail(a.key.slice(9)).raw : a.kind === 'prog' ? progLook(a.ptyId) : a.kind === 'claude' ? readSess(a.pid)?.status : a.raw === 'waiting' ? 'waiting' : sources.find((s) => s.ptyId === a.ptyId)?.raw);
   async function deliver(j) {
-    const t0 = Date.now(), r = await deliverTo(j); if (r.ok) { const p = S.people[j.to]; if (p && !/^\//.test(j.text)) { p.kn = p.nn = t0; delete p.memo; /* was während der Zustellung dazukam, kommt beim nächsten Mal mit */ delete p.alsoNew; } }
+    const t0 = Date.now(), r = await deliverTo(j); if (r.ok) { if (!/^\//.test(j.text)) given.set(j.to, Date.now()); const p = S.people[j.to]; if (p && !/^\//.test(j.text)) { p.kn = p.nn = t0; delete p.memo; /* was während der Zustellung dazukam, kommt beim nächsten Mal mit */ delete p.alsoNew; } }
     return r;
   }
   const noteFor = (a, text) => (/^\//.test(text) ? '' : (S.people[a.key]?.memo?.length ? `\n\n[Meetings, bei denen du dabei warst. Nur zur Kenntnis, beginne deshalb keine Arbeit]\n${S.people[a.key].memo.map((m) => G.frame('Zusammenfassung', m)).join('\n')}` : '') + know.note(a.dept, S.people[a.key]?.kn || 0) + (mem?.news(a.key, dirsOf(a.key), S.people[a.key]?.kn || 0) || '') + namesNote(a.key, S.people[a.key]?.nn || S.people[a.key]?.hired || 0) + (S.people[a.key]?.alsoNew ? `\n\n[Projekte]\n${alsoText(a.key, a.startCwd || a.cwd) || 'Du bist nur noch für das Projekt in deinem Arbeitsordner zuständig.'}` : ''));

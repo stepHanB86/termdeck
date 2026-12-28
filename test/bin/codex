@@ -7,6 +7,11 @@ open(os.path.join(os.environ['TERMDECK_CLAUDE_DIR'], 'codex-start.log'), 'a').wr
 model = args[args.index('--model') + 1] if '--model' in args else 'gpt-6.3-astra'
 resume = args[-1] if args and args[0] == 'resume' else None
 first = args[args.index('--') + 1] if '--' in args else None
+if resume: # wie Codex 0.180: weitere Ordner gehen beim Fortsetzen nicht mehr als --add-dir
+    if any(a.startswith('--add-dir') for a in args): time.sleep(1); sys.exit('Error: Cannot confirm --add-dir in the current workspace before resuming.')
+    if '-c' in args and os.path.exists(D + '/gesperrt'): # der Hintergrunddienst hält den Verlauf noch offen
+        sys.stdout.write('\x1b[2J\x1b[H  This conversation is open in another app\r\n  Close it there and press R to continue here.\r\n\r\n  r retry   f fork\r\n'); sys.stdout.flush()
+        while True: time.sleep(1)
 W = lambda s: (sys.stdout.write(s), sys.stdout.flush())
 now = lambda: datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
 log = None; hist = []; draft = ''; ask = False; todo = []; due = 0
