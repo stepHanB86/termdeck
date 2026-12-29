@@ -52,7 +52,7 @@ body.light.team-mode #bar#bar { background: #b9c3dc; } body.light ${T} .cmd-row 
 const FORMEN = () => fs.readFileSync(path.join(__dirname, 'app', 'formen.css'), 'utf8'), done = new Map();
 // Die Stilvorlagen des Rechners, umgefärbt. Es gibt sie nur einmal: Jede Änderung an app/*.css gilt sofort für alle Designs
 function css(id) {
-  const t = get(id); if (!t.ton) return []; if (!done.has(id)) done.set(id, [...['style', 'team', 'ui', 'start', 'phone', 'social', 'social-bild', 'chronik', 'buero', 'buero-app'].map((f) => fs.readFileSync(path.join(__dirname, ...(/^(phone|social|buero$)/.test(f) ? ['raum', 'web'] : ['app']), f + '.css'), 'utf8').replace(/#(?:[0-9a-f]{8}|[0-9a-f]{6})\b/gi, (m) => tint(t, m))), extra(t), FORMEN()]); return done.get(id);
+  const t = get(id); if (!t.ton) return []; if (!done.has(id)) done.set(id, [...['style', 'team', 'ui', 'start', 'phone', 'social', 'social-bild', 'chronik', 'aufgaben', 'buero', 'buero-app'].map((f) => fs.readFileSync(path.join(__dirname, ...(/^(phone|social|buero$)/.test(f) ? ['raum', 'web'] : ['app']), f + '.css'), 'utf8').replace(/#(?:[0-9a-f]{8}|[0-9a-f]{6})\b/gi, (m) => tint(t, m))), extra(t), FORMEN()]); return done.get(id);
 }
 const list = () => LIST.map(({ id, form, name, note, grund, karte, dim, metall, streif, kugel }) => ({ id, form, name, note, grund, karte, dim, metall, streif, kugel }));
 

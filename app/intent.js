@@ -67,7 +67,7 @@ const TeamIntent = (() => {
     if (/^(sei )?(still|leise|ruhe|stumm)( bitte)?$/.test(n)) return { kind: 'quiet' };
     if (/^(bitte )?(mach(e)? |nimm )?(das |es |den auftrag |die letzte aktion )?(wieder )?(rueckgaengig|zurueck)( machen| nehmen)?( bitte)?$/.test(n)) return { kind: 'undo' };
     if (/^(zeig(e)?|oeffne|wechsle zu|geh zu)( mir)?( bitte)? (die |den |das )?(kacheln|terminals|terminal ansicht)$/.test(n)) return { kind: 'tiles' };
-    if (/^(zeig(e)?|oeffne)( mir)?( bitte)? (die |meine )?(aufgaben|aufgabenliste)$/.test(n)) return { kind: 'tasks' };
+    if (/^(zeig(e)?|oeffne)( mir)?( bitte)? (die |meine |alle )?(aufgaben|aufgabenliste)$|^(welche|was fuer) aufgaben (stehen an|sind offen|habe ich|gibt es)$/.test(n)) return { kind: 'tasks' };
     if (/^(wer (wartet|braucht mich|fragt)( gerade)?( auf (mich|eine antwort|eine freigabe))?|(welche|was fuer) (freigaben|rueckfragen|fragen) (gibt es|sind offen|warten|stehen an)|(gibt es|habe ich) (offene )?(freigaben|rueckfragen)|(zeig|lies)( mir)?( bitte)?( die)?( offenen)? (freigaben|rueckfragen)( vor)?)$/.test(n)) return { kind: 'needs' };
     const words = raw.split(/[\s,.:;!?]+/).filter(Boolean);
     const agentAt = (i) => (words[i] ? findAgent(words[i], agents) : null);
@@ -120,6 +120,8 @@ const TeamIntent = (() => {
     // „Sag Mia, …“ / „Mia, bitte …“ wörtlich weitergeben
     if ((m = /^\s*(?:sag(?:e)?|richte|schreib(?:e)?)\s+(?:bitte\s+)?([\p{L}-]+)(?:\s+aus)?\s*[,:]?\s+(?:dass\s+)?([\s\S]{4,})$/iu.exec(raw))) { const a = findAgent(m[1], agents); if (a && !/^(mir|uns)$/i.test(m[1])) return { kind: 'send', key: a.key, text: tidy(m[2]) }; }
     if ((m = /^\s*([\p{L}-]+)\s*[,:]\s+([\s\S]{6,})$/u.exec(raw))) { const a = findAgent(m[1], agents); if (a && !/\?\s*$/.test(m[2])) return { kind: 'send', key: a.key, text: tidy(m[2]) }; }
+    // „Leg eine Aufgabe an: …“ ohne Namen und Termin geht sofort. Wer, mit wem und bis wann liest die Zentrale
+    if ((m = /^\s*(?:bitte\s+)?(?:leg|lege|erstell|erstelle|mach|mache)\s+(?:(?:mir|bitte|noch|mal)\s+)*(?:eine\s+)?(?:neue\s+)?aufgabe(?:\s+an)?\s*[,:]\s*([\s\S]{3,})$/iu.exec(raw)) && m[1].length < 160 && !agents.some((a) => ` ${norm(m[1])} `.includes(` ${norm(a.name)} `)) && !/\b(bis|am|um|morgen|heute|uhr|woche|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|ich|absprechen|absprache)\b/i.test(m[1])) return { kind: 'task', dept: null, title: cap(m[1].trim()) };
     if ((m = /^\s*(?:neue aufgabe|aufgabe|notiere?|notier dir)(?:\s+(?:für|in|bei)\s+([\p{L}& -]{3,24}?))?\s*[,:]\s*([\s\S]{3,})$/iu.exec(raw))) return { kind: 'task', dept: m[1] ? findDept(m[1], depts)?.id || null : null, title: cap(m[2].trim()) };
     // Programme und Webseiten; was es nicht gibt, geht an die Zentrale
     // WhatsApp vorlesen oder zeigen geht ohne Sprachmodell („Wurzelt“, „Whats App“: so versteht es die Spracherkennung)
@@ -211,9 +213,10 @@ const TeamIntent = (() => {
   function risky(text) {
     const t = String(text || '').toLowerCase().replace(new RegExp(`\\b(?:nichts|nie|niemals|nicht(?! nur)|ohne|kein\\w*)\\b[^.,;:!?]{0,40}?${RISK}\\w*(?: oder ${RISK}\\w*)*`, 'g'), ' ').replace(new RegExp(`${RISK}\\w*\\s+(?:sollst du |bitte )?(?:nichts|nicht(?! nur))\\b`, 'g'), ' '); return new RegExp(`(?<![a-zäöüß])(?:ver|ab|auf|aus|ein|be|ge|zu|an)?${RISK}`).test(t);
   }
-  const EASY = W('theme show rename move task learn sleep stop assign done consult dialog heard send handover');
+  const EASY = W('theme show rename move task task-set learn sleep stop assign done consult dialog heard send handover');
   function harmless(s, said, agents = []) {
     if (!s || !EASY.has(s.op) || s.guest) return false; if ([s.text, s.goal, s.title].some((x) => x && risky(x))) return false;
+    if (/^task(-set)?$/.test(s.op) && s.start && (risky(said) || risky(s.note) || findAgent(s.to || '', agents)?.human)) return false; // liegt nicht nur bereit, sondern startet von selbst
     if (['send', 'handover', 'consult', 'dialog', 'assign'].includes(s.op)) { if (risky(said)) return false; const who = [s.to, s.from, s.with].filter(Boolean).map((x) => findAgent(x, agents)); if (who.some((a) => a?.human) || (s.op !== 'consult' && who.some((a) => !a))) return false; }
     return true;
   }

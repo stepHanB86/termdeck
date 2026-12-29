@@ -5,8 +5,8 @@
   const T = () => window.teamUi._T, V = () => window.teamUi.V();
   const top = () => Math.round(bar.getBoundingClientRect().bottom);
   async function show(want, go) {
-    if (want) { window.phoneUi?.show(false); window.socialUi?.show(false); window.chronikUi?.show(false); window.bueroUi?.show(false); } on = want; const team = document.body.classList.contains('team-mode'); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
-    if (on) for (const k of ['#view-team', '#view-tiles', '#view-phone', '#view-social', '#view-buero', '#view-chronik']) $(k).classList.remove('on'); else if (!window.phoneUi?.isOn() && !window.socialUi?.isOn() && !window.chronikUi?.isOn() && !window.bueroUi?.isOn()) { $('#view-team').classList.toggle('on', team); $('#view-tiles').classList.toggle('on', !team); }
+    if (want) { window.phoneUi?.show(false); window.socialUi?.show(false); window.chronikUi?.show(false); window.bueroUi?.show(false); window.aufgabenUi?.show(false); } on = want; const team = document.body.classList.contains('team-mode'); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
+    if (on) for (const k of ['#view-team', '#view-tiles', '#view-phone', '#view-social', '#view-buero', '#view-chronik', '#view-aufgaben']) $(k).classList.remove('on'); else if (!window.phoneUi?.isOn() && !window.socialUi?.isOn() && !window.chronikUi?.isOn() && !window.bueroUi?.isOn() && !window.aufgabenUi?.isOn()) { $('#view-team').classList.toggle('on', team); $('#view-tiles').classList.toggle('on', !team); }
     for (const k of ['root', 'team']) document.getElementById(k).inert = on || (k === 'root' && team); if (on) { document.activeElement?.blur?.(); if (typeof setFocus === 'function') setFocus(null); }
     await deck.raum('show', { on, y: top() }); if (go) await deck.raum('go', go); return { ok: true };
   }

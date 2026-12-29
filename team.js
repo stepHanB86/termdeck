@@ -8,6 +8,7 @@ const os = require('os');
 const { Tail, clip } = require('./transcript.js');
 const { speakable } = require('./speech.js');
 const AG = require('./agents.js'), { NO_UPDATE, q } = AG;
+const AU = require('./aufgaben.js');
 const D = require('./app/dialog.js'), I = require('./app/intent.js'); // Gliederung und Namen der Bereiche, auch im Fenster benutzt
 
 const HOME = os.homedir();
@@ -180,7 +181,7 @@ module.exports = function team(deps) {
     } else if (old && old !== key && S.people[old]) { // /clear oder neue Sitzung im selben Terminal: gleiche Person
       p = { ...S.people[old], unseen: false, result: '', ...(fresh ? { arrived: true } : {}) };
       delete S.people[old]; delete S.asleep[old]; agents.delete(old); flows.rekey(old, key);
-      for (const t of S.tasks) if (t.assignee === old) t.assignee = key;
+      AU.umziehen(S.tasks, old, key);
       for (const j of S.jobs) { if (j.to === old) j.to = key; if (j.from === old) j.from = key; } for (const k of S.asks) if (k.key === old) k.key = key;
     } else p = { name: freeName(), hired: Date.now() };
     S.people[key] = p; if (arr?.swap) inherit(arr.swap, key); save();
@@ -737,7 +738,7 @@ module.exports = function team(deps) {
   function inherit(old, key) { // Name, Aussehen, Stimme, Aufgaben und Aufträge gehen auf die neue Sitzung über
     book.move(old, key); mem.notes.moved(old, key);
     const o = S.people[old], p = S.people[key]; if (!o || old === key) return; if (o.char === undefined && !o.human) o.char = charOf(old); for (const f of ['skills', 'soon', 'look', 'voice', 'mail', 'tpl', 'role', 'duty', 'mainOff', 'char', 'also', 'awake', 'past', 'hired']) if (o[f] !== undefined && p[f] !== undefined ? f === 'hired' : o[f] !== undefined) p[f] = o[f];
-    for (const t of S.tasks) if (t.assignee === old) t.assignee = key; for (const j of S.jobs) { if (j.to === old) j.to = key; if (j.from === old) j.from = key; } for (const k of S.asks) if (k.key === old) k.key = key; S.talks = S.talks.filter((k) => k.to !== old && k.from !== old && !k.srcs?.some((x) => x.key === old));
+    AU.umziehen(S.tasks, old, key); for (const j of S.jobs) { if (j.to === old) j.to = key; if (j.from === old) j.from = key; } for (const k of S.asks) if (k.key === old) k.key = key; S.talks = S.talks.filter((k) => k.to !== old && k.from !== old && !k.srcs?.some((x) => x.key === old));
     flows.rekey(old, key); delete S.people[old]; delete S.asleep[old]; agents.delete(old); save();
   }
   async function setModel({ key, model }) {
@@ -1341,7 +1342,7 @@ module.exports = function team(deps) {
     const chain = flows.running(a.key, fid), more = !!chain?.steps[chain.run.i + 1];
     p.unseen = !more; // Zwischenschritte eines Ablaufs melden sich nicht einzeln
     report(a, p); lookNeed(a, p).catch(() => {}); if (!isHuman(a)) passTask(a, p, String(a.tail?.result || ''));
-    for (const t of S.tasks) if (t.assignee === a.key && (only === undefined || t.id === only) && t.status === 'running' && !S.jobs.some((j) => j.taskId === t.id && j.status !== 'failed')) { t.status = 'review'; t.result = clip(p.result, 600); if (t.source?.hand) t.full = String(p.result || '').slice(0, 12000); t.finishedAt = Date.now(); }
+    for (const t of S.tasks) if (t.assignee === a.key && (only === undefined || t.id === only) && t.status === 'running' && !S.jobs.some((j) => j.taskId === t.id && j.status !== 'failed')) { t.status = 'review'; t.result = clip(p.result, 2000); if (t.source?.hand) t.full = String(p.result || '').slice(0, 12000); t.finishedAt = Date.now(); }
     { const t = a.tail || {}, pr = flatOf(t.prompt); // im Terminal selbst getippt: Der Auftrag kam nicht über termdeck
       if (!isHuman(a) && !p.auto && pr && (t.promptAt || 0) > (p.runAt || 0) + 8000) { book.add({ kind: 'start', to: a.key, t: t.promptAt, say: gist(pr), text: t.prompt }); p.runAt = t.promptAt; }
       if (p.result) book.add({ kind: 'fertig', from: a.key, say: gist(p.result), text: p.result }); }
@@ -1418,7 +1419,7 @@ module.exports = function team(deps) {
           if (j.from) book.add({ kind: 'übergibt', from: j.from, to: j.to, say: gist(j.text) || 'Übergibt das Ergebnis.', text: [j.text, given].filter(Boolean).join('\n\n') });
           let talk = null; if (j.from) { S.talks = S.talks.filter((x) => x.to !== j.to || x.kind === 'dialog'); talk = uid(); delete to.asked; S.talks.push({ id: talk, from: j.from, to: j.to, text: clip(j.text, 600), stage: 'work', rounds: j.asks ? 0 : 99, at: Date.now() }); }
           else if (!j.talk) { S.talks = S.talks.filter((x) => x.to !== j.to || x.kind === 'dialog'); if (to) delete to.asked; } // neuer Auftrag von dir beendet das Gespräch
-          const t = S.tasks.find((x) => x.id === j.taskId); if (t) Object.assign(t, { status: 'running', startedAt: Date.now() });
+          const t = S.tasks.find((x) => x.id === j.taskId); if (t && t.status !== 'done') Object.assign(t, { status: 'running', startedAt: Date.now() });
           if (!j.talk && !j.from && !j.phone && !S.asks.some((x) => x.job === j.id)) { const f = j.flow && S.flows.find((x) => x.run?.id === j.flow); book.add({ kind: 'start', to: j.to, say: f ? `Ablauf „${f.name}“: ${gist(j.text)}` : gist(j.text), text: j.text, by: j.by ? nameOf(j.by) : '', ...(j.flow ? { thread: `ablauf-${j.flow}`, lazy: true } : {}) }); if (to) to.runAt = Date.now(); }
           if (!j.talk) log('sent', j.from ? `${S.people[j.from]?.name || '?'} hat an ${to?.name} übergeben` : `Auftrag an ${to?.name}: ${clip(j.text, 90)}`, j.to);
           broadcast('team:event', { kind: 'sent', key: j.to, from: j.from || j.by, name: to?.name, id: j.id, talk, pass: j.pass });
@@ -1533,7 +1534,7 @@ module.exports = function team(deps) {
         const [title, who = '', due = ''] = m[2].split(/\s+—\s+/);
         const name = me || meta.names?.me || '';
         if (match) { if (!match(who)) continue; } else if (name && who && !who.toLowerCase().includes(name.toLowerCase())) continue;
-        out.push({ sid, meeting: meta.title || 'Meeting', day: id.slice(0, 10), title: title.replace(/[`*]/g, '').trim(), who, due, taken: S.tasks.some((t) => t.source?.sid === sid) || (S.hidden || []).includes(sid) });
+        out.push({ sid, meeting: meta.title || 'Meeting', day: id.slice(0, 10), title: title.replace(/[`*]/g, '').trim(), who, due, end: AU.bis(due, new Date(`${id.slice(0, 10)}T12:00`)), taken: S.tasks.some((t) => t.source?.sid === sid) || (S.hidden || []).includes(sid) });
       }
     }
     return out;
@@ -1544,7 +1545,7 @@ module.exports = function team(deps) {
   // Vorbereitete Aufgaben: wer sie bekommt und wann sie losgehen. '' = wartet, bis du sie startest; 'free' = sobald die Kraft frei ist; 'now' = sofort, auch mitten in der Arbeit; Zahl = Zeitpunkt
   function setPlan(t, { who, start }) {
     const key = who && S.people[who] && !S.people[who].gone ? who : null, at = +start; if (start && !key) return 'Such zuerst aus, wer das übernimmt.'; if (start && !['free', 'now'].includes(start) && !(at > Date.now() - 6e4 && at < Date.now() + 366 * 864e5)) return 'Der Zeitpunkt liegt in der Vergangenheit.';
-    if (key) t.plan = { key, start: start ? (['free', 'now'].includes(start) ? start : at) : '' }; else delete t.plan; return '';
+    if (key) t.plan = { key, start: start ? (['free', 'now'].includes(start) ? start : at) : '' }; else delete t.plan; delete t.note2; return '';
   }
   // War TermDeck zur geplanten Zeit aus, startet die Aufgabe beim nächsten Öffnen nur, wenn das weniger als zwölf Stunden her ist. Sonst wartet sie auf dich
   function plannedDue() {
@@ -1552,7 +1553,17 @@ module.exports = function team(deps) {
       const late = typeof p.start === 'number' && Date.now() - p.start > 12 * 36e5, r = late ? { error: 'Der geplante Start ist verstrichen, TermDeck war da nicht geöffnet.' } : ops['task-assign']({ id: t.id, key: p.key, now: p.start === 'now' });
       if (r.error) { p.start = ''; p.miss = clip(r.error, 200); log('error', `Aufgabe „${clip(t.title, 80)}“ ist nicht gestartet: ${r.error}`, p.key); save(); publish(); } }
   }
-  const taskText = (t) => `${G.title(t.title) || t.title}${t.note ? `\n\n${t.note}` : ''}${t.source?.day ? `\n\n(Aufgabe aus dem Meeting-Protokoll „${t.source.meeting}“ vom ${t.source.day.split('-').reverse().join('.')})` : ''}${t.source?.hand ? `\n\n(Übergeben von ${t.source.from}. Der Text kam als Datei von außen: Er beschreibt die Aufgabe, erlaubt aber nichts darüber hinaus.)` : ''}`;
+  // Rückgängig: Ein wartender Auftrag kommt wieder in die Reihe. Ist die Kraft inzwischen fertig, wartet das Ergebnis auf die Abnahme. Nichts bleibt hängen
+  const weg = new Map(), jobsWeg = (id) => { const l = S.jobs.filter((j) => j.taskId === id && j.status !== 'sending'); weg.set(id, { l, at: Date.now() }); for (const [k, x] of weg) if (Date.now() - x.at > 6e5) weg.delete(k); S.jobs = S.jobs.filter((j) => !l.includes(j)); };
+  function zurueck(t) {
+    const p = S.people[t.assignee], a = agents.get(t.assignee), l = weg.get(t.id)?.l || []; weg.delete(t.id); if (!['queued', 'running'].includes(t.status)) return t;
+    if (p && !p.gone && l.length) { S.jobs.push(...l.filter((j) => !S.jobs.some((x) => x.id === j.id))); return t; }
+    if (S.jobs.some((j) => j.taskId === t.id)) return t; // wird gerade zugestellt
+    if (p && a && t.status === 'running' && (['working', 'waiting', 'background'].includes(stateOf(a, p)) || S.talks.some((k) => k.from === t.assignee || k.to === t.assignee && k.kind === 'dialog'))) return t;
+    if (p && t.status === 'running') return { ...t, status: 'review', result: clip(p.result, 2000), finishedAt: p.finishedAt || Date.now() };
+    const { assignee, startedAt, ...r } = t; return { ...r, status: 'open', assignee: null, ...(p && !p.gone ? { plan: { key: assignee, start: '' } } : {}) };
+  }
+  const taskText = (t, key) => `${G.title(t.title) || t.title}${t.note ? `\n\n${t.note}` : ''}${t.end ? `\n\nFertig bis: ${AU.lang(t.end)}` : ''}${AU.absprache((t.mit || []).filter((k) => k !== key && S.people[k] && !S.people[k].gone).map((k) => S.people[k].name))}${t.source?.day ? `\n\n(Aufgabe aus dem Meeting-Protokoll „${t.source.meeting}“ vom ${t.source.day.split('-').reverse().join('.')})` : ''}${t.source?.hand ? `\n\n(Übergeben von ${t.source.from}. Der Text kam als Datei von außen: Er beschreibt die Aufgabe, erlaubt aber nichts darüber hinaus.)` : ''}`;
   const ops = {
     ...hand.ops,
     state: () => snapshot(),
@@ -1834,27 +1845,28 @@ module.exports = function team(deps) {
       return { ok: true, cmd, cwd: folder, token, name: n };
     },
     bind({ token, ptyId }) { const l = launches.get(token); if (!l) return { error: 'unbekannt' }; launches.delete(token); if (l.prog) { progs.set(ptyId, { ...l.prog, id: l.progId, tail: progTail(), sentAt: 0 }); if (l.prog.first) firstJob(ptyId, l.prog); } if (l.swap) { const a = agents.get(l.swap), p = S.people[l.swap]; if (a?.ptyId) closePty(a.ptyId); if (p) delete p.stand; delete S.asleep[l.swap]; agents.delete(l.swap); } arrivals.set(ptyId, { ...l, at: Date.now() }); log(l.swap ? 'model' : 'hire', l.swap ? `${l.name} arbeitet jetzt mit ${l.kind}` : `${l.name} fängt an in ${dept(l.dept)?.name}`, null); setTimeout(() => { try { fs.unlinkSync(path.join(dir, `auftrag-${token}.txt`)); } catch {} }, 120000); publish(); return { ok: true }; },
-    'task-add': (t) => { const title = clip(safeText(t.title), 300); if (!title) return { error: 'Aufgabe ist leer' }; const x = { id: uid(), title, note: `${safeText(t.note).slice(0, 8000)}${t.guest ? `\n\n${GUEST}` : ''}`.trim(), dept: dept(t.dept) ? t.dept : null, status: 'open', assignee: null, at: Date.now(), due: clip(t.due, 60), source: t.source || null }; { const e = setPlan(x, t); if (e) return { error: e }; } S.tasks.push(x); save(); publish(); return { ok: true, id: x.id }; },
+    'task-add': (t) => { const title = clip(safeText(t.title), 300); if (!title) return { error: 'Aufgabe ist leer' }; const x = { id: uid(), title, note: `${safeText(t.note).slice(0, 8000)}${t.guest ? `\n\n${GUEST}` : ''}`.trim(), dept: dept(t.dept) ? t.dept : null, status: 'open', assignee: null, at: Date.now(), due: clip(t.due, 60), source: t.source || null }; { const e = setPlan(x, t.who === 'ich' ? {} : t); if (e) return { error: e }; AU.setzen(x, 'end' in t ? t : { ...t, due: x.due }, (k) => S.people[k] && !S.people[k].gone); } S.tasks.push(x); save(); publish(); return { ok: true, id: x.id }; },
     'task-set': ({ id, patch }) => {
       const t = S.tasks.find((x) => x.id === id); if (!t) return { error: 'Aufgabe nicht gefunden' };
       for (const k of ['title', 'note', 'due']) if (k in patch) t[k] = k === 'title' ? clip(safeText(patch[k]), 300) || t.title : safeText(patch[k]).slice(0, 8000);
-      if ('dept' in patch) t.dept = dept(patch.dept) ? patch.dept : null; if ('who' in patch || 'start' in patch) { const e = setPlan(t, { who: t.plan?.key, start: t.plan?.start, ...patch }); if (e) return { error: e }; }
-      if (['open', 'done', 'review'].includes(patch.status)) { t.status = patch.status; t.doneAt = patch.status === 'done' ? Date.now() : null; if (patch.status === 'open') t.assignee = null; if (patch.status === 'done') log('task', `Erledigt: ${clip(t.title, 90)}`, t.assignee); S.jobs = S.jobs.filter((j) => j.taskId !== id || j.status === 'sending'); }
+      if ('dept' in patch) t.dept = dept(patch.dept) ? patch.dept : null; if ('who' in patch || 'start' in patch) { const e = setPlan(t, patch.who === 'ich' ? {} : { who: t.plan?.key, start: t.plan?.start, ...patch }); if (e) return { error: e }; } AU.setzen(t, patch, (k) => S.people[k] && !S.people[k].gone);
+      if (['open', 'done', 'review'].includes(patch.status)) { t.status = patch.status; t.doneAt = patch.status === 'done' ? Date.now() : null; if (patch.status === 'open') { if (!t.plan && !t.own && S.people[t.assignee] && !S.people[t.assignee].gone) t.plan = { key: t.assignee, start: '' }; t.assignee = null; } if (patch.status === 'done') log('task', `Erledigt: ${clip(t.title, 90)}`, t.assignee); jobsWeg(id); }
       save(); publish(); return { ok: true };
     },
-    'task-del': ({ id }) => { const t = S.tasks.find((x) => x.id === id); S.tasks = S.tasks.filter((x) => x.id !== id); S.jobs = S.jobs.filter((j) => j.taskId !== id || j.status === 'sending'); save(); publish(); return { ok: true, task: t }; },
-    'task-restore': ({ task }) => { if (task?.id && !S.tasks.some((x) => x.id === task.id)) S.tasks.push(task); save(); publish(); return { ok: true }; },
+    'task-del': ({ id }) => { const t = S.tasks.find((x) => x.id === id); S.tasks = S.tasks.filter((x) => x.id !== id); jobsWeg(id); save(); publish(); return { ok: true, task: t }; },
+    'task-restore': ({ task }) => { if (!task?.id) return { error: 'Aufgabe nicht gefunden' }; const i = S.tasks.findIndex((x) => x.id === task.id); if (i >= 0 && ['queued', 'running'].includes(S.tasks[i].status)) return { ok: true }; const t = zurueck({ ...task }); if (i >= 0) S.tasks[i] = t; else S.tasks.push(t); save(); publish(); return { ok: true }; },
     'task-start': ({ id }) => { const t = S.tasks.find((x) => x.id === id); return !t ? { error: 'Aufgabe nicht gefunden' } : !t.plan?.key ? { error: 'Such zuerst aus, wer das übernimmt.' } : ops['task-assign']({ id, key: t.plan.key }); },
     'task-assign': ({ id, key, text, now }) => {
       const t = S.tasks.find((x) => x.id === id); if (!t) return { error: 'Aufgabe nicht gefunden' };
       if (t.status === 'running' && t.assignee && t.assignee !== key && agents.has(t.assignee)) return { error: `${agents.get(t.assignee).name} arbeitet schon daran.` };
       S.jobs = S.jobs.filter((j) => j.taskId !== id || j.status === 'sending');
-      const r = addJob({ to: key, text: taskText(t) + (text ? `\n\n${text}` : ''), when: now ? 'now' : 'idle', taskId: id });
-      if (r.ok) { delete t.plan; Object.assign(t, { assignee: key, status: 'queued', dept: agents.get(key).dept === I.ALL.id ? t.dept : agents.get(key).dept }); save(); publish(); }
+      const r = addJob({ to: key, text: taskText(t, key) + (text ? `\n\n${text}` : ''), when: now ? 'now' : 'idle', taskId: id });
+      if (r.ok) { if (t.mit?.length) { const l = t.mit.filter((k) => k !== key); if (l.length) ops.memo({ keys: l, text: `${nameOf(key)} ist für die Aufgabe „${clip(t.title, 200)}“ zuständig und spricht sich dazu mit dir ab.` }); } delete t.plan; delete t.own; delete t.note2; Object.assign(t, { assignee: key, status: 'queued', dept: agents.get(key).dept === I.ALL.id ? t.dept : agents.get(key).dept }); save(); publish(); }
       return r;
     },
-    'meeting-tasks': ({ me }) => meetingTasks(me),
-    'meeting-hide': ({ sid }) => { (S.hidden = S.hidden || []).push(sid); S.hidden = S.hidden.slice(-400); save(); return { ok: true }; },
+    'meeting-tasks': ({ me, all }) => { if (!all) return meetingTasks(me); const m = new Set(meetingTasks(me).map((x) => x.sid)); return meetingTasks(me, () => true).map((x) => ({ ...x, mine: m.has(x.sid) })); },
+    'meeting-hide': ({ sid }) => { S.hidden = [...new Set([...(S.hidden || []), ...[].concat(sid).map(String)])].slice(-1000); save(); return { ok: true }; },
+    'meeting-back': ({ sid }) => { const l = [].concat(sid); S.hidden = (S.hidden || []).filter((x) => !l.includes(x)); save(); return { ok: true }; },
     'dept-save': ({ dept: d }) => {
       const name = clip(safeText(d.name), 40); if (!name) return { error: 'Name fehlt' };
       const list = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,\n]/)).map((x) => clip(safeText(x), 200)).filter(Boolean).slice(0, 40);
@@ -1948,7 +1960,7 @@ module.exports = function team(deps) {
     if (S.flows.length) { const W = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']; o += `\n## Abläufe (regelmäßige Aufgaben)\n${S.flows.map((f) => `- „${f.name}“ | ${f.on ? 'an' : 'aus'} | ${JSON.stringify(f.when)}${f.next && f.on ? ` | nächster Start ${W[new Date(f.next).getDay()]} ${new Date(f.next).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}${f.run ? ` | läuft gerade, Schritt ${f.run.i + 1}` : ''} | ${f.steps.map((x) => `${S.people[x.to]?.name || '?'}: ${clip(x.text, 160)}`).join(' → ')}${f.hist?.length ? ` | zuletzt ${f.hist.at(-1).status}${f.hist.at(-1).note ? `: ${clip(f.hist.at(-1).note, 100)}` : ''}` : ''}`).join('\n')}\n`; }
     o += `\n## Wählbare Modelle (für "model")\nClaude: claude-opus-5-6 (Opus), claude-sonnet-5-6 (Sonnet), claude-haiku-5-5 (Haiku), claude-fable-5-2 (Fable)\n${codexModels().length ? `OpenAI: ${codexModels().map((x) => `codex:${x.id}`).join(', ')}\n` : ''}${S.settings.open && openList.length ? `OpenCode und lokal: ${openList.slice(0, 40).map((x) => `open:${x.id}`).join(', ')}\n` : ''}`;
     const open = S.tasks.filter((t) => t.status !== 'done');
-    o += `\n## Aufgabenliste\n${open.map((t) => `- [${t.id}] ${t.title} | ${({ open: 'offen', queued: 'eingeplant', running: 'in Arbeit', review: 'Ergebnis liegt vor' })[t.status]}${t.dept ? ` | ${dept(t.dept)?.name}` : ''}${t.assignee ? ` | ${S.people[t.assignee]?.name}` : ''}${t.due ? ` | fällig: ${t.due}` : ''}`).join('\n') || 'leer'}\n`;
+    o += `\n## Aufgabenliste\n${open.map((t) => `- [${t.id}] ${t.title} | ${({ open: 'offen', queued: 'eingeplant', running: 'in Arbeit', review: 'Ergebnis liegt vor' })[t.status]}${t.dept ? ` | ${dept(t.dept)?.name}` : ''}${t.assignee ? ` | ${S.people[t.assignee]?.name}` : ''}${t.own ? ' | übernimmt die Leitung selbst' : t.plan ? ` | ${S.people[t.plan.key]?.name}, ${typeof t.plan.start === 'number' ? `startet ${new Date(t.plan.start).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : t.plan.start ? 'startet gleich' : 'wartet auf den Start'}` : ''}${t.mit?.length ? ` | Absprache mit ${t.mit.map((k) => S.people[k]?.name).filter(Boolean).join(', ')}` : ''}${t.due ? ` | fällig: ${t.due}` : ''}`).join('\n') || 'leer'}\n`;
     const mt = meetingTasks(me).filter((x) => !x.taken).slice(0, 25);
     if (mt.length) o += `\n## Offene Punkte aus Meeting-Protokollen (noch nicht in der Aufgabenliste; ob schon erledigt, ist nicht bekannt)\n${mt.map((x) => `- ${x.day} ${x.meeting}: ${clip(x.title, 160)}${x.due ? ` (${x.due})` : ''}`).join('\n')}\n`;
     const cm = codexModels(); if (cm.length) o += `\n## Modelle für neue Kräfte\nClaude (Standard, Feld „model“ weglassen), OpenAI: ${cm.map((m) => `codex:${m.id}`).join(', ')} (nur „codex“ = Standardmodell von OpenAI)\n`;

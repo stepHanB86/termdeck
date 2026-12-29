@@ -24,7 +24,7 @@
 
 /* ---------- Schlicht: nur Namen, Aufgaben und Zustände. Keine Bilder, keine Bahnen, keine Dauerbewegung, Farbe nur mit Bedeutung ---------- */
 [data-thema=schlicht] #team#team { --e: 8px; --z: light-dark(#0000001f, #ffffff24); }
-[data-thema=schlicht] :is(#team, .tour, #social, #chronik, #telefon) *, [data-thema=schlicht] :is(#team, #social) *::before, [data-thema=schlicht] :is(#team, #social) *::after { text-shadow: none; }
+[data-thema=schlicht] :is(#team, .tour, #social, #chronik, #aufgaben, #telefon) *, [data-thema=schlicht] :is(#team, #social) *::before, [data-thema=schlicht] :is(#team, #social) *::after { text-shadow: none; }
 [data-thema=schlicht] #team#team :is(.ava, .face, .ring, .lamps, .orb-core, .tm-space, .tm-wires, .ghost-ball, .d-faces) { display: none !important; }
 [data-thema=schlicht] #team#team .ae-prev .ava { display: grid !important; } [data-thema=schlicht] #team#team .ae-prev .ava .face { display: grid !important; } /* beim Bearbeiten sieht man, was man auswählt */
 [data-thema=schlicht] #team#team#team :is(.tm-stage, .tm-side) { background: light-dark(#fbfbfc, #121315); }

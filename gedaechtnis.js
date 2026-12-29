@@ -14,6 +14,8 @@ module.exports = function gedaechtnis({ dir, home, S, agents, book, know, deptCh
   const lastP = new Map(), taint = new Set(); // letztes Projekt einer Kraft; wer gerade etwas aus einem gesperrten Bereich bekommen hat
 
   const reach = (key) => dirs(key).filter(Boolean);
+  // Aufgaben aus Meetings: Die Sperre folgt der Herkunft. In der Chronik stehen nur Zeit, Beteiligte und Art, nie der Inhalt
+  const ausMeeting = (k) => !!k && (S().tasks || []).some((t) => t.source?.meeting && t.assignee === k && (t.status === 'running' || (t.status === 'review' && Date.now() - (t.finishedAt || 0) < 5000)));
   // Ein Eintrag aus dem Nachrichtenbuch wird zum Ereignis der Chronik
   const KIND = { start: 'auftrag', fertig: 'ergebnis' };
   function enter(x, old) {
@@ -22,7 +24,7 @@ module.exports = function gedaechtnis({ dir, home, S, agents, book, know, deptCh
     if (kind === 'auftrag' && !x.by) taint.delete(key);
     let g = chr.guess({ files: edits, text, cwd }); if (!g.p && lastP.has(key)) g = { p: lastP.get(key), pw: 1 }; if (g.p) lastP.set(key, g.p);
     const lv = sp.level({ p: g.p || '', key, keys: [x.from, x.to], files: F.filter((f) => f.f).map((f) => f.f), cmds: F.filter((f) => f.c), reach: reach(key), cwd, text, kind }); if (lv === 'aus') { if (x.run) chr.lock(x.run); if (x.to && x.from) taint.add(x.to); return; }
-    const from = lv === 'zeit', run = x.run, shut = from || chr.locked(run), soft = !shut && (taint.has(key) || !g.p); if ((shut || soft && taint.has(key)) && x.from && x.to) taint.add(x.to);
+    const from = lv === 'zeit' || (!old && (ausMeeting(x.from) || ausMeeting(x.to))), run = x.run, shut = from || chr.locked(run), soft = !shut && (taint.has(key) || !g.p); if ((shut || soft && taint.has(key)) && x.from && x.to) taint.add(x.to);
     const who = kind === 'auftrag' ? null : x.from, lead = kind === 'auftrag' && !x.by;
     const e = { id: x.id, t: x.t, kind, who, whoN: who ? x.names?.[0] || nameOf(who) : '', to: x.to || null, toN: x.to ? x.names?.[1] || nameOf(x.to) : '', ...g, say: x.say, run, at: from ? [] : edits, by: x.by, lead, zu: from, soft };
     chr.add(e); const m = lead && !from && !soft && /^\s*([\s\S]{1,300}?)\s*\(Antwort auf deine Frage: [„"]([\s\S]+?)[“"]\)\s*$/.exec(x.text || x.say); // ein Klick der Leitung auf eine Rückfrage ist eine Entscheidung

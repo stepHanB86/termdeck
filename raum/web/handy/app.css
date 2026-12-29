@@ -121,3 +121,5 @@ html[data-thema=schlicht] .ball { width: 112px; margin: 7vh 0 5vh; box-shadow: i
 .bv #social button.lnk, .bv .bu .lnk { min-height: 36px; } .bv #social .so-seg button { min-height: 38px; }
 .buf pre { font-family: inherit; font-size: 14px; }
 #app ~ .bv #social .ph-tabs button > span, .bv #social .ph-tabs button > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; } @media (max-height: 480px) { .bv #social .ph-tabs button > span { display: none; } .bv #social .ph-tabs button { min-height: 44px; } .bv #social .ph-tabs { gap: 2px; } }
+.mit { display: grid; gap: 8px; } .mit-l { display: flex; flex-wrap: wrap; gap: 8px; } .mit-l:empty { display: none; } .mit-l button { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--btn); color: var(--ink); font: 600 15px Manrope, system-ui, sans-serif; } .mit-l i { font-style: normal; font-size: 20px; color: var(--dim); }
+body:has(.sheet form) .toast.ruhig { display: none; }
