@@ -1719,7 +1719,7 @@ module.exports = function team(deps) {
     send: ({ guest, ...j }) => addJob({ ...j, text: guest ? `${j.text}\n\n${GUEST}` : j.text, talk: null, by: null, flow: null, material: null }),
     ask: (o) => askFor(o),
     consult: (o) => consult({ to: o.to, from: o.from, text: o.text, goal: o.goal, guest: o.guest }),
-    pc: (o) => (o.do ? pc.control(o.do) : o.open ? pc.open(o.open) : pc.play(o)),
+    pc: (o) => (o.do ? pc.control(o.do, o.where) : o.open ? pc.open(o.open) : pc.play(o)),
     // Wieder in Gang bringen: genau da weitermachen, erneut zustellen, oder nach dem Zurücksetzen des Kontingents von selbst
     unstick: async ({ key, id, later }) => {
       const a = need(key), p = S.people[key], x = troubleOf(a, p); if (!x || (id && x.id !== id)) return { error: `${a.name} steckt gerade nicht mehr fest.` };

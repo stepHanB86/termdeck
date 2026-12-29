@@ -195,6 +195,8 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Agents ask each other:** an agent can ask a colleague or a department and continues with the answer.
 - **Choose the model per agent and for the Zentrale:** within one provider the session continues, a change of provider
   starts a new session with a summary of the history.
+- **Control the TV:** “Play … on the TV”, “TV louder”, “turn the TV off”. Needs the separate project `fernseher-remote` with its
+  command `tv`; programmes come from the public media libraries, everything else from YouTube.
 - **Control the computer:** “Play … on Spotify”, “open … on YouTube”, pause, volume, start programs. Song searches go to
   iTunes, ListenBrainz and YouTube.
 - **Hide the chat:** press `C` or the arrow in the side panel. Replies then appear above the input line.

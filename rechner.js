@@ -35,7 +35,23 @@ module.exports = function rechner({ which, openUrl, dry = false, onMac = MAC, ge
     openUrl(v ? `https://www.youtube.com/watch?v=${v.id}` : page);
     return { ok: true, text: v ? `${v.title ? `„${v.title.slice(0, 90)}“` : 'Das erste Video'} öffnet sich auf YouTube.` : `YouTube zeigt dir die Suche nach „${query}“.` };
   }
-  async function control(what) {
+  // Fernseher: eigenes Projekt „fernseher-remote“ mit dem Befehl „tv“; ohne ihn gibt es hier keinen Fernseher
+  let onTv = 0; // zuletzt auf dem Fernseher gestartet: „Pause“ und „lauter“ meinen dann ihn, solange am Rechner nichts läuft
+  const TV = { pause: ['pause', 'Fernseher pausiert.'], play: ['weiter', 'Läuft auf dem Fernseher weiter.'], stop: ['stopp', 'Auf dem Fernseher gestoppt.'], louder: ['lauter', 'Fernseher lauter.'], quieter: ['leiser', 'Fernseher leiser.'], mute: ['stumm', 'Fernseher stumm.'], unmute: ['ton', 'Fernseher wieder mit Ton.'], off: ['aus', 'Fernseher ist aus.'] };
+  const tvBin = () => { const f = which('tv'); if (dry) return f; try { return /fernseher-remote/.test(fs.realpathSync(f)) ? f : null; } catch { return null; } };
+  function tv(args) {
+    const bin = tvBin(); if (!bin) return Promise.resolve({ error: 'Auf diesem Rechner ist kein Fernseher eingerichtet.' }); if (dry) { console.log('FERNSEHER', args.join(' ')); return Promise.resolve({ out: '' }); }
+    const env = { ...process.env, TV_SCHNELL: '1' }; for (const k of Object.keys(env)) if (/^(ELECTRON_|TERMDECK_|CLAUDE)/.test(k)) delete env[k];
+    return new Promise((r) => execFile(bin, args, { timeout: 90000, env }, (e, out, err) => r(e ? { error: String(err || '').trim().split('\n')[0].slice(0, 200) || 'Der Fernseher hat nicht reagiert.' } : { out: String(out).trim() })));
+  }
+  async function tvPlay(where, query) {
+    const r = await tv([/you/i.test(where) ? 'youtube' : /mediathek/i.test(where) ? 'mediathek' : 'spiele', query]); if (r.error) return r; onTv = Date.now();
+    return { ok: true, text: `${r.out.replace(/ – [^–]*$/, '') || query} startet auf dem Fernseher.` };
+  }
+  async function tvControl(what) { if (what === 'on') return { error: 'Einschalten kann ich den Fernseher noch nicht. Ist er an, übernehme ich den Rest.' }; const c = Object.hasOwn(TV, what) && TV[what]; if (!c) return { error: 'Das kann ich am Fernseher nicht steuern.' }; const r = await tv([c[0]]); if (r.error) return r; if (what === 'off' || what === 'stop') onTv = 0; return { ok: true, text: c[1] }; }
+  async function control(what, where) {
+    if (/fern|tv/i.test(where || '') || ['stop', 'mute', 'unmute', 'on', 'off'].includes(what)) return tvControl(what);
+    if (onTv && Date.now() - onTv < 4 * 3600e3 && TV[what] && (onMac || !(await Promise.all((await players()).map(state))).includes('Playing'))) return tvControl(what);
     if (onMac && !dry) return mac.control(what);
     if (what === 'louder' || what === 'quieter') { await run('wpctl', ['set-volume', '-l', '1.0', '@DEFAULT_AUDIO_SINK@', what === 'louder' ? '10%+' : '10%-']); return { ok: true, text: what === 'louder' ? 'Lauter.' : 'Leiser.' }; }
     const m = { pause: 'Pause', play: 'Play', next: 'Next', previous: 'Previous' }[what]; if (!m) return { error: 'Das kann ich nicht steuern.' };
@@ -55,5 +71,5 @@ module.exports = function rechner({ which, openUrl, dry = false, onMac = MAC, ge
     const l = apps(), a = l.find((x) => x.names[0] === n || x.names[1] === n) || l.find((x) => x.names.includes(n)) || l.find((x) => n.length > 3 && x.names.some((y) => y.split(' ').includes(n))); if (!a) return { none: true };
     start(onMac ? 'open' : 'gtk-launch', onMac ? ['-a', a.id] : [a.id]); return { ok: true, text: `${a.name} startet.` };
   }
-  return { play: ({ where, query }) => { query = String(query || '').replace(/\s+/g, ' ').trim().slice(0, 160); return !query ? { error: 'Was soll laufen?' } : /you/i.test(where || '') ? youtube(query) : spotify(query); }, control, open, _song: song };
+  return { play: ({ where, query }) => { query = String(query || '').replace(/\s+/g, ' ').trim().slice(0, 160); return !query ? { error: 'Was soll laufen?' } : /fern|tv|mediathek/i.test(where || '') ? tvPlay(where, query) : /you/i.test(where || '') ? youtube(query) : spotify(query); }, control, open, _song: song };
 };

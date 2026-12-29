@@ -102,6 +102,15 @@ const TeamIntent = (() => {
     // Rechner: Musik, Videos, Lautstärke
     if (!/\s(und dann|danach|außerdem)\s/i.test(raw)) {
       const t = raw.replace(/[.!?]+$/, '').replace(/^(?:bitte|kannst du(?: mir)?(?: bitte)?|könntest du(?: mir)?(?: bitte)?)\s+/i, '').replace(/\s+(?:bitte|abspielen|ab|öffnen|spielen)$/i, ''), V = '(?:spiel(?:e)?|öffne|starte?|mach(?:e)?|zeig(?:e)?|such(?:e)?)', W = '(spotify|you\\s?tube)', drop = (x) => x.replace(/^(?:mir\s+|mal\s+|bitte\s+|den\s+|das\s+|die\s+|ein(?:en)?\s+)*(?:(?:song|titel|lied|video|musik)\s+)?(?:von\s+(?=\S+$))?/i, '').replace(/^["„“']+|["„“']+$/g, '').replace(/\s+(?:an|ab)$/i, '').trim();
+      // Fernseher: „Spiel Markus Lanz auf dem Fernseher“, „Fernseher lauter“
+      const TVN = '(?:(?:de[mnr]|meine[mn]?|unsere[mn]?|das)\\s+)?(?:fernseher|fernsehen|tv)', tvAt = new RegExp(`\\s+(?:auf|über|im|am)\\s+${TVN}(?=\\s|$)`, 'iu');
+      if (new RegExp(`(?:^|\\s)${TVN}(?=\\s|$)`, 'iu').test(t)) {
+        const w = norm(raw).replace(/\b(bitte|mal|mach|mache|schalt|schalte|dreh|stell|auf|am|im|de[mnr]|das|mein|meine[mn]|unsere[mn]|fernseher|fernsehen|tv|video|ton)\b/g, ' ').replace(/\s+/g, ' ').trim();
+        const act = { pause: 'pause', pausiere: 'pause', pausieren: 'pause', anhalten: 'pause', 'halte an': 'pause', weiter: 'play', stopp: 'stop', stoppe: 'stop', stop: 'stop', lauter: 'louder', leiser: 'quieter', stumm: 'mute', aus: /\bton\b/.test(norm(raw)) ? 'mute' : 'off', ab: 'off', an: /\bton\b/.test(norm(raw)) ? 'unmute' : 'on', ein: 'on' }[w];
+        if (act) return { kind: 'media', do: act, where: 'fernseher' };
+        if (tvAt.test(t) && !/\s(und|dann)\s+(spiel|mach|start|zeig)/i.test(t)) { const src = /\s+(?:auf|in|bei|aus|von)\s+(?:der\s+|dem\s+)?(you\s?tube|(?:(?:ard|zdf|arte)[ -]?)?mediathek)(?=\s|$)/iu, r = t.replace(tvAt, ''), s = src.exec(r), v = new RegExp(`^${V}\\s+(.{2,140})$`, 'iu').exec(r.replace(src, '').trim()), f = v && drop(v[1]); if (f && f.length > 1) return { kind: 'play', where: !s ? 'fernseher' : /you/i.test(s[1]) ? 'fernseher youtube' : 'fernseher mediathek', query: f }; }
+        if (new RegExp(`^${V}\\s`, 'iu').test(t)) return null; // die Zentrale versteht den Rest
+      }
       let q; if ((q = new RegExp(`^${V}\\s+(?:mir\\s+|mal\\s+|bitte\\s+)*(?:auf|in|bei|über)\\s+${W}\\s*[,:]?\\s+(.{2,140})$`, 'iu').exec(t))) q = [q[1], q[2]]; else if ((q = new RegExp(`^${V}\\s+(.{2,140}?)\\s+(?:auf|in|bei|über)\\s+${W}(?:\\s+(?:an|ab))?$`, 'iu').exec(t))) q = [q[2], q[1]];
       if (q && drop(q[1]).length > 1) return { kind: 'play', where: /you/i.test(q[0]) ? 'youtube' : 'spotify', query: drop(q[1]) };
       if (/^(?:spiel(?:e)?)\s/i.test(t) && drop(t.replace(/^spiele?\s+/i, '')).length > 2 && !/\bab\b.*\bdurch\b/i.test(t)) return { kind: 'play', where: 'spotify', query: drop(t.replace(/^spiele?\s+/i, '')) };
