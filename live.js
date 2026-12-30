@@ -1,13 +1,13 @@
-// termdeck – Live-Gespräch mit der Zentrale: Zugang holen, Sprachleitung zu OpenAI vermitteln (WebRTC), eigene Stimme als Strom von Fish Audio.
+// TARVI – Live-Gespräch mit der Zentrale: Zugang holen, Sprachleitung zu OpenAI vermitteln (WebRTC), eigene Stimme als Strom von Fish Audio.
 // Der Ton läuft direkt zwischen diesem Rechner und dem Sprachmodell. Ein Schlüssel kommt nie in die Oberfläche: Entweder stellt der eigene
-// TARVI-Server einen Zugang für eine Minute aus, oder termdeck holt ihn mit dem hier verschlüsselt gespeicherten Schlüssel.
+// TARVI-Server einen Zugang für eine Minute aus, oder TARVI holt ihn mit dem hier verschlüsselt gespeicherten Schlüssel.
 'use strict';
 const API = process.env.TERMDECK_LIVE_URL || 'https://api.openai.com/v1/realtime';
 // Preise je Million Tokens in Dollar (28.12.2026): Text ein, gemerkt, aus; Ton ein, gemerkt, aus
 const MODELLE = { schnell: { id: 'gpt-realtime-2.1-mini', p: [0.6, 0.06, 2.4, 10, 0.3, 20] }, stark: { id: 'gpt-realtime-2.1', p: [4, 0.4, 24, 32, 0.4, 64] } };
 const STIMMEN = ['marin', 'cedar', 'coral', 'sage', 'shimmer', 'ballad'];
 const WERKZEUGE = [
-  { name: 'auftrag', description: 'Alles, was in termdeck getan, nachgesehen oder an eine Kraft gegeben werden soll: Aufträge, Fragen an Kräfte, Musik, Programme, Anrufe, WhatsApp, Räume, Kanäle, Termine. Auch jedes Ja oder Nein zu etwas, das auf Bestätigung wartet. termdeck nimmt dafür den genauen Wortlaut der Person.', parameters: { type: 'object', properties: { worum: { type: 'string', description: 'in wenigen Worten, worum es geht' } }, required: ['worum'] } },
+  { name: 'auftrag', description: 'Alles, was in TARVI getan, nachgesehen oder an eine Kraft gegeben werden soll: Aufträge, Fragen an Kräfte, Musik, Programme, Anrufe, WhatsApp, Räume, Kanäle, Termine. Auch jedes Ja oder Nein zu etwas, das auf Bestätigung wartet. TARVI nimmt dafür den genauen Wortlaut der Person.', parameters: { type: 'object', properties: { worum: { type: 'string', description: 'in wenigen Worten, worum es geht' } }, required: ['worum'] } },
   { name: 'eintragen', description: 'Etwas ins Büro eintragen: Einkaufsliste („2 Liter Milch bei Lidl“), Fixkosten („Miete 850 Euro monatlich“), Ausgabe oder erhaltene Rechnung („Essen 18,63 Euro für zwei Burger, privat“). Ein kurzer vollständiger Satz mit Betrag, Rhythmus, Geschäft und privat oder geschäftlich, soweit genannt, ohne Überschrift davor.', parameters: { type: 'object', properties: { satz: { type: 'string' }, bereich: { type: 'string', enum: ['privat', 'firma', ''], description: 'leer, wenn nicht gesagt wurde, ob privat oder geschäftlich' } }, required: ['satz'] } },
   { name: 'zuordnen', description: 'Eine offene Ausgabe als privat oder geschäftlich einordnen, nachdem die Person es gesagt hat.', parameters: { type: 'object', properties: { id: { type: 'string' }, bereich: { type: 'string', enum: ['privat', 'firma', 'weg'] } }, required: ['id', 'bereich'] } },
   { name: 'einkaufsliste', description: 'Vorlesen, was auf der Einkaufsliste steht.', parameters: { type: 'object', properties: {} } },
@@ -21,7 +21,7 @@ module.exports = function live({ ipcMain, settings, merken, mail, phone, speech,
   const weg = () => (eigenKey() ? 'schluessel' : phone()?.live?.kann() ? 'server' : ''), fisch = () => speech.leitung(stimmeId); let stimmeId = '';
   const zustand = () => { const c = conf(); return { weg: weg(), stimme: c.stimme, modell: c.modell, stimmen: STIMMEN, eigen: !!fisch(), schluessel: !!settings().live?.sealed }; };
   function anleitung({ name, ich, heute }) {
-    return `Du bist ${name}, die Zentrale von termdeck, und sprichst gerade live mit ${ich || 'der Leitung'}. Heute ist ${heute}.
+    return `Du bist ${name}, die Zentrale von TARVI, und sprichst gerade live mit ${ich || 'der Leitung'}. Heute ist ${heute}.
 Sprich Deutsch, per Du, ruhig, freundlich und natürlich wie am Telefon. Antworte sofort und kurz: meist ein Satz, höchstens drei. Keine Aufzählungen, keine Sonderzeichen, Zahlen und Beträge in Worten, wie man sie spricht.
 Du führst nichts selbst aus und behauptest nie, etwas sei erledigt, bevor ein Werkzeug es bestätigt hat. Für alles, was getan oder nachgesehen werden soll, benutze ein Werkzeug. Sag davor in zwei bis fünf Worten, dass du dich kümmerst, zum Beispiel „Mache ich, Moment.“
 Einkauf, Kosten und Rechnungen gehen mit „eintragen“. Fehlt der Betrag oder der Rhythmus, frag kurz nach. Meldet das Werkzeug die Frage „privat oder geschäftlich“, stell sie, und ruf nach der Antwort „zuordnen“ mit der genannten id auf. Bei geschäftlichen Ausgaben erinnere kurz an den Beleg.

@@ -1,4 +1,4 @@
-// termdeck – Büro und Social am Handy: dieselben Befehle wie am Rechner, geprüft an einer Stelle.
+// TARVI – Büro und Social am Handy: dieselben Befehle wie am Rechner, geprüft an einer Stelle.
 // Lesen und Vorbereiten geht sofort. Was endgültig ist oder nach außen geht, braucht jedes Mal Face ID. Was ein Fenster am Rechner öffnet, geht nur dort
 const path = require('path');
 const AM_RECHNER = 'Das geht nur am Rechner.';

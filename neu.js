@@ -1,4 +1,4 @@
-// termdeck – merkt, wenn die eigenen Dateien neuer sind als das laufende Programm: Dann liegt eine neue Fassung bereit.
+// TARVI – merkt, wenn die eigenen Dateien neuer sind als das laufende Programm: Dann liegt eine neue Fassung bereit.
 const fs = require('fs'), path = require('path');
 module.exports = function neu(root, since = Date.now()) {
   const list = () => { const o = []; for (const d of ['', 'app', 'voice']) try { for (const f of fs.readdirSync(path.join(root, d))) if (/\.(js|css|html|py)$/.test(f)) o.push(path.join(root, d, f)); } catch {} return o; };

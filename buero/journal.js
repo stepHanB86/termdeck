@@ -1,4 +1,4 @@
-// termdeck – Büro: Journal. Buchungen lassen sich nur anhängen, sind lückenlos nummeriert und über SHA-256 verkettet.
+// TARVI – Büro: Journal. Buchungen lassen sich nur anhängen, sind lückenlos nummeriert und über SHA-256 verkettet.
 // Eine Buchung ist ein Bruttobetrag von Soll an Haben; der Steueranteil steht in derselben Zeile. Fehler werden durch eine Gegenbuchung aufgehoben.
 'use strict';
 const crypto = require('crypto'), g = require('./geld.js'), K = require('./konten.js'), { eine } = require('./daten.js'), { no } = g;

@@ -1,4 +1,4 @@
-// termdeck – die Zentrale als Körper im Raum. Jedes Design hat seine eigene Form: Ringkreisel (Graphit), flüssiges Kupfer (Petrol),
+// TARVI – die Zentrale als Körper im Raum. Jedes Design hat seine eigene Form: Ringkreisel (Graphit), flüssiges Kupfer (Petrol),
 // Messgitter (Instrument), Irisblende (Werkbank) und Glaskugel mit Lichtschleiern (Klarglas). Umriss und Zustandsfarben sind überall gleich.
 // Räumlich berechnet, mit Trägheit und Reibung. Die Farbe des Lichts im Kern zeigt den Zustand.
 // Dazu die Datenbahnen, ebenfalls je Design: Faser, Rohr mit Tropfen, Messleiste, Gliederschiene, Doppelfaden. In Ruhe ist jede nur eine schlichte Linie.

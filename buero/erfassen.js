@@ -1,4 +1,4 @@
-// termdeck – Büro: ein Satz genügt. „Miete 850 Euro monatlich“, „2 l Milch und Brot bei Lidl“, „Gestern Essen 18,63 für zwei Burger, privat“.
+// TARVI – Büro: ein Satz genügt. „Miete 850 Euro monatlich“, „2 l Milch und Brot bei Lidl“, „Gestern Essen 18,63 für zwei Burger, privat“.
 // Zerlegt nach festen Regeln auf diesem Rechner, ohne KI. Was nicht eindeutig ist, wird nachgefragt und nicht geraten.
 'use strict';
 const g = require('./geld.js'), { RUBRIK } = require('./beleglesen.js');

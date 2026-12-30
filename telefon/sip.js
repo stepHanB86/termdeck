@@ -1,4 +1,4 @@
-// termdeck – kleines IP-Telefon (SIP über UDP, RTP mit G.711). Meldet sich wie ein Telefon an FRITZ!Box, Telefonanlage oder
+// TARVI – kleines IP-Telefon (SIP über UDP, RTP mit G.711). Meldet sich wie ein Telefon an FRITZ!Box, Telefonanlage oder
 // Anbieter an: anmelden, anrufen, angerufen werden, Tastentöne. Ein Gespräch zur Zeit, keine weiteren Programme nötig.
 const dgram = require('dgram'), dns = require('dns').promises, net = require('net'), crypto = require('crypto'), { EventEmitter } = require('events');
 const rnd = (n = 8) => crypto.randomBytes(n).toString('hex'), CRLF = '\r\n', T1 = 500;

@@ -1,4 +1,4 @@
-// termdeck – der Telefonassistent: verbindet ein Gespräch aus sip.js mit der Realtime-Schnittstelle von OpenAI.
+// TARVI – der Telefonassistent: verbindet ein Gespräch aus sip.js mit der Realtime-Schnittstelle von OpenAI.
 // Ton geht als G.711 unverändert hin und her. Aufgezeichnet wird nichts, übrig bleibt nur die Zusammenfassung, bei Anrufen an andere nur nach deren Ja.
 const URL_ = process.env.TERMDECK_KI_URL || 'wss://api.openai.com/v1/realtime', MODEL = 'gpt-realtime-2.1';
 const VOICES = ['marin', 'cedar', 'coral', 'sage', 'shimmer', 'ballad', 'alloy', 'ash', 'echo', 'verse'];

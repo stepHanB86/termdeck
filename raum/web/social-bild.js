@@ -1,4 +1,4 @@
-// termdeck – Social, große Darstellungen: Entwicklung der Kanäle, Kanalkarten, Landkarte der Aufrufe, Einnahmequellen.
+// TARVI – Social, große Darstellungen: Entwicklung der Kanäle, Kanalkarten, Landkarte der Aufrufe, Einnahmequellen.
 // Farbe gehört immer zur Plattform oder zur Quelle, nie zur Rangfolge. Die Sprache erkennt man an der Linie (durchgezogen oder gestrichelt) und am Namen.
 'use strict';
 window.socialBild = (x) => {

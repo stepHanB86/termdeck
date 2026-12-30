@@ -1,4 +1,4 @@
-// termdeck – Büro: Anlagen mit Abschreibung, Kassenbuch, Reisen und der eine Weg, eine Buchung samt allem, was an ihr hängt, zurückzunehmen.
+// TARVI – Büro: Anlagen mit Abschreibung, Kassenbuch, Reisen und der eine Weg, eine Buchung samt allem, was an ihr hängt, zurückzunehmen.
 'use strict';
 const g = require('./geld.js'), K = require('./konten.js'), { eine } = require('./daten.js'), { no } = g;
 const JAHRE = { asset_office: 13, asset_car: 6, asset_software: 1, asset_other: 5 }, GWG = 80000;

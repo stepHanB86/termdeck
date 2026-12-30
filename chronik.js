@@ -1,4 +1,4 @@
-// termdeck – Chronik: was wann an welchem Projekt passiert ist. Je Tag eine Datei, in die nur angehängt wird; nichts wird überschrieben oder weggekürzt.
+// TARVI – Chronik: was wann an welchem Projekt passiert ist. Je Tag eine Datei, in die nur angehängt wird; nichts wird überschrieben oder weggekürzt.
 // Ereignis: { id, t, kind, who, whoN, to, toN, p, pw, say, run, at: [Stellen], by, lead, ext }. pw = wie sicher das Projekt ist: 3 Dateien, 2 genannt, 1 Arbeitsordner.
 // Gespeichert wird je Ereignis ein Satz (say) mit Uhrzeit, wer und Stelle, nie der ganze Wortlaut. Den Tagesbericht schreibt bericht.js.
 // zu = gesperrter Bereich: nur Zeit, Beteiligte und Art, nie Inhalt (sperre.js).

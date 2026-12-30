@@ -1,4 +1,4 @@
-// termdeck – Team-Ansicht: Agenten als Mitarbeiter in Abteilungen (Hauptprozess)
+// TARVI – Team-Ansicht: Agenten als Mitarbeiter in Abteilungen (Hauptprozess)
 // Verantwortlich für: wer arbeitet woran, Aufträge sicher zustellen, Übergaben, Aufgaben, Berichte.
 const FREE = require('./freigaben.js');
 const proz = require('./proz.js');
@@ -453,7 +453,7 @@ module.exports = function team(deps) {
     const p = S.people[a.key]; if (!a.ptyId || !a.pid || a.kind !== 'claude' || !(p?.mail || p?.phone) || post.missing()) return false; const r = shut_.get(a.key); if (r?.pid === a.pid) return r.need;
     const args = argsOf(a.pid) || []; if (!args.length) return false; const open = post.locked(a.key, args), n = open ? (r?.n || 0) + 1 : 0, need = open && n <= 3; shut_.set(a.key, { pid: a.pid, n, need, at: Date.now() }); return need;
   }
-  // Startbefehl für eine Sitzung, die nach einem Neustart von TermDeck wieder aufgeht (null: wie gewohnt)
+  // Startbefehl für eine Sitzung, die nach einem Neustart von TARVI wieder aufgeht (null: wie gewohnt)
   const restoreCmd = (key, cwd) => { const p = S.people[key]; if (!(p?.mail || p?.phone || p?.skills?.length || deps.social?.()?.duty(key) || (!p?.mail && deps.buero?.()?.duty(key))) || !UU.test(key)) return null; const c = p.last?.kind === 'claude' && p.last.cmd?.includes(`--resume ${key}`) ? p.last.cmd : `claude --resume ${key}`; return free(dirsCmd(briefCmd(c, key, cwd || p.last?.cwd), key), key); };
   // Jede Kraft läuft unter ihrem Namen: Sonst stehen in der Liste der Sitzungen nur Gesprächsthemen, und Kollegen finden sich dort nicht
   const nameArg = (n) => { const x = String(n || '').replace(/[^\p{L}\p{N} .-]/gu, '').replace(/\s+/g, ' ').trim(); return x ? ` '--name=${x}'` : ''; };
@@ -495,7 +495,7 @@ module.exports = function team(deps) {
     }
   }
   const justGiven = (a) => { const at = given.get(a.key) || 0, d = Date.now() - at, t = a.tail; if (d > 45000 || (t?.resultAt || 0) >= at - 1000) return false; return d < 12000 || (t?.promptAt || 0) < at - 3000; }; // eben zugestellt: Das Programm meldet erst Augenblicke später, dass es arbeitet
-  const napBlock = (a, jobs) => (a.asleep ? `${a.name} schläft schon.` : justGiven(a) ? `${a.name} ist gerade beschäftigt, eben kam ein Auftrag.` : !a.ptyId ? `${a.name} läuft außerhalb von TermDeck.` : a.raw !== 'idle' || a.subs.some((s) => s.status === 'working') ? `${a.name} ist gerade beschäftigt.`
+  const napBlock = (a, jobs) => (a.asleep ? `${a.name} schläft schon.` : justGiven(a) ? `${a.name} ist gerade beschäftigt, eben kam ein Auftrag.` : !a.ptyId ? `${a.name} läuft außerhalb von TARVI.` : a.raw !== 'idle' || a.subs.some((s) => s.status === 'working') ? `${a.name} ist gerade beschäftigt.`
     : S.jobs.some((j) => (j.to === a.key && j.status !== 'failed' && !(jobs && j.status === 'queued')) || (j.from === a.key && j.status === 'sending')) || busyJobs.has(a.key) ? `Für ${a.name} liegt noch ein Auftrag bereit.`
     : found.agents[a.key]?.servers.length ? `${a.name} hat noch einen Server laufen.` : found.agents[a.key]?.cmds.length || otherWork(a.ptyId, a.pid) ? `Im Terminal von ${a.name} läuft noch etwas.`
     : a.kind === 'prog' ? `${a.model} kann eine beendete Sitzung nicht fortsetzen, ${a.name} bleibt deshalb wach.`
@@ -630,7 +630,7 @@ module.exports = function team(deps) {
     const m = mailText(p, x), r = await mail().send({ to: p.human.mail, subject: clip(safeText(o.subject || m.subject), 160), text: safeText(o.text || m.text).slice(0, 30000) });
     if (!r.ok) { x.fail = r.error; save(); publish(true); return { error: r.error }; } delete x.fail; x.sent = { how: 'E-Mail', at: Date.now() }; log('sent', `E-Mail an ${p.name}: ${clip(x.text, 80)}`, key); save(); publish(true); return { ok: true };
   }
-  // ---------- Nachrichten an andere TermDecks: wie in einem Messenger. Kein Auftrag, nichts bleibt offen, nichts wird geprüft oder zurückgehalten ----------
+  // ---------- Nachrichten an andere TARVI: wie in einem Messenger. Kein Auftrag, nichts bleibt offen, nichts wird geprüft oder zurückgehalten ----------
   const sendingTo = new Set();
   async function flushChat(key) {
     const p = S.people[key], d = p?.human?.deck && bund.byKey(key); if (!d?.up || sendingTo.has(key)) return; sendingTo.add(key);
@@ -638,7 +638,7 @@ module.exports = function team(deps) {
     catch (e) { log('error', `Nachricht an ${p.name}: ${e.message}`, key); } finally { sendingTo.delete(key); people(); save(); publish(true); }
   }
   function message(key, text, files = [], plain) {
-    const p = S.people[key]; if (!p?.human?.deck) return { error: 'Diese Person ist nicht über TermDeck verbunden.' }; text = safeText(text).trim().slice(0, 100000); const s = plain ? { text, files: [] } : splitDocs(text); text = s.text; files = [...s.files, ...files].slice(0, 20); if (!text && !files.length) return { error: 'Die Nachricht ist leer.' };
+    const p = S.people[key]; if (!p?.human?.deck) return { error: 'Diese Person ist nicht über TARVI verbunden.' }; text = safeText(text).trim().slice(0, 100000); const s = plain ? { text, files: [] } : splitDocs(text); text = s.text; files = [...s.files, ...files].slice(0, 20); if (!text && !files.length) return { error: 'Die Nachricht ist leer.' };
     const m = { id: uid() + uid(), me: true, t: Date.now(), text, files, st: 'wait' }; (p.human.chat ||= []).push(m); p.human.chat = p.human.chat.slice(-400); people(); save(); publish(true); flushChat(key); return { ok: true, id: m.id, msg: true };
   }
   const splitDocs = (t) => { const m = /(?:^|\n\n)Datei(?:en)?:\n((?:\/[^\n]+\n?)+)$/.exec(t); const l = m ? m[1].trim().split('\n') : []; return m && l.every((f) => fs.existsSync(f)) ? { text: t.slice(0, m.index).trim(), files: l } : { text: t, files: [] }; };
@@ -661,11 +661,11 @@ module.exports = function team(deps) {
     find: (t) => { for (const [key, p] of Object.entries(S.people)) if (p.human?.token && p.human.token.length === t.length && require('crypto').timingSafeEqual(Buffer.from(p.human.token), Buffer.from(t))) return { key, id: key.replace(/\W/g, '_'), p }; return null; },
     data: ({ key, p }) => ({ name: p.name, items: openItems(p).map((x) => ({ id: x.id, text: x.text, material: x.material, at: x.at, from: senderOf(x), thread: (x.thread || []).map((y) => ({ me: y.me, text: y.text })) })), done: p.human.items.filter((x) => x.doneAt).slice(-8).reverse().map((x) => ({ text: clip(x.text, 300), answer: x.answer.replaceAll(path.join(dir, 'eingang', key.replace(/\W/g, '_')) + '/', ''), at: x.doneAt, no: !!x.no })) }),
     answer: ({ key }, o) => humanAnswer(key, o) });
-  // ---------- Übergabe an Menschen mit eigenem TermDeck ----------
+  // ---------- Übergabe an Menschen mit eigenem TARVI ----------
   const hand = require('./uebergabe.js')({ S, dir, uid, clip, safeText, agents, byName: (n) => byName(n), work: (...x) => work(...x), openItems, humanAnswer, people, meetingTasks: (...x) => meetingTasks(...x), mail, openUrl, reveal, save, publish: (x) => publish(x), log, deck: Object.assign((key) => bund.byKey(key), { send: (...x) => bund.send(...x) }) });
-  // ---------- Verbundene TermDecks: der andere Mensch steht im Team, die Übergabe geht direkt hinüber ----------
+  // ---------- Verbundene TARVI: der andere Mensch steht im Team, die Übergabe geht direkt hinüber ----------
   const inName = (n) => path.basename(String(n)).replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/^\.+/, '_').slice(-90) || 'Datei';
-  const bund = require('./verbund.js')({ dir, box: path.join(baseDir, 'raeume'), S, uid, clip, safeText, changed: () => publish(true), say: (e) => { broadcast('team:event', { kind: 'link', ...e }); notify('TermDeck verbinden', e.text, null); log('wait', e.text, null); },
+  const bund = require('./verbund.js')({ dir, box: path.join(baseDir, 'raeume'), S, uid, clip, safeText, changed: () => publish(true), say: (e) => { broadcast('team:event', { kind: 'link', ...e }); notify('TARVI verbinden', e.text, null); log('wait', e.text, null); },
     onBound: (x) => {
       let key = x.want && S.people[x.want]?.human && !S.people[x.want].human.deck ? x.want : null; const taken = (n) => n.toLowerCase() === (S.settings.name || 'Zentrale').toLowerCase() || Object.values(S.people).some((p) => p.name.toLowerCase() === n.toLowerCase());
       if (!key) { const b = clip(x.name || 'Kollege', 20); let n = b; for (let i = 2; taken(n); i++) n = `${b} ${i}`; key = `mensch:${uid()}`; const d = I.homeBy(x.dept, S.depts) || S.depts[0]; S.people[key] = { name: n, dept: d.id, fixed: true, hired: Date.now(), lastSeen: Date.now(), role: '', human: { mail: '', phone: '', auto: false, token: portal.token(), items: [] } }; log('hire', nowIn(n, d), key); }
@@ -684,7 +684,7 @@ module.exports = function team(deps) {
       const j = hand.ops['hand-take']({ path: body, key: x.key }); if (j.error) { log('error', `Übergabe von ${p.name} nicht lesbar: ${j.error}`, x.key); return false; }
       const r = hand.ops['hand-read']({ path: body, key: x.key }), seen = (p.human.seen ||= []); let n = 0;
       for (const y of r.results) { if (seen.includes(y.id)) continue; const files = []; for (const f of y.files) try { const d = path.join(dir, 'eingang', x.key.replace(/\W/g, '_')); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); const to = path.join(d, `${f.id.slice(0, 6)}-${inName(f.name)}`); if (!fs.existsSync(to)) fs.writeFileSync(to, await load(f), { mode: 0o600 }); files.push(to); } catch (e) { log('error', `Datei „${clip(f.name, 60)}“ von ${p.name} kam nicht an: ${e.message}`, x.key); y.text += `\n\n(Die Datei „${f.name}“ kam nicht an.)`; }
-        seen.push(y.id); n++; const it = { id: uid(), own: true, text: y.title, at: Date.now(), thread: [], sent: null, by: null }; p.human.items.push(it); people(); humanAnswer(x.key, { id: it.id, text: `${y.by ? `Von ${y.by}${y.project ? ` aus „${y.project}“` : ''}\n\n` : ''}${y.text}`, files, via: 'TermDeck' }); }
+        seen.push(y.id); n++; const it = { id: uid(), own: true, text: y.title, at: Date.now(), thread: [], sent: null, by: null }; p.human.items.push(it); people(); humanAnswer(x.key, { id: it.id, text: `${y.by ? `Von ${y.by}${y.project ? ` aus „${y.project}“` : ''}\n\n` : ''}${y.text}`, files, via: 'TARVI' }); }
       const note = safeText(typeof body.note === 'string' ? body.note : '').trim().slice(0, 1000); if (j.points || note) { const text = [j.points && `${p.name} hat dir ${j.points === 1 ? 'einen offenen Punkt' : `${j.points} offene Punkte`} geschickt: ${r.points.slice(0, 3).map((y) => `„${clip(y.text.split('\n')[0], 120)}“`).join(', ')}. ${j.points === 1 ? 'Er steht' : 'Sie stehen'} bei deinen Aufgaben, noch arbeitet niemand daran.`, note && `Nachricht von ${p.name}: ${note}`].filter(Boolean).join('\n\n'); broadcast('team:event', { kind: 'link', key: x.key, text }); notify(`${p.name} hat etwas geschickt`, clip(text, 200), x.key); }
       if (j.replies) broadcast('team:event', { kind: 'link', key: x.key, text: `${p.name} hat auf deine Rückfrage geantwortet.` }); save(); publish(true); return true;
     } });
@@ -692,7 +692,7 @@ module.exports = function team(deps) {
   const busyLink = new Set();
   async function toDeck(key, pick) {
     const p = S.people[key]; if (!p?.human?.deck || busyLink.has(key) || !bund.byKey(key)?.up) return; const l = hand.rows(key).filter(pick); if (!l.length) return; busyLink.add(key);
-    try { for (const x of l) { const at = x.kind === 'punkt' ? p.human.items.find((y) => y.id === x.id) : S.tasks.find((y) => y.id === x.id)?.hand || p.human.items.find((y) => y.id === x.id); const r = await hand.ops['hand-send']({ key, rows: [{ k: x.k }], how: 'deck', checked: !!at?.mine, me: S.settings.linkMe || S.settings.me || 'TermDeck' }).catch((e) => ({ error: e.message })); if (r.ok) { if (at) { delete at.held; delete at.fail; } continue; }
+    try { for (const x of l) { const at = x.kind === 'punkt' ? p.human.items.find((y) => y.id === x.id) : S.tasks.find((y) => y.id === x.id)?.hand || p.human.items.find((y) => y.id === x.id); const r = await hand.ops['hand-send']({ key, rows: [{ k: x.k }], how: 'deck', checked: !!at?.mine, me: S.settings.linkMe || S.settings.me || 'TARVI' }).catch((e) => ({ error: e.message })); if (r.ok) { if (at) { delete at.held; delete at.fail; } continue; }
       if (!at) continue; if (r.risk) { at.held = x.k; at.fail = `Noch nicht geschickt, bitte prüfen: Der Text enthält vielleicht ${r.risk.join(' und ')}.`; broadcast('team:event', { kind: 'link', key, hand: true, text: `Etwas für ${p.name} ist noch nicht verschickt: Der Text enthält vielleicht ${r.risk.join(' und ')}. Bitte sieh ihn dir an.` }); } else at.fail = r.error; } }
     finally { busyLink.delete(key); save(); publish(true); }
   }
@@ -703,9 +703,9 @@ module.exports = function team(deps) {
   setTimeout(() => bund.start(), 400); let hailWas = ''; const hailT = setInterval(() => { const h = JSON.stringify([idleSec() > 300, [...agents.values()].filter((a) => !isHuman(a) && (a.state === 'working' || a.state === 'background')).length]), full = Date.now() - (hailT.at || 0) > 45000; if (h !== hailWas || full) { hailWas = h; hailT.at = Date.now(); bund.hail(); } for (const [k, p] of Object.entries(S.people)) if (p.human?.deck && p.human.chat?.some((m) => m.st === 'wait')) flushChat(k); }, process.env.TERMDECK_HIDDEN ? 500 : 4000);
   // ---------- Abläufe ----------
   const flows = require('./ablaeufe.js')({ outside: (k) => outside(k), S, save, publish: (x) => publish(x), log, notify, broadcast, agents, addJob: (j) => addJob(j), newId: uid,
-    // E-Mail-Schritt: Hat die Kraft das Postfach wirklich gelesen? Das weiß TermDeck selbst, ihre Antwort allein genügt nicht
+    // E-Mail-Schritt: Hat die Kraft das Postfach wirklich gelesen? Das weiß TARVI selbst, ihre Antwort allein genügt nicht
     check: (key, text, since, quiet) => (S.people[key]?.mail ? post.check(key, since, quiet && /e-?mail|postfach|posteingang|\bpost\b/i.test(text)) : null),
-    bad: (key, f, x) => { const p = S.people[key], at = agents.get(key)?.tail?.resultAt || 0; if (p) p.mailBad = { at, t: f.run?.asked || f.run?.sent || Date.now(), flow: f.id, post: !!p.mail, ...(x.again ? { again: true, text: `${x.text} TermDeck startet ${p.name} neu und lässt noch einmal nachsehen.` } : { text: `Konnte nicht nachsehen. ${x.text}` }) }; },
+    bad: (key, f, x) => { const p = S.people[key], at = agents.get(key)?.tail?.resultAt || 0; if (p) p.mailBad = { at, t: f.run?.asked || f.run?.sent || Date.now(), flow: f.id, post: !!p.mail, ...(x.again ? { again: true, text: `${x.text} TARVI startet ${p.name} neu und lässt noch einmal nachsehen.` } : { text: `Konnte nicht nachsehen. ${x.text}` }) }; },
     // Empfänger: Schlüssel, Name oder „neu:Abteilung“; probe = nur prüfen, niemanden einstellen
     resolve: (to, probe, text) => { const v = String(to || ''); if (S.people[v]) return v; const a = byName(v); if (a) return a.key; const d = /^neu:/.test(v) && I.homeBy(v.slice(4), S.depts); if (!d) return null; if (probe) return v; return standby({ name: freeName(), dep: d, folder: (d === I.ALL && commonDir()) || expand(d.projects?.[0]?.path) || chain(d).map((x) => expand(x.projects?.[0]?.path)).find(Boolean) || HOME, role: '' }) ;  } });
   if (S.settings.portal?.on) portal.start(S.settings.portal.port ?? 4780).then(() => publish(true));
@@ -744,7 +744,7 @@ module.exports = function team(deps) {
   async function setModel({ key, model }) {
     const a = agents.get(key), m = String(model || '').trim(), p = S.people[key]; if (!a || !p) return { error: 'Diese Person ist gerade nicht im Dienst.' }; const no = await modelOk(m); if (no) return { error: no };
     if (m === modelNow(a)) return { ok: true, same: true };
-    if (!a.ptyId && !a.asleep) return { error: `${a.name} läuft außerhalb von TermDeck. Erst hereinholen.` }; delete p.first;
+    if (!a.ptyId && !a.asleep) return { error: `${a.name} läuft außerhalb von TARVI. Erst hereinholen.` }; delete p.first;
     const k = kindOf(m), id = m.replace(/^(codex|open):?/, '');
     if (k === a.kind && k === 'opencode') { await oc.setModel(key.slice(9), id); if (S.asleep[key]) S.asleep[key].model = id; p.model = { id: m, at: Date.now() }; save(); publish(true); return { ok: true }; }
     if (k === a.kind && k !== 'prog' && !key.startsWith('codex:neu-')) { p.wish = { id: m }; a.wishAt = 0; save(); const busy = !a.asleep && !!napBlock(a); wishes(); publish(true); return { ok: true, later: busy }; }
@@ -810,7 +810,7 @@ module.exports = function team(deps) {
     const [oid, ev] = scr ? [scr.id || '', scr] : [...(t?.open?.entries() || [])].at(-1) || ['', null], perm = a.waitingFor === 'permission prompt';
     // Fragt ein Unteragent, steht der eigentliche Befehl nur auf dem Bildschirm
     const seen = a.kind === 'claude' && perm && (!ev?.detail || /^(Agent|Task)$/.test(ev.tool || '')) ? l?.seen || '' : '';
-    // Bietet Claude Code selbst kein „immer“ an, merkt sich TermDeck den Befehl. Nicht bei Kräften, die Nachrichten von außen lesen
+    // Bietet Claude Code selbst kein „immer“ an, merkt sich TARVI den Befehl. Nicht bei Kräften, die Nachrichten von außen lesen
     const ever = (o, title) => { const l = a.kind === 'claude' && !S.people[a.key]?.mail && !S.people[a.key]?.phone && o.options.length && !o.options.some((x) => I.always(x.label)) ? FREE.learn((ev?.tool === 'Bash' && ev.detail) || o.detail, ev?.tool || title, S.settings.free) : []; if (l.length) o.ever = l; return o; };
     const d = a.kind === 'claude' ? l?.d : null; if (d) {
       const ask = d.kind === 'ask', p = d.kind === 'perm' || perm, o = { why: p ? 'permission prompt' : a.waitingFor || 'dialog', text: ask ? d.q : p ? (d.text || ev?.text || d.q) : d.q, detail: ask ? '' : d.detail || (perm ? ev?.detail || seen : ''), questions: ask ? [{ q: d.q, multi: !!d.multi, options: d.options.map((x) => ({ label: x.label, d: x.d })) }] : null, options: d.options.map((x) => ({ n: x.n, label: x.label, d: x.d })), dlg: { kind: d.kind, tabs: d.tabs || null, review: d.review || null, multi: !!d.multi, free: d.free || 0, on: d.options.filter((x) => x.on).map((x) => x.n), title: d.title || '' } };
@@ -992,7 +992,7 @@ module.exports = function team(deps) {
     for (const r of S.reports || []) if (r.key === k) r.name = n; for (const r of S.answers || []) if (r.name === was) r.name = n; save();
   }
   deskSync();
-  const DESKROLE = `Du bist die Hände der Zentrale in TermDeck. Die Leitung spricht mit der Zentrale, und du erledigst am Rechner, was sie sagt: etwas zeichnen, Dokumente und PDFs erstellen, Dateien suchen und ordnen, recherchieren, Programme bedienen, etwas programmieren.
+  const DESKROLE = `Du bist die Hände der Zentrale in TARVI. Die Leitung spricht mit der Zentrale, und du erledigst am Rechner, was sie sagt: etwas zeichnen, Dokumente und PDFs erstellen, Dateien suchen und ordnen, recherchieren, Programme bedienen, etwas programmieren.
 - Leg direkt los und mach es fertig. Frag nur zurück, wenn ohne die Antwort etwas Falsches entstünde. Kleine Lücken füllst du sinnvoll und nennst sie am Ende.
 - Aufträge kommen aus der Spracherkennung. Deute Hörfehler sinngemäß.
 - Neue Dateien legst du in diesem Ordner ab, mit verständlichem Namen, außer die Leitung nennt einen anderen Ort. Überschreibe nichts, was du nicht selbst angelegt hast.
@@ -1062,7 +1062,7 @@ module.exports = function team(deps) {
     }
     if (stay) S.depts.push(stay); S.settings.setup = Date.now(); log('hire', `Aus Vorlagen angelegt: ${made.map((m) => m.name).join(', ') || depts.length + ' Abteilungen'}`, null); fillVoices(); know.write(); sleepers(); save(); publish(true); return { ok: true, made, depts, flows: flowsOn, trust: trusted(base) || plan.every((y) => y.x.folder) ? null : base, order: plan.some((y) => y.x.home), mail: made.some((m) => S.people[m.key].mail && !post.has(m.key)) };
   }
-  // Noch nicht eingerichtet: nur der Bereich „Team“ und niemand mit Zuständigkeit. Sitzungen, die TermDeck von selbst gefunden hat, zählen nicht
+  // Noch nicht eingerichtet: nur der Bereich „Team“ und niemand mit Zuständigkeit. Sitzungen, die TARVI von selbst gefunden hat, zählen nicht
   const firstTime = () => !S.settings.setup && S.depts.length === 1 && S.depts[0].id === 'team' && !S.flows.length && !Object.values(S.people).some((p) => !p.desk && (p.role || p.duty || p.tpl || p.human));
   const deskDir = () => { if (process.env.TERMDECK_DESK) return process.env.TERMDECK_DESK; if (S.settings.deskDir) return S.settings.deskDir; const docs = ['Dokumente', 'Documents'].map((d) => path.join(HOME, d)).find(isDir) || HOME, l = [docs, ...S.depts.flatMap((d) => d.projects || []).map((p) => path.dirname(path.resolve(expand(p.path)))).filter((d) => d.startsWith(HOME + '/') && isDir(d) && !fs.existsSync(path.join(d, '.git'))).sort((a, b) => a.length - b.length)]; return (S.settings.deskDir = path.join(l.find((d) => trusted(d)) || docs, 'Zentrale')); };
   function desk() { const DESK = deskDir();
@@ -1123,7 +1123,7 @@ module.exports = function team(deps) {
   // Von einer Sitzung direkt an eine andere geschrieben (Werkzeug von Claude Code): steht im Protokoll der schreibenden Kraft
   if (!book.logged()) for (const r of S.reports) { book.add({ id: `r-${r.id}-a`, t: r.t - 1, kind: 'start', to: r.key, thread: `r-${r.id}`, say: gist(r.prompt || r.title), text: r.prompt }); book.add({ id: `r-${r.id}`, t: r.t, kind: 'fertig', from: r.key, thread: `r-${r.id}`, say: gist(r.result), text: r.result }); } // Berichte von vorher
   logBook = book;
-  // Nachrichten, die eine Kraft direkt verschickt. Der Nachrichtendienst der Sitzungen kennt nur, wer gerade läuft: Schläft die Person oder heißt ihre Sitzung anders, scheitert er. Dann stellt TermDeck zu und weckt sie
+  // Nachrichten, die eine Kraft direkt verschickt. Der Nachrichtendienst der Sitzungen kennt nur, wer gerade läuft: Schläft die Person oder heißt ihre Sitzung anders, scheitert er. Dann stellt TARVI zu und weckt sie
   const mailTo = (a, x) => { const n = String(x || '').replace(/\s*\[[^\]]*\]\s*$/, '').trim(), pid = /(\d+)\.sock/.exec(n)?.[1]; return agents.get(n) || byAddr(n) || (pid && [...agents.values()].find((y) => (S.people[y.key]?.pids || []).includes(pid))) || byName(n) || [...agents.values()].find((y) => y.key !== a.key && [y.title, S.people[y.key]?.title].includes(n)); };
   const called = (n, t) => (I.norm(t).startsWith(I.norm(n)) ? t : `${n}, ${t}`); // angesprochen wird jede nur einmal
   function letters(a) {
@@ -1143,7 +1143,7 @@ module.exports = function team(deps) {
       const text = all.map((y) => y.text).join('\n\n'); done();
       if ((S.rescued || []).filter((y) => y.key === a.key && y.to === to.key && Date.now() - y.at < 36e5).length > 6) { lost(a, name, 'Es gingen in einer Stunde schon viele Nachrichten hin und her.'); continue; }
       if (outside(a.key) && !wished(a, name)) { hold({ kind: 'ask', key: a.key, to: name, name, text, goal: '', rounds: 1 }); continue; }
-      const r = consult({ to: a.key, from: to.key, text, rounds: 1 }); if (r.error) lost(a, name, r.error); else log('talk', `${name} war so nicht zu erreichen. TermDeck stellt die Nachricht von ${a.name} zu${to.asleep ? ' und weckt sie dafür' : ''}`.replace('weckt sie dafür', `weckt ${name} dafür`), to.key);
+      const r = consult({ to: a.key, from: to.key, text, rounds: 1 }); if (r.error) lost(a, name, r.error); else log('talk', `${name} war so nicht zu erreichen. TARVI stellt die Nachricht von ${a.name} zu${to.asleep ? ' und weckt sie dafür' : ''}`.replace('weckt sie dafür', `weckt ${name} dafür`), to.key);
     }
   }
   const unsentT = setInterval(() => { if (S.unsent?.length) sendLost(); }, 3000); unsentT.unref?.();
@@ -1316,7 +1316,7 @@ module.exports = function team(deps) {
   const LETTER = /(?:^|\n)[\s*>]*NACHRICHT AN ([^:\n]{2,40}):[\s*]*([\s\S]{2,6000}?)\s*$/;
   function passLetter(a, res) {
     const m = LETTER.exec(res), at = a.tail?.resultAt || 0; if (!m || at && a.letterAt === at) return; a.letterAt = at; const n = m[1].replace(/[*_„“"]|\(.*?\)/g, '').trim(), to = byName(n) || byName(n.split(/\s/)[0]), no = (t) => { log('error', t, a.key); broadcast('team:event', { kind: 'failed', key: a.key, name: a.name, text: t }); };
-    if (!to || !isHuman(to) || !S.people[to.key]?.human?.deck) return no(`${a.name} wollte „${clip(n, 40)}“ schreiben. Das geht nur bei Menschen, deren TermDeck mit deinem verbunden ist.`);
+    if (!to || !isHuman(to) || !S.people[to.key]?.human?.deck) return no(`${a.name} wollte „${clip(n, 40)}“ schreiben. Das geht nur bei Menschen, deren TARVI mit deinem verbunden ist.`);
     const bad = require('./uebergabe.js').risks(m[2]); if (bad.length) return no(`Die Nachricht von ${a.name} an ${to.name} wurde angehalten: Sie enthält vielleicht ${bad.join(' und ')}.`);
     if (!S.holds.some((h) => h.kind === 'msg' && h.to === to.key && h.text === m[2].trim())) hold({ kind: 'msg', key: a.key, to: to.key, name: to.name, text: m[2].trim() });
   }
@@ -1343,7 +1343,7 @@ module.exports = function team(deps) {
     p.unseen = !more; // Zwischenschritte eines Ablaufs melden sich nicht einzeln
     report(a, p); lookNeed(a, p).catch(() => {}); if (!isHuman(a)) passTask(a, p, String(a.tail?.result || ''));
     for (const t of S.tasks) if (t.assignee === a.key && (only === undefined || t.id === only) && t.status === 'running' && !S.jobs.some((j) => j.taskId === t.id && j.status !== 'failed')) { t.status = 'review'; t.result = clip(p.result, 2000); if (t.source?.hand) t.full = String(p.result || '').slice(0, 12000); t.finishedAt = Date.now(); }
-    { const t = a.tail || {}, pr = flatOf(t.prompt); // im Terminal selbst getippt: Der Auftrag kam nicht über termdeck
+    { const t = a.tail || {}, pr = flatOf(t.prompt); // im Terminal selbst getippt: Der Auftrag kam nicht über TARVI
       if (!isHuman(a) && !p.auto && pr && (t.promptAt || 0) > (p.runAt || 0) + 8000) { book.add({ kind: 'start', to: a.key, t: t.promptAt, say: gist(pr), text: t.prompt }); p.runAt = t.promptAt; }
       if (p.result) book.add({ kind: 'fertig', from: a.key, say: gist(p.result), text: p.result }); }
     log('done', `${p.name} ist fertig: ${a.title}`, a.key);
@@ -1366,7 +1366,7 @@ module.exports = function team(deps) {
   function addJob(j) {
     const to = agents.get(j.to);
     if (!to) return { error: 'Diese Person ist gerade nicht im Dienst.' };
-    if (!to.ptyId && !to.asleep && !isHuman(to) && to.kind !== 'claude') return { error: `${to.name} läuft außerhalb von TermDeck. Erst hereinholen.` };
+    if (!to.ptyId && !to.asleep && !isHuman(to) && to.kind !== 'claude') return { error: `${to.name} läuft außerhalb von TARVI. Erst hereinholen.` };
     if (j.from && !agents.get(j.from) && !S.people[j.from]) return { error: 'Absender nicht gefunden.' };
     if (j.from === j.to) return { error: 'Absender und Empfänger sind dieselbe Person.' };
     if (!safeText(j.text).trim() && !j.from) return { error: 'Der Auftrag ist leer.' };
@@ -1547,10 +1547,10 @@ module.exports = function team(deps) {
     const key = who && S.people[who] && !S.people[who].gone ? who : null, at = +start; if (start && !key) return 'Such zuerst aus, wer das übernimmt.'; if (start && !['free', 'now'].includes(start) && !(at > Date.now() - 6e4 && at < Date.now() + 366 * 864e5)) return 'Der Zeitpunkt liegt in der Vergangenheit.';
     if (key) t.plan = { key, start: start ? (['free', 'now'].includes(start) ? start : at) : '' }; else delete t.plan; delete t.note2; return '';
   }
-  // War TermDeck zur geplanten Zeit aus, startet die Aufgabe beim nächsten Öffnen nur, wenn das weniger als zwölf Stunden her ist. Sonst wartet sie auf dich
+  // War TARVI zur geplanten Zeit aus, startet die Aufgabe beim nächsten Öffnen nur, wenn das weniger als zwölf Stunden her ist. Sonst wartet sie auf dich
   function plannedDue() {
     if (S.paused) return; for (const t of S.tasks) { const p = t.status === 'open' && t.plan; if (!p?.start || (typeof p.start === 'number' && Date.now() < p.start)) continue;
-      const late = typeof p.start === 'number' && Date.now() - p.start > 12 * 36e5, r = late ? { error: 'Der geplante Start ist verstrichen, TermDeck war da nicht geöffnet.' } : ops['task-assign']({ id: t.id, key: p.key, now: p.start === 'now' });
+      const late = typeof p.start === 'number' && Date.now() - p.start > 12 * 36e5, r = late ? { error: 'Der geplante Start ist verstrichen, TARVI war da nicht geöffnet.' } : ops['task-assign']({ id: t.id, key: p.key, now: p.start === 'now' });
       if (r.error) { p.start = ''; p.miss = clip(r.error, 200); log('error', `Aufgabe „${clip(t.title, 80)}“ ist nicht gestartet: ${r.error}`, p.key); save(); publish(); } }
   }
   // Rückgängig: Ein wartender Auftrag kommt wieder in die Reihe. Ist die Kraft inzwischen fertig, wartet das Ergebnis auf die Abnahme. Nichts bleibt hängen
@@ -1794,7 +1794,7 @@ module.exports = function team(deps) {
       if (st !== 'busy' && a.state === 'background') { // die Arbeit selbst ruht, nur Befehle laufen weiter
         const c = found.agents[key]?.cmds || []; if (!c.length) return { error: `Bei ${a.name} läuft nur noch ein Unteragent. Bitte im Terminal anhalten.` };
         const r = await Promise.all(c.map((x) => srv.stop(x.id))); log('stop', `Hintergrundbefehle von ${a.name} beendet`, key); return r.some((x) => x.ok) ? { ok: true } : r[0];
-      } if (st !== 'busy') return { error: st === 'waiting' ? `${a.name} wartet auf deine Antwort, läuft also nicht.` : `${a.name} arbeitet gerade nicht.` }; if (!a.ptyId) return { error: 'Läuft außerhalb von TermDeck.' }; if (a.kind === 'opencode') return oc.interrupt(key.slice(9)).then(() => ({ ok: true })); ptys.get(a.ptyId)?.write('\x1b'); return { ok: true }; },
+      } if (st !== 'busy') return { error: st === 'waiting' ? `${a.name} wartet auf deine Antwort, läuft also nicht.` : `${a.name} arbeitet gerade nicht.` }; if (!a.ptyId) return { error: 'Läuft außerhalb von TARVI.' }; if (a.kind === 'opencode') return oc.interrupt(key.slice(9)).then(() => ({ ok: true })); ptys.get(a.ptyId)?.write('\x1b'); return { ok: true }; },
     'person-msg': ({ key, text, files }) => message(key, text, Array.isArray(files) ? files.map(String).filter((f) => path.isAbsolute(f)) : []),
     'msg-again': ({ key, id }) => { const m = S.people[key]?.human?.chat?.find((x) => x.id === id && x.st === 'fail'); if (m) { m.st = 'wait'; delete m.fail; people(); save(); publish(true); flushChat(key); } return { ok: true }; },
     'msg-drop': ({ key, id }) => { const h = S.people[key]?.human; if (h?.chat) { h.chat = h.chat.filter((x) => x.id !== id || !['wait', 'fail'].includes(x.st)); people(); save(); publish(true); } return { ok: true }; },

@@ -1,4 +1,4 @@
-// termdeck – Was Kräfte einander sagen: kurz gesprochen, vollständig übermittelt.
+// TARVI – Was Kräfte einander sagen: kurz gesprochen, vollständig übermittelt.
 // Antwort: erste Zeile „GESAGT: …“ für die Stimme, darunter der Rest als Text. Fehlt sie, wird das Wesentliche herausgezogen.
 const MARK = /^[ \t>*_„"]*GESAGT[ \t*_]*:[ \t*_]*(.*)$/im, MAX = 230;
 module.exports = ({ speakable = (t) => t } = {}) => {

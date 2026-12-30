@@ -1,4 +1,4 @@
-// termdeck – Büro: Kontenrahmen. Ausgewählte Konten aus DATEV SKR03 und SKR04 für kleine Betriebe mit Einnahmenüberschussrechnung.
+// TARVI – Büro: Kontenrahmen. Ausgewählte Konten aus DATEV SKR03 und SKR04 für kleine Betriebe mit Einnahmenüberschussrechnung.
 // Der Code spricht Konten über Rollen an, nie über feste Nummern. Vor dem ersten echten Abschluss mit dem Steuerbüro abgleichen.
 'use strict';
 const { teile } = require('./geld.js');

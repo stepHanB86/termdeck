@@ -1,4 +1,4 @@
-// termdeck – Schutz vor eingeschleusten Anweisungen: Fremde Texte (E-Mails, WhatsApp, Gesprächsprotokolle, Räume, Dateien) sind Material.
+// TARVI – Schutz vor eingeschleusten Anweisungen: Fremde Texte (E-Mails, WhatsApp, Gesprächsprotokolle, Räume, Dateien) sind Material.
 // Der Rahmen trägt eine Zufallskennung, die der Absender nicht kennen kann. Vorgetäuschte Rahmen im Text werden entschärft.
 const crypto = require('crypto');
 const clean = (t) => String(t ?? '').replace(/^([^\S\n]*)\[(?=[^\S\n]*\/?[^\S\n]*(?:ende|material|anfang|system|auftr[aä]ge?|gespr[aä]chsergebnis)\b)/gim, '$1(').replace(/^([^\S\n>*_„"]*)((?:RÜCK)?FRAGE AN|AUFTRAG AN|NACHRICHT AN)(?=\s)/gim, '$1· $2');

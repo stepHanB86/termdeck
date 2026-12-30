@@ -1,4 +1,4 @@
-// termdeck – versteht einfache gesprochene Befehle sofort und ohne Netz. Alles andere beantwortet die Zentrale.
+// TARVI – versteht einfache gesprochene Befehle sofort und ohne Netz. Alles andere beantwortet die Zentrale.
 const TeamIntent = (() => {
   const norm = (s) => String(s || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
   function dist(a, b) {
@@ -61,8 +61,8 @@ const TeamIntent = (() => {
     if (!n) return null;
     if (pending) { if (YES.test(n) || NODYES.test(n) || (pending === 'wa' && sendIt(raw))) return { kind: 'yes' }; if (NO.test(n)) return { kind: 'no' }; }
     { const q = /^(?:du heißt|du heisst|ich nenne dich|nenn dich|dein name ist|dein neuer name ist|du bist)(?:\s+(?:jetzt|ab jetzt|ab sofort|künftig|von jetzt an|nun))*\s+([\p{L}-]{2,20})\s*[.!]?$/iu.exec(raw); if (q && (!/^du bist/i.test(raw) || /jetzt|sofort|künftig|nun/i.test(raw))) return { kind: 'name', name: q[1][0].toUpperCase() + q[1].slice(1) }; }
-    if (/^(bitte )?((schalte?|stelle?|mache?) )?(jetzt )?((alle( agenten)?|alles|(das )?(ganze )?termdeck|euch|dich) )?(bitte )?(jetzt )?(auf )?(stumm|stumm ?schalten|stummschaltung( an| ein)?)( bitte)?$|^((schalte?|mache?) )?(den )?ton (aus|ab)( ?schalten)?( bitte)?$/.test(n)) return { kind: 'mute', on: true };
-    if (/^(bitte )?((schalte?|stelle?|mache?) )?(jetzt )?(den )?ton (bitte )?(wieder )?(an|ein)( ?schalten)?( bitte)?$|^((schalte?|hebe?) )?(die )?stummschaltung (wieder )?(aus|auf|aufheben|ausschalten)( bitte)?$|^(schalte? )?(alle |alles |termdeck |dich |euch )?(wieder )?laut( ?schalten)?$|^(ihr|du) (duerft|darfst) wieder (sprechen|reden)$/.test(n)) return { kind: 'mute', on: false };
+    if (/^(bitte )?((schalte?|stelle?|mache?) )?(jetzt )?((alle( agenten)?|alles|(das )?(ganze )?(termdeck|tarvi)|euch|dich) )?(bitte )?(jetzt )?(auf )?(stumm|stumm ?schalten|stummschaltung( an| ein)?)( bitte)?$|^((schalte?|mache?) )?(den )?ton (aus|ab)( ?schalten)?( bitte)?$/.test(n)) return { kind: 'mute', on: true };
+    if (/^(bitte )?((schalte?|stelle?|mache?) )?(jetzt )?(den )?ton (bitte )?(wieder )?(an|ein)( ?schalten)?( bitte)?$|^((schalte?|hebe?) )?(die )?stummschaltung (wieder )?(aus|auf|aufheben|ausschalten)( bitte)?$|^(schalte? )?(alle |alles |(termdeck|tarvi) |dich |euch )?(wieder )?laut( ?schalten)?$|^(ihr|du) (duerft|darfst) wieder (sprechen|reden)$/.test(n)) return { kind: 'mute', on: false };
     { const m = /^(?:bitte )?(?:schalte?|stelle?|mache?)?(?: ?bitte)? ?(\w+) (?:bitte )?(?:jetzt )?(?:auf )?(?:stumm|stummschalten)(?: schalten)?(?: bitte)?$/.exec(n), l = /^(?:bitte )?(?:schalte?|stelle?|mache?)?(?: ?bitte)? ?(\w+) (?:bitte )?(?:(?:jetzt )?wieder )?laut(?: schalten)?(?: bitte)?$|^(\w+) darf wieder (?:sprechen|reden)$/.exec(n), a = (m || l) && findAgent((m || l)[1] || l?.[2], agents); if (a) return { kind: 'mute', on: !!m, key: a.key }; }
     if (/^(sei )?(still|leise|ruhe|stumm)( bitte)?$/.test(n)) return { kind: 'quiet' };
     if (/^(bitte )?(mach(e)? |nimm )?(das |es |den auftrag |die letzte aktion )?(wieder )?(rueckgaengig|zurueck)( machen| nehmen)?( bitte)?$/.test(n)) return { kind: 'undo' };

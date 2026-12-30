@@ -1,4 +1,4 @@
-// termdeck – Raum-Server: verteilt verschlüsselte Nachrichten, bewahrt sie auf, lässt Gäste ein und stellt Eintrittskarten für Bild und Ton (LiveKit) aus.
+// TARVI – Raum-Server: verteilt verschlüsselte Nachrichten, bewahrt sie auf, lässt Gäste ein und stellt Eintrittskarten für Bild und Ton (LiveKit) aus.
 // Er kennt weder Namen noch Inhalte. Keine Abhängigkeiten.
 const http = require('http'), net = require('net'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const E = process.env, sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex'), same = (a, b) => a?.length === b?.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b)), uid = (n = 9) => crypto.randomBytes(n).toString('base64url');
@@ -29,7 +29,7 @@ module.exports = function raumServer({ dir, createKey, web = path.join(__dirname
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
   const CSP = "default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' ws: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   function page(q, r, p) {
-    if (p === '/handy' || (p === '/' && /^deck\./i.test(q.headers.host || ''))) { r.writeHead(302, { location: '/handy/', 'cache-control': 'no-store' }); return r.end(); } // TermDeck fürs Handy
+    if (p === '/handy' || (p === '/' && /^deck\./i.test(q.headers.host || ''))) { r.writeHead(302, { location: '/handy/', 'cache-control': 'no-store' }); return r.end(); } // TARVI fürs Handy
     const f = p === '/handy/' ? 'handy/index.html' : p === '/' || /^\/[rm]\//.test(p) ? 'index.html' : decodeURIComponent(p.slice(1)), full = path.join(web, f), ext = path.extname(full); if (!full.startsWith(web + path.sep) || !TYPES[ext] || !fs.existsSync(full)) { r.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Diese Seite gibt es nicht.'); }
     const st = fs.statSync(full), tag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, h = { 'content-type': TYPES[ext], 'cache-control': 'private, no-cache', etag: tag, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow', 'content-security-policy': CSP, 'permissions-policy': 'camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), geolocation=(), payment=()', 'strict-transport-security': 'max-age=31536000' };
     if (q.headers['if-none-match'] === tag) { r.writeHead(304, h); return r.end(); } r.writeHead(200, { ...h, 'content-length': st.size }); if (q.method === 'HEAD') return r.end(); fs.createReadStream(full).pipe(r);

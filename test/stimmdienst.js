@@ -1,4 +1,4 @@
-// termdeck – langsamer Stimmendienst: mehrere Sätze nebeneinander, aber nie über der Grenze, die der Dienst nennt
+// TARVI – langsamer Stimmendienst: mehrere Sätze nebeneinander, aber nie über der Grenze, die der Dienst nennt
 const http=require('http'),assert=require('assert');let now=0,max=0,lim=50;
 const wav=Buffer.alloc(8044);wav.write('RIFF',0);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(44100,24);wav.writeUInt32LE(88200,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(8000,40);for(let i=44;i<8044;i+=2)wav.writeInt16LE(Math.round(6000*Math.sin(i/9)),i);
 const s=http.createServer((q,r)=>{q.resume();q.on('end',()=>{max=Math.max(max,++now);setTimeout(()=>{now--;r.setHeader('ratelimit-limit-concurrency',lim);r.end(wav)},400)})}).listen(0,'127.0.0.1',async()=>{

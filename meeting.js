@@ -1,4 +1,4 @@
-// termdeck – Meetings aufnehmen, live mitschreiben und als Protokoll zusammenfassen.
+// TARVI – Meetings aufnehmen, live mitschreiben und als Protokoll zusammenfassen.
 // Zwei Spuren getrennt (Mikrofon = „Ich“, Headset/Lautsprecher = „Gegenüber“), Erkennung lokal mit Whisper,
 // Zusammenfassung durch den angemeldeten Agenten (Claude oder Codex) mit dem meisten freien Limit.
 // Gespeichert wird nur Text, keine Audiodaten: ~/.config/termdeck/meetings/<id>/
@@ -56,8 +56,8 @@ module.exports = function setupMeetings(ctx) {
 
   function capture(speaker, base = 0) {
     const props = speaker === 'other'
-      ? '{ stream.capture.sink=true node.name=termdeck-meeting-other media.name="termdeck meeting" }'
-      : '{ node.name=termdeck-meeting-me media.name="termdeck meeting" }';
+      ? '{ stream.capture.sink=true node.name=termdeck-meeting-other media.name="TARVI meeting" }'
+      : '{ node.name=termdeck-meeting-me media.name="TARVI meeting" }';
     const seg = new Segmenter(speaker, speaker === 'other' ? 0.003 : 0.005, base, (x) => enqueue(x));
     // Testmodus: TERMDECK_FAKE_MEETING_ME / _OTHER = Audiodatei statt Mikrofon/Systemton
     // pw-record mit --raw: ohne AU-Dateikopf (dessen Längenfeld wäre als Float NaN)
@@ -68,7 +68,7 @@ module.exports = function setupMeetings(ctx) {
     proc.stdout.on('data', (d) => seg.push(d));
     proc.on('error', () => {});
     // macOS liefert ohne Erlaubnis lauter Nullen statt eines Fehlers
-    if (process.platform === 'darwin' && speaker === 'other' && !fake) { let loud = false; const look = (d) => { if (d.some((x) => x)) { loud = true; proc.stdout.off('data', look); } }; proc.stdout.on('data', look); setTimeout(() => { if (!loud && rec?.chans.other?.proc === proc) { rec.warn = 'Von den anderen kam bisher kein Ton. Sprechen sie schon? Dann erlaube TermDeck unter Systemeinstellungen, Datenschutz und Sicherheit die Aufnahme von Systemaudio.'; pushState(true); } }, 45000).unref?.(); }
+    if (process.platform === 'darwin' && speaker === 'other' && !fake) { let loud = false; const look = (d) => { if (d.some((x) => x)) { loud = true; proc.stdout.off('data', look); } }; proc.stdout.on('data', look); setTimeout(() => { if (!loud && rec?.chans.other?.proc === proc) { rec.warn = 'Von den anderen kam bisher kein Ton. Sprechen sie schon? Dann erlaube TARVI unter Systemeinstellungen, Datenschutz und Sicherheit die Aufnahme von Systemaudio.'; pushState(true); } }, 45000).unref?.(); }
     proc.on('exit', () => { if (rec && rec.chans[speaker]?.proc === proc && !rec.stopping) { rec.warn = proc.why?.trim() || 'Aufnahme einer Spur ist abgebrochen'; pushState(); } });
     return { proc, seg };
   }
@@ -410,7 +410,7 @@ Aufbau:
 ## Besprochen
 <Themen als Stichpunkte mit den wichtigen Details>
 
-## In termdeck bearbeitet
+## In TARVI bearbeitet
 <je Projekt: was den Agenten aufgetragen wurde (sinngemäß, Wichtiges wörtlich) → was dabei herauskam; Commits und geänderte Dateien. Gab es nichts: „Keine Agenten-Aktivität.“>
 
 ## Entscheidungen
@@ -423,7 +423,7 @@ Aufbau:
 Regeln:
 - Nur aufnehmen, was im Material steht. Nichts erfinden. Leere Abschnitte mit „–“ füllen.
 - Das Transkript stammt aus automatischer Spracherkennung und enthält Fehler. Korrigiere offensichtliche Erkennungsfehler sinngemäß; Fachbegriffe, Datei- und Projektnamen aus der Agenten-Aktivität helfen dabei.
-- Sprecher: „${label(m, 'me')}“ spricht ins Mikrofon und ist der Nutzer von termdeck${m.names?.me ? '' : ' (Name unbekannt)'}; „${label(m, 'other')}“ ist der Ton aus dem Online-Meeting (die anderen Teilnehmer). Verwende im Protokoll diese Namen${m.names?.me || m.names?.other ? '' : ' bzw. Namen, die im Gespräch fallen'}.
+- Sprecher: „${label(m, 'me')}“ spricht ins Mikrofon und ist der Nutzer von TARVI${m.names?.me ? '' : ' (Name unbekannt)'}; „${label(m, 'other')}“ ist der Ton aus dem Online-Meeting (die anderen Teilnehmer). Verwende im Protokoll diese Namen${m.names?.me || m.names?.other ? '' : ' bzw. Namen, die im Gespräch fallen'}.
 - Sind auf der Meeting-Spur mehrere Personen genannt (z. B. „Thomas, Anna“), ordne Aussagen nur dann einer bestimmten Person zu, wenn es aus dem Inhalt eindeutig hervorgeht (z. B. Anrede mit Namen); sonst nenne alle gemeinsam.
 - Privates gehört nicht ins Protokoll. Bestimme zuerst, worum es in dem Meeting fachlich geht (Titel, Hauptthemen, Agenten-Aktivität), und prüfe dann jede Passage: Trägt sie zu diesem Thema oder zur Zusammenarbeit bei? Lass Smalltalk und Persönliches vollständig weg, z. B. Wochenende, Urlaub, Familie und Kinder, Gesundheit, Hobbys, Privatkäufe, Klatsch über Dritte. Das gilt für alle Abschnitte, auch Titel, Aufgaben und offene Punkte (private Erledigungen sind keine Aufgaben).
 - Hat etwas Privates Folgen für die Arbeit oder für Termine, nenne die Folge; der Grund darf kurz in ein, zwei Worten dabeistehen, so wie er genannt wurde (z. B. „Anna kann morgen nicht (Arzttermin)“, „Thomas ist Freitag nicht dabei (Fußball)“). Weitere Details dazu nicht: keine Diagnosen oder Beschwerden, keine Einzelheiten über Familie oder andere Personen.
@@ -435,7 +435,7 @@ ${m.pauses?.length ? `- Die Aufnahme war pausiert: ${m.pauses.map((p) => `${hhmm
 === TRANSKRIPT ===
 ${transcript || '(leer – es wurde nichts gesprochen oder erkannt)'}
 
-=== AGENTEN-AKTIVITÄT IN TERMDECK (Prompts, Aktionen, Ergebnisse, Git) ===
+=== AGENTEN-AKTIVITÄT IN TARVI (Prompts, Aktionen, Ergebnisse, Git) ===
 ${activity}
 `;
   }
@@ -514,7 +514,7 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
     const which = today ? 'des heutigen Meetings' : `des Meetings vom ${start.toLocaleDateString('de-DE')}`;
     const titled = m.title ? ` „${m.title}“` : '';
     return {
-      name: String(m.names?.me || '').trim() || mail.sender?.().name || '', // Name aus termdeck, nicht fest eingetragen
+      name: String(m.names?.me || '').trim() || mail.sender?.().name || '', // Name aus TARVI, nicht fest eingetragen
       paras: [
         count > 1 ? 'Hallo zusammen,' : 'Hallo,',
         `anbei das Protokoll ${which}${titled}.`,
@@ -549,7 +549,7 @@ blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #dde2ee;color:#55
     const intro = mailIntro(m, mail.parseRecipients(to).list?.length || 1);
     const escH = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const introHtml = `<div class="intro">${intro.paras.map((p) => `<p>${escH(p)}</p>`).join('')}<p>Viele Grüße${intro.name ? '<br>' + escH(intro.name) : ''}</p></div><hr class="cut">`;
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${MAIL_CSS}</style></head><body>${introHtml}${mdToHtml(protocol)}<div class="foot">Erstellt mit termdeck</div></body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${MAIL_CSS}</style></head><body>${introHtml}${mdToHtml(protocol)}<div class="foot">Erstellt mit TARVI</div></body></html>`;
     const text = `${intro.paras.join('\n\n')}\n\nViele Grüße${intro.name ? '\n' + intro.name : ''}\n\n${'─'.repeat(40)}\n\n${plainText(protocol)}`;
     const r = await mail.send({ to, subject: String(subject || '').trim() || `Protokoll: ${title}`, text, html, attachments, fromName: intro.name || undefined });
     return { ok: r.ok, to: r.ok ? r.to.join(', ') : String(to), error: r.error || null };

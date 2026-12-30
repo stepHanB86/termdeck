@@ -1,4 +1,4 @@
-// termdeck – tägliche Sicherung von Chronik, Wissen, Entscheidungen und Nachrichten. Verschlüsselt, nur auf diesem Rechner, getrennt vom Original.
+// TARVI – tägliche Sicherung von Chronik, Wissen, Entscheidungen und Nachrichten. Verschlüsselt, nur auf diesem Rechner, getrennt vom Original.
 // Unveränderte Dateien liegen nur einmal da: Jeder Tagesstand ist ein verschlüsseltes Verzeichnis, das auf Inhalte zeigt. Nach jedem Lauf wird alles probeweise zurückgelesen.
 // 30 Tagesstände; was gelöscht wurde, ist danach auch hier weg. Schützt vor versehentlichem Löschen, nicht vor einem Festplattenschaden.
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');

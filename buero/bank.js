@@ -1,4 +1,4 @@
-// termdeck – Büro: Kontoauszüge. CSV der deutschen Banken und CAMT.053 einlesen, Umsätze zuordnen, buchen, abstimmen.
+// TARVI – Büro: Kontoauszüge. CSV der deutschen Banken und CAMT.053 einlesen, Umsätze zuordnen, buchen, abstimmen.
 // Jeder Umsatz kommt genau einmal hinein, auch wenn sich Dateien überschneiden. Zeilen, die nicht lesbar sind, werden gemeldet und nie still übergangen.
 'use strict';
 const crypto = require('crypto'), g = require('./geld.js'), K = require('./konten.js'), X = require('./xml.js'), { eine } = require('./daten.js'), { no } = g;

@@ -1,4 +1,4 @@
-// termdeck – was auf dem Mac anders ist: Suchpfade beim Start aus dem Finder, Menüleiste, Musik und Lautstärke
+// TARVI – was auf dem Mac anders ist: Suchpfade beim Start aus dem Finder, Menüleiste, Musik und Lautstärke
 const { execFile, execFileSync, spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 // Aus dem Finder gestartet kennt ein Programm weder Homebrew noch ~/.local/bin noch die Sprache. Die Anmelde-Shell weiß es.
 function paths(env = process.env) {
@@ -9,7 +9,7 @@ function paths(env = process.env) {
 }
 // Ohne Menü gibt es auf dem Mac kein ⌘C, ⌘V und ⌘Q
 const menu = () => [
-  { role: 'appMenu', label: 'TermDeck', submenu: [{ role: 'about', label: 'Über TermDeck' }, { type: 'separator' }, { role: 'hide', label: 'TermDeck ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, { type: 'separator' }, { role: 'quit', label: 'TermDeck beenden' }] },
+  { role: 'appMenu', label: 'TARVI', submenu: [{ role: 'about', label: 'Über TARVI' }, { type: 'separator' }, { role: 'hide', label: 'TARVI ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, { type: 'separator' }, { role: 'quit', label: 'TARVI beenden' }] },
   { label: 'Bearbeiten', submenu: [{ role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, { type: 'separator' }, { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einfügen' }, { role: 'selectAll', label: 'Alles auswählen' }] },
   { role: 'windowMenu', label: 'Fenster', submenu: [{ role: 'minimize', label: 'Im Dock ablegen' }, { role: 'zoom', label: 'Zoomen' }, { role: 'togglefullscreen', label: 'Vollbild' }] },
 ];
@@ -51,7 +51,7 @@ async function control(what, run = script) {
   const c = { pause: 'pause', play: 'play', next: 'next track', previous: 'previous track' }[what]; if (!c) return { error: 'Das kann ich nicht steuern.' };
   const on = []; for (const n of PLAYERS) if (await running(n, run)) on.push([n, await run(`tell application "${n}" to get player state as string`)]);
   const at = (on.find((x) => x[1] === 'playing') || on.find((x) => x[1] === 'paused') || on[0])?.[0]; if (!at) return { error: 'Weder Spotify noch Musik ist offen. Videos im Browser kann ich auf dem Mac nicht steuern.' };
-  if ((await run(`tell application "${at}" to ${c}`)) === null) return { error: `macOS lässt TermDeck ${at === 'Music' ? 'Musik' : at} noch nicht steuern. Erlaube es unter Systemeinstellungen, Datenschutz und Sicherheit, Automation.` };
+  if ((await run(`tell application "${at}" to ${c}`)) === null) return { error: `macOS lässt TARVI ${at === 'Music' ? 'Musik' : at} noch nicht steuern. Erlaube es unter Systemeinstellungen, Datenschutz und Sicherheit, Automation.` };
   return { ok: true, text: { pause: 'Pausiert.', play: 'Läuft weiter.', next: 'Nächster Titel.', previous: 'Voriger Titel.' }[what] };
 }
 async function spotify(uri, run = script) { // true = spielt

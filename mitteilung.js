@@ -1,6 +1,6 @@
-// termdeck – Mitteilungen aufs Handy (Web Push): Inhalt verschlüsselt nach RFC 8291, Absender ausgewiesen nach RFC 8292. Keine Bibliothek
+// TARVI – Mitteilungen aufs Handy (Web Push): Inhalt verschlüsselt nach RFC 8291, Absender ausgewiesen nach RFC 8292. Keine Bibliothek
 const C = require('crypto'), b = (x) => Buffer.from(x).toString('base64url'), un = (s) => Buffer.from(String(s), 'base64url');
-// Nur an die Zustelldienste der Handyhersteller und Browser: Die Adresse kommt vom Handy und darf TermDeck nirgendwo anders hinschicken
+// Nur an die Zustelldienste der Handyhersteller und Browser: Die Adresse kommt vom Handy und darf TARVI nirgendwo anders hinschicken
 const HOSTS = /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;
 const keys = () => { const k = C.generateKeyPairSync('ec', { namedCurve: 'P-256' }), j = k.privateKey.export({ format: 'jwk' }); return { jwk: j, pub: b(Buffer.concat([Buffer.from([4]), un(j.x), un(j.y)])) }; };
 function seal(sub, text, { salt = C.randomBytes(16), pair } = {}) {

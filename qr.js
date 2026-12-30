@@ -1,4 +1,4 @@
-// termdeck – QR-Code als SVG. Nur Bytes, Fehlerkorrektur M, Größen 1 bis 15: reicht für jeden Link und braucht keine Bibliothek
+// TARVI – QR-Code als SVG. Nur Bytes, Fehlerkorrektur M, Größen 1 bis 15: reicht für jeden Link und braucht keine Bibliothek
 const EC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24], BL = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10];
 const X = new Uint8Array(512), L = new Uint8Array(256); for (let i = 0, v = 1; i < 255; i++) { X[i] = X[i + 255] = v; L[v] = i; v = (v << 1) ^ (v & 128 ? 0x11d : 0); }
 const mul = (a, b) => (a && b ? X[L[a] + L[b]] : 0);

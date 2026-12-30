@@ -1,4 +1,4 @@
-// termdeck – Büro: Ablage und Fristen, gleich gebaut für die Firma und für Privates. Das Original bleibt, wie es kam; geordnet wird nur, was darum herum steht.
+// TARVI – Büro: Ablage und Fristen, gleich gebaut für die Firma und für Privates. Das Original bleibt, wie es kam; geordnet wird nur, was darum herum steht.
 'use strict';
 const g = require('./geld.js'), { eine, mehr } = require('./daten.js'), { no } = g;
 const ORDNER = { firma: ['Verträge', 'Finanzamt', 'Versicherungen', 'Bank', 'Kunden', 'Lieferanten', 'Behörden', 'Personal', 'Sonstiges'], privat: ['Wohnen', 'Versicherungen', 'Bank', 'Steuer', 'Gesundheit', 'Familie', 'Auto', 'Arbeit', 'Verträge', 'Garantien', 'Sonstiges'] };

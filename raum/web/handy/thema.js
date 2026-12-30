@@ -1,4 +1,4 @@
-// TermDeck am Handy – Design. Läuft vor dem ersten Bild. Ohne eigene Wahl folgt das Design dem Rechner, hell und dunkel dem Gerät
+// TARVI am Handy – Design. Läuft vor dem ersten Bild. Ohne eigene Wahl folgt das Design dem Rechner, hell und dunkel dem Gerät
 'use strict';
 window.Thema = (() => {
   const H = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)'), get = (k) => { try { return JSON.parse(localStorage.getItem('td-' + k)); } catch { return null; } }, keep = (k, v) => { try { v ? localStorage.setItem('td-' + k, JSON.stringify(v)) : localStorage.removeItem('td-' + k); } catch {} }, subs = [];

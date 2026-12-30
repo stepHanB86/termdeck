@@ -1,6 +1,6 @@
-"""termdeck – lokale Spracherkennung (faster-whisper).
+"""TARVI – lokale Spracherkennung (faster-whisper).
 
-Läuft als Hintergrundprozess von termdeck. Protokoll: JSON-Zeilen über stdin/stdout.
+Läuft als Hintergrundprozess von TARVI. Protokoll: JSON-Zeilen über stdin/stdout.
   Eingabe:  {"id": 1, "audio": "<base64: float32 mono 16 kHz>", "language": "de"}
   Ausgabe:  {"id": 1, "text": "...", "ms": 1234}   bzw.  {"id": 1, "error": "..."}
 Beim Start: {"ready": true, "model": "small"} sobald das Modell geladen ist.

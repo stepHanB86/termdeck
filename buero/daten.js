@@ -1,4 +1,4 @@
-// termdeck – Büro: Datenhaltung. Jede Firma hat eine eigene Datei (buch.db) mit allem darin, auch Belegen und Rechnungs-PDFs: eine Datei sichern heißt alles sichern.
+// TARVI – Büro: Datenhaltung. Jede Firma hat eine eigene Datei (buch.db) mit allem darin, auch Belegen und Rechnungs-PDFs: eine Datei sichern heißt alles sichern.
 // Was nach den Grundsätzen ordnungsmäßiger Buchführung nicht mehr änderbar sein darf, sperrt die Datenbank selbst: Journal, Dateien, Protokoll, ausgestellte Rechnungen.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -117,7 +117,7 @@ module.exports = function buch(file, wer = () => '') {
   B.nummernStart = (kind, year, next) => q.tx(() => { const r = q.one('SELECT next FROM nummern WHERE kind = ? AND year = ?', kind, year); if (r) no('Der Nummernkreis läuft schon. Die erste Nummer lässt sich nur vor der ersten Rechnung des Jahres festlegen.'); if (!Number.isInteger(next) || next < 1 || next > 99999) no('Die erste Nummer liegt zwischen 1 und 99999.'); q.run('INSERT INTO nummern (kind, year, next) VALUES (?,?,?)', kind, year, next); B.audit('legt fest', 'nummernkreis', `${kind} ${year}`, null, { next }); return { ok: true }; });
   // Dateien: gleicher Inhalt wird nur einmal abgelegt
   B.datei = (name, mime, content) => { const c = Buffer.from(content); if (!c.length) no('Die Datei ist leer.'); if (c.length > MAX) no('Die Datei ist größer als 25 MB.'); const sha256 = crypto.createHash('sha256').update(c).digest('hex'), da = q.one('SELECT id, name, mime, size, sha256 FROM dateien WHERE sha256 = ?', sha256); if (da) return { ...da, neu: false }; const id = q.add('dateien', { sha256, name: eine(path.basename(String(name || 'datei')), 160) || 'datei', mime, size: c.length, content: c, by: wer(), at: g.jetzt() }); return { id, name, mime, size: c.length, sha256, neu: true }; };
-  B.lesen = (id) => { const r = q.one('SELECT * FROM dateien WHERE id = ?', id) || no('Diese Datei gibt es nicht.'); r.content = Buffer.from(r.content); if (crypto.createHash('sha256').update(r.content).digest('hex') !== r.sha256) no('Diese Datei wurde außerhalb von termdeck verändert. Bitte eine Sicherung zurückspielen.'); return r; };
+  B.lesen = (id) => { const r = q.one('SELECT * FROM dateien WHERE id = ?', id) || no('Diese Datei gibt es nicht.'); r.content = Buffer.from(r.content); if (crypto.createHash('sha256').update(r.content).digest('hex') !== r.sha256) no('Diese Datei wurde außerhalb von TARVI verändert. Bitte eine Sicherung zurückspielen.'); return r; };
   // Sicherung: in sich stimmige Kopie, auch während gearbeitet wird
   B.sichern = (ziel) => { fs.mkdirSync(path.dirname(ziel), { recursive: true, mode: 0o700 }); fs.rmSync(ziel, { force: true }); q.raw.prepare('VACUUM INTO ?').run(ziel); fs.chmodSync(ziel, 0o600); return ziel; };
   B.zu = () => q.close(); if (B.da()) seed(B.firma().chart); // neue Konten späterer Fassungen

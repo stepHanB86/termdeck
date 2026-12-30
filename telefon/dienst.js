@@ -1,5 +1,5 @@
-// termdeck – Telefon und WhatsApp als eigener Dienst: läuft rund um die Uhr auf einem Rechner im Haus, auch wenn termdeck zu ist.
-// Aufruf ohne Angabe startet den Dienst, „verbinden“ reicht Ein- und Ausgabe an ihn durch (so spricht termdeck per SSH mit ihm).
+// TARVI – Telefon und WhatsApp als eigener Dienst: läuft rund um die Uhr auf einem Rechner im Haus, auch wenn TARVI zu ist.
+// Aufruf ohne Angabe startet den Dienst, „verbinden“ reicht Ein- und Ausgabe an ihn durch (so spricht TARVI per SSH mit ihm).
 // Kein offener Netzwerkanschluss: Der Dienst hört nur auf eine Socket-Datei im eigenen Ordner.
 const fs = require('fs'), path = require('path'), net = require('net'), DIR = process.env.DIENST_DATEN || '/daten', SOCK = path.join(DIR, 'dienst.sock'), CFG = path.join(DIR, 'dienst.json');
 if (process.argv[2] === 'verbinden') {

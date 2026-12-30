@@ -1,4 +1,4 @@
-// termdeck – Büro: Bilder aus Zahlen. Geldfluss, Monatsbalken, Verlauf. Läuft am Rechner und am Handy
+// TARVI – Büro: Bilder aus Zahlen. Geldfluss, Monatsbalken, Verlauf. Läuft am Rechner und am Handy
 'use strict';
 (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"'`]/g, (c) => `&#${c.charCodeAt(0)};`), NF = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }), NR = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });

@@ -1,4 +1,4 @@
-// termdeck – Instagram und Facebook über die Graph-Schnittstelle von Meta mit der eigenen Meta-App.
+// TARVI – Instagram und Facebook über die Graph-Schnittstelle von Meta mit der eigenen Meta-App.
 // Für eigene Konten reicht dort der einfache Zugang ohne App-Prüfung.
 'use strict';
 const fs = require('fs'), path = require('path'), { call, form, FORM, consent, ApiError } = require('./netz.js');

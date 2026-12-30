@@ -1,4 +1,4 @@
-// termdeck – Texte für den Bereich Social: Antworten auf Kommentare, Titel, Themen, Auswertung.
+// TARVI – Texte für den Bereich Social: Antworten auf Kommentare, Titel, Themen, Auswertung.
 // Jeder Aufruf ist ein einzelner Lauf ohne Werkzeuge über die Anmeldung von Claude Code. Es entsteht nur Text; gesendet und veröffentlicht wird hier nichts.
 // Kommentare stammen aus dem Netz und werden als Material eingerahmt. Adressen, die nicht zum eigenen Kanal gehören, fallen aus jedem Vorschlag heraus.
 'use strict';
@@ -19,7 +19,7 @@ const AUS = `Du wertest die Zahlen mehrerer Kanäle für den Betreiber aus. Er i
 {"gut":[{"t":"…"}],"bremst":[{"t":"…"}],"jetzt":[{"t":"…"}]}
 Je Liste zwei bis drei Punkte, je Punkt ein bis zwei einfache deutsche Sätze mit der Zahl, auf die er sich stützt. gut: was nachweislich läuft. bremst: was nachweislich schlechter läuft oder wo wichtige Zahlen fehlen. jetzt: was er oder sein Team in den nächsten sieben Tagen tun sollte, konkret und mit Kanal. Sprich ihn mit du an. Aus wenigen Tagen keine Gesetzmäßigkeit machen; sag dann, dass es ein erster Hinweis ist. Unbekannt heißt nicht gemessen, nie 0. ${BASE}`;
 module.exports = function ({ run }) {
-  const go = async (sys, text, model) => { if (!run) return { error: 'Dafür braucht termdeck Claude Code auf diesem Rechner.' }; for (let i = 0; i < 2; i++) { const r = await Promise.resolve(run({ sys, text: `${text}\n\nSchreibe jetzt das JSON.`, model, ms: 150000, think: false })).catch(() => null); if (!r?.text) return { error: 'Claude hat gerade nicht geantwortet. Prüf, ob Claude Code angemeldet ist, und versuch es noch einmal.' }; const j = json(r.text); if (j) return { j }; } return { error: 'Die Antwort war nicht lesbar. Versuch es noch einmal.' }; };
+  const go = async (sys, text, model) => { if (!run) return { error: 'Dafür braucht TARVI Claude Code auf diesem Rechner.' }; for (let i = 0; i < 2; i++) { const r = await Promise.resolve(run({ sys, text: `${text}\n\nSchreibe jetzt das JSON.`, model, ms: 150000, think: false })).catch(() => null); if (!r?.text) return { error: 'Claude hat gerade nicht geantwortet. Prüf, ob Claude Code angemeldet ist, und versuch es noch einmal.' }; const j = json(r.text); if (j) return { j }; } return { error: 'Die Antwort war nicht lesbar. Versuch es noch einmal.' }; };
   const style = (s) => (s ? `\n\nSo möchte der Betreiber klingen und das gilt immer:\n${txt(s, 2000)}` : '');
   // Fremde Adressen haben in einem Vorschlag nichts zu suchen, auch wenn der Kommentar darum bittet
   const clean = (t, urls) => { const s = txt(t, 1500).replace(/\s*[–—]\s*/g, ', '); return [...s.matchAll(/(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:com|de|net|org|io|ru|be|ly|me|info|xyz|shop|top)(?:\/\S*)?\b/gi)].every((m) => urls.some((u) => u && m[0].replace(/[).,!?]+$/, '') === u)) ? s : ''; };

@@ -1,4 +1,4 @@
-"""termdeck – Brücke zu Telefon und WhatsApp. Wird über SSH in den laufenden TARVI-Container gereicht, dort nicht gespeichert
+"""TARVI – Brücke zu Telefon und WhatsApp. Wird über SSH in den laufenden TARVI-Container gereicht, dort nicht gespeichert
 und endet mit der Verbindung. Eine Zeile JSON je Anfrage und Antwort. Es gelten dieselben Prüfungen wie in TARVI selbst; nur
 die Wege aus ROUTES sind offen. Zugangsdaten von Leitung und WhatsApp verlassen den Server nie."""
 import asyncio, base64, json, os, re, sys

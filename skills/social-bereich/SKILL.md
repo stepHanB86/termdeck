@@ -1,6 +1,6 @@
 ---
 name: social-bereich
-description: Den Bereich „Social“ in termdeck mit Zahlen, Kommentaren, Themenplan und fertigen Videos versorgen. Verwenden, sobald Kanalzahlen, Aufrufe, Kommentare, Termine oder Freigaben gefragt sind oder termdeck um eine Lieferung bittet.
+description: Den Bereich „Social“ in TARVI mit Zahlen, Kommentaren, Themenplan und fertigen Videos versorgen. Verwenden, sobald Kanalzahlen, Aufrufe, Kommentare, Termine oder Freigaben gefragt sind oder TARVI um eine Lieferung bittet.
 ---
 
 # Den Bereich „Social“ versorgen
@@ -13,10 +13,10 @@ Der Pfad zum Stand der Kanäle steht in deinen Vorgaben. Darin: jetzige Zahlen, 
 ## Rhythmus
 - Einmal in der Woche alle Kanäle.
 - Zusätzlich einen und drei Tage nach jeder Veröffentlichung.
-- termdeck erinnert dich. Gibt es nichts Neues, trotzdem als geprüft melden, damit niemand auf einen alten Stand schaut.
+- TARVI erinnert dich. Gibt es nichts Neues, trotzdem als geprüft melden, damit niemand auf einen alten Stand schaut.
 
 ## Zahlen
-1. YouTube: Ist der Kanalname mit @ eingetragen, holt termdeck Abos und Aufrufe selbst. Fehlt er, eintragen.
+1. YouTube: Ist der Kanalname mit @ eingetragen, holt TARVI Abos und Aufrufe selbst. Fehlt er, eintragen.
 2. Instagram, Facebook und was nur im Studio steht: von Hand auf der Seite ablesen, nie mit Skripten oder automatischen Abrufen.
 3. Je Kanal Follower und Aufrufe gesamt, je Video Aufrufe und, wenn sichtbar, wie viele nach 3 und 30 Sekunden noch zusehen.
 4. Gerundete Angaben („1,2 Tsd.“) als gerundet kennzeichnen. Was du nicht sicher ablesen kannst, weglassen. Unbekannt ist nie 0.
@@ -28,7 +28,7 @@ Wörtlich mit Link, Video und Einordnung eintragen. Zu Fragen und berechtigter K
 ## Themen und Videos
 - Jedes Thema mit Stufe, Termin und dem nächsten Schritt pflegen.
 - Fertige Videos vollständig einreichen: Datei, Titelbild, Titel, Beschreibung, Beitragstext, Termin je Kanal.
-- Ging ein Video schon außerhalb von termdeck online, erkennt termdeck das am gleichen Titel, sobald der Beitrag in den Zahlen steht. Titel deshalb genau so eintragen, wie er auf dem Kanal steht.
+- Ging ein Video schon außerhalb von TARVI online, erkennt TARVI das am gleichen Titel, sobald der Beitrag in den Zahlen steht. Titel deshalb genau so eintragen, wie er auf dem Kanal steht.
 - Wird nach der Freigabe noch etwas geändert, muss die Leitung neu freigeben.
 
 ## Grenzen

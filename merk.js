@@ -1,4 +1,4 @@
-// termdeck – Merkzeilen am Ende einer Antwort: WISSEN, ENTSCHIEDEN, VERALTET, OFFEN. termdeck nimmt sie heraus und legt sie in Wissen und Chronik ab.
+// TARVI – Merkzeilen am Ende einer Antwort: WISSEN, ENTSCHIEDEN, VERALTET, OFFEN. TARVI nimmt sie heraus und legt sie in Wissen und Chronik ab.
 const LINE = /^[\s>*•-]*\**(WISSEN|ENTSCHIEDEN|VERALTET|OFFEN)\**[ \t]*(?:\[([a-z0-9]{4,14})\])?\**[ \t]*:\**[ \t]*(\S.*)$/;
 const ART = { WISSEN: 'w', ENTSCHIEDEN: 'e', VERALTET: 'x', OFFEN: 'o' };
 function parse(raw) {

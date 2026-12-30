@@ -1,4 +1,4 @@
-// termdeck – Arbeitet eine Kraft gerade im Auftrag der Leitung? Nur dann darf sie einen Auftrag an andere weitergeben.
+// TARVI – Arbeitet eine Kraft gerade im Auftrag der Leitung? Nur dann darf sie einen Auftrag an andere weitergeben.
 // Nachrichten aus dem eigenen Team ändern daran nichts. Wer das ist, zeigt allein die von Claude Code geprüfte Prozessnummer, nie ein Name im Text.
 const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const peer = (o, t) => ({ t, pid: o?.verifiedLocal === true && Number.isInteger(o.verifiedPeerPid) && o.verifiedPeerPid > 1 ? o.verifiedPeerPid : 0 });

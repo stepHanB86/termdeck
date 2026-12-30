@@ -1,4 +1,4 @@
-// termdeck – Räume im Hauptfenster: Knopf in der Leiste, Meldungen im Chat der Zentrale, Schritte der Zentrale. Der Raum selbst läuft abgetrennt (raeume.js)
+// TARVI – Räume im Hauptfenster: Knopf in der Leiste, Meldungen im Chat der Zentrale, Schritte der Zentrale. Der Raum selbst läuft abgetrennt (raeume.js)
 'use strict';
 (() => {
   const $ = (s) => document.querySelector(s), btn = $('#view-raum'), badge = $('#raum-badge'), bar = $('#bar'); let S = { rooms: [], live: { on: false } }, on = false;

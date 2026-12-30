@@ -1,4 +1,4 @@
-// termdeck – Sprache in Stücke schneiden: Pausen beenden ein Stück, Rauschen zählt nicht. Für Aufnahmen und für Agenten, die im Meeting zuhören
+// TARVI – Sprache in Stücke schneiden: Pausen beenden ein Stück, Rauschen zählt nicht. Für Aufnahmen und für Agenten, die im Meeting zuhören
 const RATE = 16000;
 const FRAME = 480;              // 30 ms
 const PRE_FRAMES = 10;          // 300 ms vor Sprechbeginn mitnehmen

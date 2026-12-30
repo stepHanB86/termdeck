@@ -1,4 +1,4 @@
-/* termdeck – Büro. Grundfarben kommen vom Design (--b-…), eigen sind nur zwei Zahlenfarben: Geld herein und Geld hinaus. Läuft am Rechner und am Handy */
+/* TARVI – Büro. Grundfarben kommen vom Design (--b-…), eigen sind nur zwei Zahlenfarben: Geld herein und Geld hinaus. Läuft am Rechner und am Handy */
 .bu { --bu-ein: light-dark(#00756a, #2ab4a6); --bu-aus: light-dark(#a8502a, #d9804a); --bu-eng: light-dark(#7c4200, #f0bd6a); --bu-linie: light-dark(#1b24331f, #ffffff14); --bu-r: 20px;
   display: grid; grid-template-columns: 96px minmax(0, 1fr); color: var(--b-ink); font: 500 14.5px/1.5 var(--b-font); background: var(--b-bg); min-height: 0; overflow: hidden; }
 .bu[data-b=privat] { --bu-ein: light-dark(#5b4a9c, #9d8ce6); --bu-aus: light-dark(#a8502a, #d9804a); }

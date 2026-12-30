@@ -1,4 +1,4 @@
-// termdeck – WhatsApp als verknüpftes Gerät (wie WhatsApp Web). Die Bibliothek wird erst auf Wunsch installiert, die
+// TARVI – WhatsApp als verknüpftes Gerät (wie WhatsApp Web). Die Bibliothek wird erst auf Wunsch installiert, die
 // Kopplung liegt nur auf diesem Rechner. Gesendet wird nur, was lokal.js nach einem Klick oder einer Regel übergibt.
 const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url');
 const PACKS = ['baileys@7.3.0', 'qrcode@1.5.4'];

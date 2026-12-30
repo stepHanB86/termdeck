@@ -1,4 +1,4 @@
-// termdeck – liest die Rückfrage, die Claude Code gerade im Terminal zeigt. Im Protokoll steht sie erst, wenn sie beantwortet ist.
+// TARVI – liest die Rückfrage, die Claude Code gerade im Terminal zeigt. Im Protokoll steht sie erst, wenn sie beantwortet ist.
 // Ergebnis: { kind: 'ask' | 'perm' | 'list', q, options: [{ n, label, d, on }], … } oder null, wenn dort keine Rückfrage steht
 const TermDialog = (() => {
   const clean = (t) => t.replace(/^\s*│\s?/, '').trim(), join = (l) => l.map(clean).filter(Boolean).join(' ');

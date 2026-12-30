@@ -1,4 +1,4 @@
-// termdeck – Hauptprozess: Fenster, PTYs, Sitzung speichern
+// TARVI – Hauptprozess: Fenster, PTYs, Sitzung speichern
 const { app, BrowserWindow, ipcMain, clipboard, Menu, session, safeStorage, dialog, Notification, protocol, WebContentsView, desktopCapturer } = require('electron');
 protocol.registerSchemesAsPrivileged([require('./raeume.js').SCHEME, require('./social.js').SCHEME, require('./buero.js').SCHEME]); // Räume laufen unter einer eigenen Herkunft
 const { spawn } = require('child_process');
@@ -8,10 +8,10 @@ const os = require('os');
 const pty = require('node-pty');
 const proz = require('./proz.js'), MAC = proz.MAC;
 
-// Nur ein TermDeck je Benutzerordner: Zwei gleichzeitig überschreiben sich den Stand, jedes kennt nur seine eigenen Kräfte, und beide sprechen.
+// Nur ein TARVI je Benutzerordner: Zwei gleichzeitig überschreiben sich den Stand, jedes kennt nur seine eigenen Kräfte, und beide sprechen.
 // Ein zweiter Start holt das laufende Fenster nach vorn. Beendet sich das laufende gerade, startet es danach neu.
-if (MAC) require('./mac.js').paths(); // vor allem anderen: hier hängen alle Programme dran, die TermDeck startet
-if (!app.requestSingleInstanceLock()) { console.log('TermDeck läuft schon'); app.exit(0); return; }
+if (MAC) require('./mac.js').paths(); // vor allem anderen: hier hängen alle Programme dran, die TARVI startet
+if (!app.requestSingleInstanceLock()) { console.log('TARVI läuft schon'); app.exit(0); return; }
 let quitting = false; app.on('before-quit', () => { quitting = true; });
 app.on('second-instance', () => { if (quitting) return void app.relaunch(); if (process.env.TERMDECK_HIDDEN || !win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
 
@@ -73,7 +73,7 @@ function saveWindowState(w) {
 // Hinweise auf dem Schreibtisch räumen sich selbst weg. Liegen gebliebene zählt das Dock sonst als rote Zahl am Symbol, das sieht nach mehreren Fenstern aus
 const notes = new Set(); function brief(n, ms = 10000) { notes.add(n); const end = () => { if (!notes.delete(n)) return; clearTimeout(t); try { n.close(); } catch {} }, t = setTimeout(end, ms); n.end = end; n.on('click', end); n.show(); }
 app.on('browser-window-focus', () => { for (const n of [...notes]) n.end(); });
-// Eigene Fenster zeigen nur termdeck: keine fremde Seite, kein weiteres Fenster aus einem angezeigten Text heraus
+// Eigene Fenster zeigen nur TARVI: keine fremde Seite, kein weiteres Fenster aus einem angezeigten Text heraus
 const fixed = (w) => { w.webContents.on('will-navigate', (e) => e.preventDefault()); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); return w; };
 function createWindow() {
   const ws = SHOT || HIDDEN ? { bounds: null } : loadWindowState();
@@ -84,7 +84,7 @@ function createWindow() {
     height: +process.env.TERMDECK_H || 900,
     ...(ws.bounds || {}),
     backgroundColor: '#14141c',
-    title: 'termdeck',
+    title: 'TARVI',
     icon: path.join(__dirname, 'assets', 'termdeck.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -160,7 +160,7 @@ function openDetached(id, payload, bounds) {
   const w = new BrowserWindow({
     width: bounds?.width || 960, height: bounds?.height || 620,
     x: bounds?.x, y: bounds?.y,
-    backgroundColor: '#14141c', title: payload.title || 'termdeck',
+    backgroundColor: '#14141c', title: payload.title || 'TARVI',
     icon: path.join(__dirname, 'assets', 'termdeck.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -274,7 +274,7 @@ ipcMain.handle('clip:image', () => {
 try { for (const f of fs.readdirSync(DROP_DIR)) { const p = path.join(DROP_DIR, f); if (Date.now() - fs.statSync(p).mtimeMs > 14 * 864e5) fs.unlinkSync(p); } } catch {}
 
 ipcMain.on('win:fullscreen', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.setFullScreen(!w.isFullScreen()); });
-ipcMain.on('win:title', (e, t) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && w !== win) w.setTitle(t || 'termdeck'); });
+ipcMain.on('win:title', (e, t) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && w !== win) w.setTitle(t || 'TARVI'); });
 
 // Layout: Blätter tragen ptyId; beim Speichern durch aktuelles Verzeichnis ersetzen
 function withCwds(node, t = procTable()) {
@@ -709,7 +709,7 @@ const TERM_APPS = /^(Terminal$|iTerm2|ghostty|gnome-terminal-|ptyxis|kgx|tilix|t
 const SHELLS = new Set(['bash', 'zsh', 'fish', 'sh', 'dash']);
 const pending = new Map(); // claude-pid -> { cancelled }
 
-// Claude-Sitzungen, die außerhalb von termdeck laufen (nur zur Ansicht in der Team-Ansicht)
+// Claude-Sitzungen, die außerhalb von TARVI laufen (nur zur Ansicht in der Team-Ansicht)
 function outsideClaudes(t, crew) {
   const own = new Set(crew.map((c) => c.pid)), out = [];
   let files = []; try { files = fs.readdirSync(path.join(CLAUDE_DIR, 'sessions')); } catch {}
@@ -848,7 +848,7 @@ function startVoice() {
     }
   });
   proc.stderr.on('data', () => {}); // Warnungen der Bibliotheken ignorieren
-  proc.stdin.on('error', () => {}); proc.on('error', () => {}); // bricht die Erkennung mitten in der Übergabe ab, meldet „exit“ das; ohne dies hielte ein Fehlerfenster ganz TermDeck an
+  proc.stdin.on('error', () => {}); proc.on('error', () => {}); // bricht die Erkennung mitten in der Übergabe ab, meldet „exit“ das; ohne dies hielte ein Fehlerfenster ganz TARVI an
   proc.on('exit', () => {
     const v = voice; voice = null;
     v?.readyWaiters.splice(0).forEach((f) => f());
@@ -910,7 +910,7 @@ ipcMain.handle('voice:loop-start', (e) => {
   let proc;
   try {
     // --raw: ohne AU-Dateikopf (dessen Längenfeld 0xFFFFFFFF wäre als Float NaN und verdirbt die Erkennung)
-    proc = ton.record(true, '{ stream.capture.sink=true node.name=termdeck-meeting media.name="termdeck meeting mode" }');
+    proc = ton.record(true, '{ stream.capture.sink=true node.name=termdeck-meeting media.name="TARVI meeting mode" }');
   } catch (err) { return { ok: false, error: String(err.message || err) }; }
   const l = loop = { proc, chunks: [], wc: e.sender, last: 0, peak: 0, rest: Buffer.alloc(0) };
   return new Promise((resolve) => {
@@ -992,7 +992,7 @@ team = require('./team.js')({
   memory: (pid) => { let kb = 0; for (const p of [pid, ...kidsOfPid(pid)]) kb += proz.kb(p); return Math.round(kb / 1024); },
   openUrl: (u) => { if (HIDDEN || SHOT) console.log('OPEN', u); else require('electron').shell.openExternal(u); }, reveal: (f) => { if (HIDDEN || SHOT) console.log('REVEAL', f); else require('electron').shell.showItemInFolder(f); }, docker: !HIDDEN, mail: () => mail, seal: (p) => mail.seal(p), unseal: (c) => mail.unseal(c), zdefault: () => settings().team?.model || 'claude-sonnet-5-6',
   ipcMain, baseDir: TEAM_BASE, claudeDir: CLAUDE_DIR, broadcast: (ch, ...a) => { broadcast(ch, ...a); if (ch === 'team:event') { raeume?.onTeam(a[0]); handy?.event(a[0]); } else if (ch === 'team:state') handy?.state(a[0]); }, ptys, owners, screenOf, transcriptPath, readSess, meetingsDir: path.join(TEAM_BASE, 'meetings'),
-  // Hinweis auf dem Schreibtisch nur, wenn termdeck gerade nicht im Vordergrund ist
+  // Hinweis auf dem Schreibtisch nur, wenn TARVI gerade nicht im Vordergrund ist
   notify: (title, body, key) => {
     if (SHOT || HIDDEN || allWins().some((w) => w.isFocused())) return;
     try { const n = new Notification({ title, body: String(body || '').slice(0, 180), icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); n.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('team:open', key); }); brief(n); } catch {}
@@ -1035,7 +1035,7 @@ app.on('will-quit', () => { phone.stop(); for (const p of ptys.values()) reap(p,
 
 app.whenReady().then(() => {
   phone.begin();
-  // Mikrofon nur für termdeck selbst freigeben
+  // Mikrofon nur für TARVI selbst freigeben
   const allow = (perm, url) => (perm === 'media' || perm === 'audioCapture' || perm === 'speaker-selection') && String(url || '').startsWith('file://');
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(allow(perm, details?.requestingUrl || wc.getURL())));
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => allow(perm, origin || wc?.getURL()));
@@ -1067,7 +1067,7 @@ app.whenReady().then(() => { const attrappe = process.env.TERMDECK_BUERO_KI; bue
   pixel: (b, l) => { try { const N = require('electron').nativeImage; let im = N.createFromBuffer(b); if (im.isEmpty()) return null; const { width, height } = im.getSize(), p = require('./schwaerzen.js').brennen(Buffer.from(im.toBitmap()), width, height, l); im = N.createFromBitmap(p, { width, height }); if (width > 1700) im = im.resize({ width: 1700, quality: 'best' }); return im.toJPEG(84); } catch { return null; } },
   notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.executeJavaScript('window.bueroUi.show(true)'); }); brief(x); } }); });
 app.on('will-quit', () => buero?.stop());
-// TermDeck am Handy
+// TARVI am Handy
 let handy = null;
 app.whenReady().then(() => { handy = require('./mobil.js')({ ipcMain, dir: TEAM_BASE, broadcast, team: () => team, getWin: () => win, transcribe, prepare: () => startVoice(), say: (t, v) => speech.say(Schleier.laut(t), v), sample: (id) => speech.sample(id), idleSec, ber: require('./handy-bereiche.js')({ buero: () => buero, social: () => social, film: require('./film.js')({ dir: TEAM_BASE }), klein: (b, w) => { const im = require('electron').nativeImage.createFromBuffer(b); return im.isEmpty() || im.getSize().width <= w ? null : im.resize({ width: w, quality: 'best' }).toJPEG(80); } }), drop: writeDrop, outs,
   ...(HIDDEN && process.env.TERMDECK_PUSH_LOG ? { sendPush: async (sub, m) => { fs.appendFileSync(process.env.TERMDECK_PUSH_LOG, JSON.stringify(m) + '\n'); return { ok: true }; } } : {}),

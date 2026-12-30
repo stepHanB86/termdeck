@@ -1,4 +1,4 @@
-// termdeck – Hochrechnung für die eigenen Kanäle: 24 Monate, drei Szenarien, aus den gemessenen Zahlen.
+// TARVI – Hochrechnung für die eigenen Kanäle: 24 Monate, drei Szenarien, aus den gemessenen Zahlen.
 // Reine Rechnung ohne Zugriff auf Dateien oder Netz. Was nicht gemessen ist, steht als Annahme in DEFAULTS und lässt sich ändern.
 'use strict';
 const DAY = 864e5, NAMES = ['vorsichtig', 'mittel', 'optimistisch'];

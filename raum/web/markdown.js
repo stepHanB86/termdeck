@@ -1,4 +1,4 @@
-// termdeck – kleiner Markdown-Renderer (in der App und für E-Mails im Hauptprozess)
+// TARVI – kleiner Markdown-Renderer (in der App und für E-Mails im Hauptprozess)
 // Kleiner Markdown-Renderer für Protokolle (Überschriften, Listen, Aufgaben, Zitate, Code, Tabellen)
 // chat: Links lassen sich anklicken, fertige Texte aus einem Kasten bleiben sichtbar und kopierbar, „Das machst du als Nächstes“ wird hervorgehoben
 const NEXT = /^\s*(?:#{1,4}\s+)?[*_]*(?:Das machst du (?:jetzt|als Nächstes)|Das ist für dich zu tun|Für dich zu tun)[*_:\s]*$/i;

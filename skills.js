@@ -1,4 +1,4 @@
-// termdeck – Fachanleitungen (Skills): mitgelieferte Anleitungen in skills/<id>/SKILL.md, je Kraft zugeordnet.
+// TARVI – Fachanleitungen (Skills): mitgelieferte Anleitungen in skills/<id>/SKILL.md, je Kraft zugeordnet.
 // Claude Code bekommt sie als echte Skills (eigener Zusatzordner je Kraft), andere Modelle den Pfad, abgeschottete Kräfte den Text direkt in der Rolle.
 const fs = require('fs'), path = require('path');
 const LIB = path.join(__dirname, 'skills'), ID = /^[a-z0-9][a-z0-9-]{0,60}$/;

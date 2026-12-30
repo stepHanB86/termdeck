@@ -1,4 +1,4 @@
-// termdeck – Büro am Rechner: verbindet die gemeinsame Oberfläche (raum/web/buero.js) mit dem Hauptprozess
+// TARVI – Büro am Rechner: verbindet die gemeinsame Oberfläche (raum/web/buero.js) mit dem Hauptprozess
 'use strict';
 (() => {
   if (typeof SINGLE !== 'undefined' && SINGLE) return;

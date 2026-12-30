@@ -1,4 +1,4 @@
-// termdeck – Renderer: Kachel-Layout als Binärbaum
+// TARVI – Renderer: Kachel-Layout als Binärbaum
 // node = { type:'split', dir:'row'|'col', ratio, a, b } | { type:'leaf', id }
 'use strict';
 
@@ -769,7 +769,7 @@ async function openTakeover() {
     else if (idle) act = `<button class="pri" data-a="claude" data-pid="${c.pid}">Übernehmen</button>`;
     else act = `<button class="pri" data-a="claude-wait" data-pid="${c.pid}" title="Übernimmt automatisch, sobald Claude fertig ist">Wenn fertig</button><button class="warn" data-a="claude" data-pid="${c.pid}" title="Bricht die laufende Arbeit ab!">Sofort</button>`;
     return row(main, sub, act);
-  }).join('') : '<div class="t-empty">Keine Claude-Sitzung außerhalb von termdeck.</div>';
+  }).join('') : '<div class="t-empty">Keine Claude-Sitzung außerhalb von TARVI.</div>';
   html += '<div class="t-sec">Andere Terminals</div>';
   html += shells.length ? shells.map((sh) => {
     const busy = sh.running.length > 0;

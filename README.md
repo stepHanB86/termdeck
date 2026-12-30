@@ -1,14 +1,14 @@
-# termdeck
+# TARVI
 
 **A fullscreen tiling dashboard for your terminals, built for working with AI coding agents.**
 
-termdeck puts all your terminals into one window as tiles that always fill the whole window. It opens maximized and remembers its size, position and fullscreen state (`F11`).
+TARVI puts all your terminals into one window as tiles that always fill the whole window. It opens maximized and remembers its size, position and fullscreen state (`F11`).
 Drag a tile to move it, drag a divider to resize it, pull it out into its own window and dock it back later.
 It sees which tiles run **Claude Code** or **Codex**: each tile shows the model, the context size and whether
 the agent is working. A bar at the top shows your **session and weekly usage limits for every account** you have
 used with each provider, including several accounts per provider.
 
-![termdeck with four tiles: a Claude Code session, a Codex session, git and a dev server](docs/screenshot.png)
+![TARVI with four tiles: a Claude Code session, a Codex session, git and a dev server](docs/screenshot.png)
 
 ---
 
@@ -16,7 +16,7 @@ used with each provider, including several accounts per provider.
 
 If you run several AI agents side by side, you end up with a pile of overlapping terminal windows:
 some half off-screen, some buried, and no quick way to tell which agent is busy, which one waits for you
-and how much of your plan is left. termdeck replaces that with one tidy, keyboard-friendly dashboard.
+and how much of your plan is left. TARVI replaces that with one tidy, keyboard-friendly dashboard.
 
 ## Features
 
@@ -35,7 +35,7 @@ and how much of your plan is left. termdeck replaces that with one tidy, keyboar
 - In the detached window, **⇲** docks it back into the dashboard.
 
 ### Pull in terminals from other windows
-**⇲ Übernehmen** (*take over*) lists everything running outside termdeck:
+**⇲ Übernehmen** (*take over*) lists everything running outside TARVI:
 - **Claude Code sessions** with their title, folder, status, model and context size.
   - **Idle:** one click ends the old process, closes its terminal tab and continues the session in a new tile
     with `claude --resume <id>`, with the full conversation history, the same folder and the same CLI flags.
@@ -54,7 +54,7 @@ Tiles running an AI agent show a badge in the title bar:
 
 - Green dot: idle. Pulsing amber: working.
 - `ctx`: the current context size (out of the window size where known). `out`: output tokens generated in this session.
-- **Click the badge to switch the model.** For Claude Code you pick Opus, Sonnet, Haiku or Fable, and termdeck
+- **Click the badge to switch the model.** For Claude Code you pick Opus, Sonnet, Haiku or Fable, and TARVI
   types `/model <id>` into that session. For Codex it opens Codex's own `/model` picker.
 - The top bar sums it up: number of agents, how many are working, total context.
 
@@ -69,7 +69,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Colleagues talk:** both sides of a hand-over speak one short sentence. If the receiver is missing something, it asks
   the sender, whose real session answers. After two questions it comes to you instead.
 - **Step in:** answer questions with one click, stop an agent, or open its terminal on top of the chart.
-  termdeck never types into an open dialog or over a half-written line. The order waits instead.
+  TARVI never types into an open dialog or over a half-written line. The order waits instead.
 - **Zentrale:** a coordinator you can talk to. It knows the reports of all departments, your tasks and the open
   points from your meeting minutes. It suggests steps and carries them out only after you confirm.
 - **Servers and commands:** see which servers each agent started (test server, database, test browser), their address,
@@ -96,7 +96,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Recurring jobs and workflows:** “Mia should check the website every hour. If something is broken, Jonas fixes it.”
   Runs at fixed times or intervals, when files appear in a folder, when someone finishes, or by hand. Each step gets the
   result of the previous one, steps can have a condition, and a run with nothing to do ends silently. Workflows run while
-  termdeck is open. One missed start is made up for within twelve hours.
+  TARVI is open. One missed start is made up for within twelve hours.
 - **People on the team:** add real people with their email address or phone number. They get jobs like agents do, and
   their answers feed the next step. An optional answer page (off by default, plain HTTP, meant for your own network or
   VPN) lets them open their jobs by a private link and enter results and files.
@@ -111,7 +111,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
   (the default). Tick areas such as deleting, publishing or installing, or add your own commands, that must always ask.
   The choice survives waking, new hires and restarts. Agents with a mailbox or phone keep their stricter rules.
 - **Music steps back:** while an agent speaks (and almost to silence while you speak), all other audio (music, YouTube, films) is lowered smoothly and comes back afterwards.
-  Linux: PipeWire. macOS: Spotify and Music by their own volume, everything else from macOS 14.4 on; macOS asks once whether termdeck may capture system audio, nothing is recorded for this. Volume sliders stay untouched, calls only step back a little while an agent speaks; switch it off under *Stimmen*.
+  Linux: PipeWire. macOS: Spotify and Music by their own volume, everything else from macOS 14.4 on; macOS asks once whether TARVI may capture system audio, nothing is recorded for this. Volume sliders stay untouched, calls only step back a little while an agent speaks; switch it off under *Stimmen*.
 - **Nobody stalls unnoticed:** an agent that needs something from you (even without a question mark), was cut off, ran into
   a usage limit, never received its job or went silent for 15 minutes shows up at the top right with a button. Or say
   “Mia should carry on”. After a usage limit it can continue by itself.
@@ -124,28 +124,28 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **While you were away** and **new version ready** (with a restart button that knows who is still working) appear top right.
 - **First start:** one page. Connect an AI (Claude, OpenAI or open and local models through OpenCode), keep the suggested
   team of four departments (private life, video production with a YouTube channel, your own company, your job) with 22 agents, their
-  portraits, voices and skills, and start. Sessions termdeck has already found stay in the team. Nobody runs until
+  portraits, voices and skills, and start. Sessions TARVI has already found stay in the team. Nobody runs until
   they get their first job.
 - **Templates:** *Vorlagen* offers ten ready-made departments (the four above, office, software, websites, marketing, law,
   learning), or the whole starting team at once with *Komplettes Team*, with agents that have a fixed responsibility and, if you like, a routine such as “go through the mail at
   8 am”. Names and responsibilities can be edited before you create them; your own departments can be saved as templates.
   On the very first start the selection opens by itself.
-- **A mailbox that cannot be read is a problem, never “nothing to do”:** termdeck itself checks whether every mailbox was
+- **A mailbox that cannot be read is a problem, never “nothing to do”:** TARVI itself checks whether every mailbox was
   really read during a flow. If not, the flow ends as failed and shows up top right with *look again*. A mail reader that
   runs without its sandbox is restarted automatically before it gets its next job.
-- **Mail readers are locked in:** an agent that may read mail gets nothing but a terminal inside Claude Code's sandbox (needs `bubblewrap` and `socat` on Linux): its own folder, its own mail tool, no internet, no other tools. You choose the mailboxes one by one. termdeck checks which process is calling, so another agent cannot use that tool.
+- **Mail readers are locked in:** an agent that may read mail gets nothing but a terminal inside Claude Code's sandbox (needs `bubblewrap` and `socat` on Linux): its own folder, its own mail tool, no internet, no other tools. You choose the mailboxes one by one. TARVI checks which process is calling, so another agent cannot use that tool.
 - **Mailbox, read only:** connect IMAP mailboxes under *Anschlüsse*, assign each to a department and decide per agent who may read. An agent only
   reaches the mailboxes of its own department. Agents can list,
   search and read mail and save attachments; they cannot send, delete or mark anything. The password is stored encrypted with
   the system keyring and never reaches an agent, and agents with mail access have no web tools. Needs Python 3.
 - **Always reachable:** an agent running in another terminal is brought in with its full history on its first job, once it is idle.
-  If a session ends or its terminal does not come back after a restart, the agent stays on call. TermDeck runs only once; a
+  If a session ends or its terminal does not come back after a restart, the agent stays on call. TARVI runs only once; a
   second start brings the open window to the front.
 - **Thrown jobs:** a job flies as a ball from the orb to the agent, a handover from agent to agent; the lines stay.
-- **Immer erlauben:** if Claude Code only offers yes or no for a command, the card adds this button. after a confirmation, termdeck remembers the command for all Claude agents in all projects; it applies the next time an
+- **Immer erlauben:** if Claude Code only offers yes or no for a command, the card adds this button. after a confirmation, TARVI remembers the command for all Claude agents in all projects; it applies the next time an
   agent starts. Deleting, `sudo`, downloads and similar commands cannot be allowed this way. The list is under *Freigaben*.
 - **Prepared tasks (*Aufgaben → Auftrag vorbereiten*):** long text by typing or voice, files, who does it, and when it starts: when you click **Starten**, once the agent is free, right away, or at a set time.
-- **First start on a new computer:** Claude Code asks for its setup and once per folder whether it may work there. termdeck shows that question under **Für dich**; after you confirm it, waiting agents start by themselves and get their tasks. **Nicht jetzt** lets the agent sleep on; the next task asks again. The phone app shows the question, but you confirm it on the computer.
+- **First start on a new computer:** Claude Code asks for its setup and once per folder whether it may work there. TARVI shows that question under **Für dich**; after you confirm it, waiting agents start by themselves and get their tasks. **Nicht jetzt** lets the agent sleep on; the next task asks again. The phone app shows the question, but you confirm it on the computer.
 - **No sound?** If Fish Audio rejects the key or the free limit is reached, the chat says so and offers the next step.
 - **Mute one agent or everybody:** while an agent speaks, a button with its name sits next to **Alle stumm** at the top, on its card and on its terminal. It stops at once; the others keep talking. The crossed-out speaker brings the voice back. Also by voice (“Mia stumm”, “Mia wieder laut”).
 - **Six designs, each dark and light, each with its own sphere, data lines and card shape:** Graphit (gyroscope), Petrol (copper), Instrument (measuring grid), Werkbank (iris shutter), Klarglas (glass) and Schlicht (no pictures, no sphere, just the essentials). Choose under **Design** at the top left of the team view or by voice (“use the petrol design”, “switch to light”); terminals stay dark. All colors come from `themen.js`; after changing it, run `node themen.js` to update the phone app.
@@ -160,12 +160,12 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
   the current or last task. Click the projects on a card to change them. **Projects** in the top left lists every project with the
   people who look after it, so you can assign or remove them in one place.
 - **Phone and WhatsApp:** the third view connects your own phone system and your own phone. Three places to run it, same interface. Choose under *Einstellungen → Telefon-Ort*, and switch at any time:
-  - **On this computer:** termdeck registers like a regular IP phone (SIP/UDP, G.711) at a FRITZ!Box, a PBX or a SIP provider and
+  - **On this computer:** TARVI registers like a regular IP phone (SIP/UDP, G.711) at a FRITZ!Box, a PBX or a SIP provider and
     links to WhatsApp as a companion device via QR code. Talk yourself, or let the assistant call and answer (needs your own OpenAI
-    API key). It runs while termdeck is open. Passwords go into the system keyring. The WhatsApp module (Baileys, unofficial) is only
-    downloaded when you click install. No server needed; two optional switches start termdeck at login and keep the computer awake.
-  - **On a server at home:** the same service in its own container (`telefon/server`), running around the clock even when termdeck is closed. termdeck reaches it over SSH, no open port. Credentials you enter go to that service only. Contacts and call profiles move over from a TARVI server. Setup: `telefon/server/LIESMICH.md`.
-  - **Through your TARVI server:** line and pairing stay there; termdeck uses your existing SSH access.
+    API key). It runs while TARVI is open. Passwords go into the system keyring. The WhatsApp module (Baileys, unofficial) is only
+    downloaded when you click install. No server needed; two optional switches start TARVI at login and keep the computer awake.
+  - **On a server at home:** the same service in its own container (`telefon/server`), running around the clock even when TARVI is closed. TARVI reaches it over SSH, no open port. Credentials you enter go to that service only. Contacts and call profiles move over from a TARVI server. Setup: `telefon/server/LIESMICH.md`.
+  - **Through your TARVI server:** line and pairing stay there; TARVI uses your existing SSH access.
   - **Switching** takes contacts and call profiles along to this computer or your own service, without duplicates. Phone line, voice service and WhatsApp are set up once at the new place. Nothing is changed on the server you leave, so switch off call answering there. The way back is one click.
   Every call gets a written record (result, agreements, open points, tasks) you can edit, copy or save as PDF. The voice is chosen per
   call. WhatsApp shows your chats with replies, reactions, emoji, files and voice messages.
@@ -184,12 +184,12 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
   The session stays in its main project and gets access to the other folders (`--add-dir`), its conversation is kept.
 - **Hand work over to a colleague:** collect open points for a person while you work (“that's an open point for Alex”),
   from an agent's report or from meeting protocols where that person is named. You review and edit everything, then it goes
-  out as one email with a `.termdeck` file attached. Dropped into the colleague's TermDeck, the points land on their task
+  out as one email with a `.termdeck` file attached. Dropped into the colleague's TARVI, the points land on their task
   list; no agent starts by itself. Results and questions come back the same way. No server and no shared account needed.
 - **Ask the team through the Zentrale:** “Ask Mia whether there is a shortcut for that.” The question goes out at once, and
   the answer comes back into your conversation, spoken and in writing. Several finished agents speak one after another.
 - **Meetings:** in conversation mode two switches (both off at every start) let the other participants hear your agents and
-  give them jobs. TermDeck mixes your microphone and the voices into a virtual microphone (PipeWire) and routes the
+  give them jobs. TARVI mixes your microphone and the voices into a virtual microphone (PipeWire) and routes the
   meeting app to it. Only agents involved in the meeting speak then. Stopping agents, opening pages and similar steps
   still need you.
 - **Agents ask each other:** an agent can ask a colleague or a department and continues with the answer.
@@ -242,7 +242,7 @@ Click a department's name to change its name, colour, folders, keywords and proj
 
 ### Fragen und Erlaubnisse im Chat
 
-Fragt ein Agent etwas, steht die Frage vollständig oben rechts und im Gespräch: Auswahl, Mehrfachauswahl, eigene Worte, mehrere Fragen nacheinander mit Zurück und Zusammenfassung. Erlaubnisse zeigen, was genau passieren soll (Befehl, Dateiname, Inhalt). Alles geht per Klick oder Sprache. TermDeck liest die Frage vom Bildschirm des Terminals (`app/dialog.js`), denn Claude Code schreibt sie erst nach der Antwort ins Protokoll. Vor jedem Tastendruck wird geprüft, dass dort noch dieselbe Frage steht.
+Fragt ein Agent etwas, steht die Frage vollständig oben rechts und im Gespräch: Auswahl, Mehrfachauswahl, eigene Worte, mehrere Fragen nacheinander mit Zurück und Zusammenfassung. Erlaubnisse zeigen, was genau passieren soll (Befehl, Dateiname, Inhalt). Alles geht per Klick oder Sprache. TARVI liest die Frage vom Bildschirm des Terminals (`app/dialog.js`), denn Claude Code schreibt sie erst nach der Antwort ins Protokoll. Vor jedem Tastendruck wird geprüft, dass dort noch dieselbe Frage steht.
 
 ### A short, hands-on introduction
 The first start opens with six short steps in which you try things yourself: give an order, drag one agent onto another,
@@ -267,17 +267,17 @@ Whenever an agent writes to, asks or hands something to another one, a short not
 
 ### Social: all your channels in one place
 
-**Social** in the top bar brings YouTube, Instagram and Facebook together. **No developer account needed:** your agents look up the numbers and comments, enter them here and keep the production plan current. On a fresh TermDeck, *Social-Team anlegen* creates the three agents for it with one click (they are also part of the *Media* template), each with the [`social-bereich`](skills/social-bereich/SKILL.md) skill.
+**Social** in the top bar brings YouTube, Instagram and Facebook together. **No developer account needed:** your agents look up the numbers and comments, enter them here and keep the production plan current. On a fresh TARVI, *Social-Team anlegen* creates the three agents for it with one click (they are also part of the *Media* template), each with the [`social-bereich`](skills/social-bereich/SKILL.md) skill.
 
 The overview shows the growth of every channel in one chart (by channel, platform, language or in total), a page per channel, and a map of where the views come from. The forecast breaks income down **by source and month**: ads, sponsorships, Facebook payouts, memberships, Shorts, affiliate links and your own offers, each with its requirements, your progress and the likely start. With Claude Code signed in, one click suggests replies to a comment, titles, new topics or a plain-language review of the numbers. It only ever writes text; sending and publishing stay with you. Videos that are already online are recognised and no longer ask for approval.
 
 - **Überblick:** followers, views and income across all channels, their history, and videos compared fairly after 24 hours, 3 and 7 days, including how many people are still watching after 3 and 30 seconds and where they leave.
-- **Videos:** TermDeck watches one folder. Every new video appears with preview, title, texts, cover, subtitles and a time per channel. You release it once, TermDeck publishes it on all channels. A release is only valid for exactly this file. If you like, a video also needs a check by someone from your team first.
+- **Videos:** TARVI watches one folder. Every new video appears with preview, title, texts, cover, subtitles and a time per channel. You release it once, TARVI publishes it on all channels. A release is only valid for exactly this file. If you like, a video also needs a check by someone from your team first.
 - **Kommentare:** open comments from all channels, with suggested answers from your agents. Only you send them.
 - **Prognose:** income, profit, followers and views for the next 24 months as a range, with your own assumptions. Unknown values stay unknown and are never shown as 0.
-- **Team:** who delivers what and when. TermDeck reminds them once a week and one and three days after every release; you can ask for fresh numbers at any time. Add your channels here.
+- **Team:** who delivers what and when. TARVI reminds them once a week and one and three days after every release; you can ask for fresh numbers at any time. Add your channels here.
 
-Optionally, TermDeck can use the official interfaces of Google and Meta with your own access instead. Access keys are stored encrypted on your computer and never reach the agents. Agents you choose get the current numbers as a file and can hand in videos, checks, suggested answers and findings, but they can neither publish nor send. Not every number is offered by the platforms: YouTube does not provide the click rate of cover images, for example.
+Optionally, TARVI can use the official interfaces of Google and Meta with your own access instead. Access keys are stored encrypted on your computer and never reach the agents. Agents you choose get the current numbers as a file and can hand in videos, checks, suggested answers and findings, but they can neither publish nor send. Not every number is offered by the platforms: YouTube does not provide the click rate of cover images, for example.
 
 One folder per video, the version in brackets in the file name:
 
@@ -306,7 +306,7 @@ SQLite file on your machine.
   receipts, bank statements (CSV and CAMT.053), cash book, assets, trips, working hours, VAT, cash-basis profit statement, monthly closing and
   DATEV export. Rules follow German law, including the small-business exemption. It is a tool, not tax advice, and it never files anything itself.
 - **Private:** shopping lists, pantry, meal plan, household budget, contracts with notice periods, savings goals, chores and documents. A shopping
-  list can be shared with someone whose TermDeck is connected to yours.
+  list can be shared with someone whose TARVI is connected to yours.
 - **Reads what you drop:** put a PDF or photo into the Büro (or into its inbox folder, or fetch it from a connected mailbox). Text recognition and
   your own Claude login read supplier, date, amount, tax rates and deadlines. Amounts that cannot be confirmed are left for you to check.
 - **Agents work there too:** give an agent access under **Einrichten**. It gets its own command line tool, limited to its side. It prepares
@@ -328,7 +328,7 @@ SQLite file on your machine.
 
 Ready-made texts in an answer are always visible with a copy button, links open in the browser, and an agent that needs you to act ends with a numbered list *Das machst du als Nächstes* that also appears under *Für dich*. Files an agent hands over stay selectable on its card, across later answers and restarts. Messages between Claude Code agents are delivered at once, even while the recipient is working; your own tasks keep their order.
 - **Entschieden:** every decision with its reason, who made it and when. Replaced decisions stay readable.
-- **Wissen:** facts your agents found out. They add them at the end of an answer (`WISSEN: …`, `ENTSCHIEDEN: … | WEIL: …`, `VERALTET [id]: …`), TermDeck files them by project with name, time and source. Every agent gets the short version for its projects with its instructions and searches the rest before looking something up again. What you confirmed can only be changed by you; differing versions show up in *Für dich*.
+- **Wissen:** facts your agents found out. They add them at the end of an answer (`WISSEN: …`, `ENTSCHIEDEN: … | WEIL: …`, `VERALTET [id]: …`), TARVI files them by project with name, time and source. Every agent gets the short version for its projects with its instructions and searches the rest before looking something up again. What you confirmed can only be changed by you; differing versions show up in *Für dich*.
 
 The report is written in three steps by small separate calls: a note per finished task, one section per project from its notes, the overview from the sections. Sentences without a source are dropped. Passwords and keys are removed before anything is stored. Under *Was gespeichert wird* you choose per project or folder: everything, result only, or nothing. Agents with a mailbox or phone, WhatsApp and calls are always result only. You can delete single tasks or whole days, and turn off the automatic report.
 
@@ -336,38 +336,38 @@ Tax questions of the company can be reduced to the word "Steuerfrage" even when 
 
 Messages are kept for 180 days (calls 30), one file per day. Reports, decisions and knowledge stay until you delete them.
 
-**Backup:** TermDeck keeps an encrypted copy (AES-256-GCM) of the chronicle, knowledge and messages, refreshed at most every six hours, one state per day, 30 days back. After each run everything is read back and compared. Deleted entries disappear from the backup after 30 days at the latest. *Was gespeichert wird* shows the last state, unpacks any day into a new folder (never over the original) and shows the key to write down. The copy lives on the same computer, so it protects against accidental deletion, not against a broken disk. To survive that, copy the folder elsewhere and keep the key outside this computer: without it no copy can be opened.
+**Backup:** TARVI keeps an encrypted copy (AES-256-GCM) of the chronicle, knowledge and messages, refreshed at most every six hours, one state per day, 30 days back. After each run everything is read back and compared. Deleted entries disappear from the backup after 30 days at the latest. *Was gespeichert wird* shows the last state, unpacks any day into a new folder (never over the original) and shows the key to write down. The copy lives on the same computer, so it protects against accidental deletion, not against a broken disk. To survive that, copy the folder elsewhere and keep the key outside this computer: without it no copy can be opened.
 
 ### Agents giving work to each other
 
-Ask an agent to give a colleague a task and it ends its answer with a line `AUFTRAG AN Name: the task`. TermDeck delivers it and wakes the colleague if asleep. Agents can also message each other directly. If that fails because the colleague is asleep, TermDeck notices, wakes them, delivers the message and brings the answer back. Every such conversation can be read in full: open an agent's *Kollegen* tab, *Verlauf → Gespräche*, or *Ganzes Gespräch* on any message. This only works out of an order you gave yourself, goes one step at most, and is not available to agents that read mail or messages from outside. Claude sessions carry the agent's name, so the list of sessions shows people instead of topics.
+Ask an agent to give a colleague a task and it ends its answer with a line `AUFTRAG AN Name: the task`. TARVI delivers it and wakes the colleague if asleep. Agents can also message each other directly. If that fails because the colleague is asleep, TARVI notices, wakes them, delivers the message and brings the answer back. Every such conversation can be read in full: open an agent's *Kollegen* tab, *Verlauf → Gespräche*, or *Ganzes Gespräch* on any message. This only works out of an order you gave yourself, goes one step at most, and is not available to agents that read mail or messages from outside. Claude sessions carry the agent's name, so the list of sessions shows people instead of topics.
 
 ### Empty terminals
 Terminals in which nothing runs are not reopened at the next start. When an agent has ended, its empty tile closes after three
 minutes. Terminals you opened yourself stay until you close them; **Unbenutzte schließen** in the tile view closes all empty ones.
 
-### TermDeck on your phone
+### TARVI on your phone
 A small web app for your team: talk to the control room, chat with every agent, answer questions, see tasks, run
 Büro and Social, scan receipts and letters. No app store.
 1. Set up a room server once (see *Rooms*). The phone app is served by it under `/handy/`. Without a server of your own it also works through a
-   connected TermDeck whose owner has one (see *Connect with someone else's TermDeck*): it only registers the room and never sees its key.
+   connected TARVI whose owner has one (see *Connect with someone else's TARVI*): it only registers the room and never sees its key.
 2. Choose **Handy** in the team view and scan the QR code with your phone.
 3. Put the page on the home screen, compare the four digits on both screens and accept at the computer.
-4. Set up Face ID, Touch ID or your fingerprint. TermDeck asks for it on every start and before anything is deleted or sent.
+4. Set up Face ID, Touch ID or your fingerprint. TARVI asks for it on every start and before anything is deleted or sent.
 
 Everything between phone and computer is end-to-end encrypted, your computer does the work and has to be running.
 The phone follows the design of the computer until you choose your own in its settings. There you also set the voice of the control room, each department and each agent, with a sample to listen to.
 Notifications only name the agent, never the content. A lost phone is locked with one click under **Handy**.
 
-### Connect with someone else's TermDeck
-Choose **Verbinden** in the team view, or **Anderes TermDeck** when hiring. One side creates an invitation code, the other
+### Connect with someone else's TARVI
+Choose **Verbinden** in the team view, or **Anderes TARVI** when hiring. One side creates an invitation code, the other
 pastes it, and the first side confirms the request. Each person then appears as a member of the other's team.
 - Whatever you type in the chat is a plain message. It leaves at once, exactly as written, with files if you like, and shows
   *sent*, *arrived* and *read*. Messages never start work and are never sent to an AI model.
 - Switch on **Als Auftrag** to send an order instead. It stays open until a result comes back.
 - If the other side is offline, everything arrives at its next start.
 - Results of your agents leave only after you have read them, unless you switch that off for a person. If such a text looks
-  like it contains passwords, patient or bank data, TermDeck asks first. What you typed yourself is never held back.
+  like it contains passwords, patient or bank data, TARVI asks first. What you typed yourself is never held back.
 - The card shows presence, not work: at the computer, away, or last seen, plus how many agents are working there (only the
   number). You can switch this off for yourself under **Verbinden**.
 - Whatever arrives lands on your task list. No agent starts on it by itself, and nobody can see your agents, chats or files.
@@ -378,7 +378,7 @@ pastes it, and the first side confirms the request. Each person then appears as 
   Pick a model, press *Loslegen*, done. Every name, task and department can be changed later.
 - Each agent comes with **skills** for its field: web design, interfaces and motion, YouTube production, fact checking,
   comments, social media, inbox triage, contracts and deadlines, quotes and invoices, SEO, code changes and reviews and more.
-  They are plain `SKILL.md` files in [`skills/`](skills/), written for termdeck and covered by the same license.
+  They are plain `SKILL.md` files in [`skills/`](skills/), written for TARVI and covered by the same license.
   Claude Code loads them as real skills; other models get the path.
 - Assign skills under *Edit → Fachanleitungen*. To add your own, put a folder with a `SKILL.md` into `skills/`.
 - Email agents are prepared. Connect a mailbox and their morning round starts by itself. They can only read.
@@ -389,11 +389,11 @@ pastes it, and the first side confirms the request. Each person then appears as 
   ring you when work is done, 7 am to 10 pm, at most ten times a day. Works as a step in workflows, too.
 
 ### Session restore
-termdeck saves the layout, the working directory of every tile and the Claude Code session running in it.
+TARVI saves the layout, the working directory of every tile and the Claude Code session running in it.
 On the next start, the tiles come back as they were, and each Claude session continues with `claude --resume`.
 
 ### Drop images and files into a chat
-- Drag images or files from your file manager or browser onto a tile. termdeck inserts their paths (shell-quoted)
+- Drag images or files from your file manager or browser onto a tile. TARVI inserts their paths (shell-quoted)
   at the cursor, the same way a regular terminal does.
 - **Claude Code and Codex attach dropped images automatically:** the path turns into `[Image #1]` in the prompt.
 - Images without a file (e.g. dragged from a web page) are saved to `~/.config/termdeck/drops/` first.
@@ -403,7 +403,7 @@ On the next start, the tiles come back as they were, and each Claude session con
 
 ### Voice input
 - Click **🎙** in a tile's title bar or press **`Ctrl+Shift+Space`** in the focused tile, then speak. Press it again to
-  stop. termdeck transcribes the recording and types the text into that tile. It **does not press Enter**, so you
+  stop. TARVI transcribes the recording and types the text into that tile. It **does not press Enter**, so you
   can check the text first. `Esc` cancels the recording.
 - Speech recognition runs **locally and offline** with [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
   on the CPU. No audio leaves your machine and no API key is needed.
@@ -426,7 +426,7 @@ On the next start, the tiles come back as they were, and each Claude session con
 - Click **🎧** in the top bar to turn meeting mode on (it stays on until you turn it off). Voice input then also
   records what plays on your speakers or headset, mixed with your microphone. So during an online meeting the
   other person can dictate into a tile too: you start and stop the recording, they speak.
-- termdeck records the monitor of your default output device with `pw-record` (PipeWire). Everything played there
+- TARVI records the monitor of your default output device with `pw-record` (PipeWire). Everything played there
   is recorded, including notification sounds. While recording, a second level bar (blue) shows the system sound.
 - Nothing is sent anywhere: recognition stays local, just like normal voice input.
 
@@ -439,7 +439,7 @@ On the next start, the tiles come back as they were, and each Claude session con
   of all programs keeps the others in view and has the buttons for microphone, camera and end sharing.
 - **Immer aufnehmen und Protokoll schreiben** records every meeting of a room. The minutes are visible to you only until you
   have checked them and click **Protokoll freigeben**. Record only with the consent of everyone.
-- **Agenten** in the meeting bar brings the control room or any of your agents into the meeting, up to eight; every participant with termdeck can
+- **Agenten** in the meeting bar brings the control room or any of your agents into the meeting, up to eight; every participant with TARVI can
   bring their own. *Hört still zu* (the default) only writes down who said what. *Spricht mit* answers when its name comes up, when you
   click **Beitrag**, or in a discussion you start with a topic; it ends by itself and **Anhalten** stops it at once. Everybody else in the meeting is asked
   first: agents hear and write nothing until all have agreed, and anyone can withdraw consent at any time. When a guest joins, the agents' last work report is left out. Speech is recognized locally on the computer of whoever brought them; only text is stored. To answer and to summarize, the transcript goes to Claude.
@@ -449,10 +449,10 @@ On the next start, the tiles come back as they were, and each Claude session con
 - Everything is end-to-end encrypted. You run the server yourself, see `raum/server/LIESMICH.md`.
 
 ### Meeting minutes
-- Click **⏺ Meeting** in the top bar, confirm that everyone agrees to the recording, and termdeck records the
+- Click **⏺ Meeting** in the top bar, confirm that everyone agrees to the recording, and TARVI records the
   meeting. It records two tracks separately: your microphone (“Ich”) and whatever plays on your headset or speakers
   (“Gegenüber”, the other people in the online meeting). So it knows who said what without speaker detection.
-- termdeck cuts the audio at speech pauses and transcribes it live and locally with the voice input model.
+- TARVI cuts the audio at speech pauses and transcribes it live and locally with the voice input model.
   **Only text is stored, never audio.**
 - **Pause:** **⏸ Pause** next to the button pauses the recording and **▶ Fortsetzen** continues it in the same meeting.
   While paused, microphone and system sound are released and nothing is recorded; prompts and commits from the pause
@@ -460,11 +460,11 @@ On the next start, the tiles come back as they were, and each Claude session con
 - **Stop without minutes:** click the button again and choose **Ohne Protokoll beenden**. Only the transcript is kept
   under **☰ Protokolle**, nothing is sent. You can create the minutes there later (they then go to the recipients and
   folders entered at the start) or delete the meeting.
-- Click the button again (it shows the time and both levels) and choose **Beenden & Protokoll erstellen** to stop. termdeck then collects what happened in
+- Click the button again (it shows the time and both levels) and choose **Beenden & Protokoll erstellen** to stop. TARVI then collects what happened in
   your tiles during the meeting: the prompts given to Claude Code and Codex, the commands they ran, the files they
   changed and their answers, plus commits and uncommitted changes in those projects.
-- A logged-in agent turns transcript and activity into minutes: summary, topics, what was done in termdeck,
-  decisions, tasks and open points. termdeck picks the agent (`claude` or `codex`) whose account has the most limit
+- A logged-in agent turns transcript and activity into minutes: summary, topics, what was done in TARVI,
+  decisions, tasks and open points. TARVI picks the agent (`claude` or `codex`) whose account has the most limit
   left and runs it without tools. It only uses your subscription login (API key variables are removed), so there
   are no extra costs.
 - **Private talk stays out:** the agent is told to leave out small talk and personal matters (weekend, family, health …)
@@ -476,7 +476,7 @@ On the next start, the tiles come back as they were, and each Claude session con
   Your own name is remembered.
 - **Send by email:** set up the SMTP server and your sender address once (**☰ Protokolle → E-Mail-Versand**,
   presets for GMX, WEB.DE, Gmail, T-Online, iCloud, mailbox.org, Posteo; a test email checks the settings). Then send
-  the minutes from a meeting with **Senden / Speichern**, or enter recipients when you start the recording and termdeck sends
+  the minutes from a meeting with **Senden / Speichern**, or enter recipients when you start the recording and TARVI sends
   them automatically once the minutes are ready, to as many recipients as you like. The email contains the formatted
   minutes plus the minutes in the chosen file formats: PDF (A4, embedded fonts), Markdown (.md), text (.txt); the
   transcript is not sent. The password is encrypted with the
@@ -487,7 +487,7 @@ On the next start, the tiles come back as they were, and each Claude session con
 - **Save to folders:** besides (or instead of) email recipients you can enter any number of local folders, typed or
   picked with **Ordner auswählen …**, both when starting a recording and later with **Senden / Speichern**. The
   files go into a subfolder named after the day of the meeting (`YYYY-MM-DD`), which is created if needed, and are
-  named `YYYY-MM-DD Meeting-Protokoll` (email attachments too). termdeck
+  named `YYYY-MM-DD Meeting-Protokoll` (email attachments too). TARVI
   checks that a folder exists and is writable, and never overwrites a file: a second copy gets “(2)” in its name.
 - **File formats:** checkboxes choose PDF, Markdown and/or text, separately for email attachments and for folders.
 - **Meeting profiles:** fill in the **⏺ Meeting** dialog and click **Als Profil speichern** to keep title, participants,
@@ -519,7 +519,7 @@ On the next start, the tiles come back as they were, and each Claude session con
 
 ## Before you start: folders
 
-termdeck works best when your computer is tidy: **one folder per area of your life or business, and inside it one folder per project.**
+TARVI works best when your computer is tidy: **one folder per area of your life or business, and inside it one folder per project.**
 Agents then find their work, and you can assign a project to someone with one click. An example:
 
 ```
@@ -534,7 +534,7 @@ Agents then find their work, and you can assign a project to someone with one cl
     └── Kanal/
 ```
 
-You don't have to prepare this by hand. On the first start, after you picked your team, termdeck asks **where things should live**: it
+You don't have to prepare this by hand. On the first start, after you picked your team, TARVI asks **where things should live**: it
 suggests a main folder and one folder per department, shows folders with projects it already found in your home directory, and creates
 only what is missing. It never moves, renames or deletes anything. Do you already keep your work in several folders? Assign each one to
 a department there. Later you find the same window under **Projekte → Ordner einrichten**, or say “richte meine Ordner ein”.
@@ -544,7 +544,7 @@ Agents know the folder of their department and put new projects there.
 
 ```bash
 git clone https://github.com/stepHanB86/termdeck.git
-cd termdeck
+cd TARVI
 npm install          # also rebuilds node-pty for Electron (postinstall)
 npm start
 ```
@@ -563,16 +563,16 @@ Open *Terminal* and paste:
 
 ```bash
 git clone https://github.com/stepHanB86/termdeck.git
-cd termdeck
+cd TARVI
 ./install-mac.sh
 ```
 
 The script builds the app for your Mac, puts it into *Applications* and starts it. It needs Apple's command line tools
 (macOS offers to install them) and downloads Node.js into the project folder if you don't have it. To update later, quit
-TermDeck and run `git pull && ./install-mac.sh`. Your settings and your team are kept.
+TARVI and run `git pull && ./install-mac.sh`. Your settings and your team are kept.
 
-To update **while TermDeck is running**, for example by one of its agents, use `git pull && ./install-mac.sh --warten`: it builds the new
-version and swaps it in as soon as you quit TermDeck (⌘Q), then opens it again. An agent can also do the whole setup for you: ask it to
+To update **while TARVI is running**, for example by one of its agents, use `git pull && ./install-mac.sh --warten`: it builds the new
+version and swaps it in as soon as you quit TARVI (⌘Q), then opens it again. An agent can also do the whole setup for you: ask it to
 follow [docs/einrichten.md](docs/einrichten.md).
 
 To build disk images for other Macs instead:
@@ -596,7 +596,7 @@ What is different on a Mac:
 ```bash
 ./install-desktop.sh
 ```
-This installs a `.desktop` entry and the icon into `~/.local/share`, so termdeck shows up in GNOME's app grid
+This installs a `.desktop` entry and the icon into `~/.local/share`, so TARVI shows up in GNOME's app grid
 (and in other freedesktop-compliant desktops). Right-click → *Pin to Dash* to keep it in the dock.
 
 ## Keyboard shortcuts
@@ -623,7 +623,7 @@ This installs a `.desktop` entry and the icon into `~/.local/share`, so termdeck
 
 ## How the AI integration works
 
-termdeck does not wrap or patch the agents. It reads the files they already write and looks at the process tree.
+TARVI does not wrap or patch the agents. It reads the files they already write and looks at the process tree.
 
 | | Claude Code | Codex CLI |
 |---|---|---|
@@ -635,9 +635,9 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 | Account identity | `oauthAccount` in `~/.claude.json` (email, organization) | the ID token in `~/.codex/auth.json` (email, plan); every rollout file records the account that created it |
 
 ### Privacy
-- Everything stays on your machine. Apart from the Zentrale, spoken reports, Fish Audio and meeting minutes, the only network request termdeck makes by itself is the Claude usage query to
+- Everything stays on your machine. Apart from the Zentrale, spoken reports, Fish Audio and meeting minutes, the only network request TARVI makes by itself is the Claude usage query to
   `api.anthropic.com`, using the OAuth login Claude Code already stored in `~/.claude/.credentials.json`.
-  termdeck only reads that token. It never refreshes, stores or sends it anywhere else.
+  TARVI only reads that token. It never refreshes, stores or sends it anywhere else.
 - **The Zentrale in the team view uses Claude Code with your own login.** When you ask it something, the current
   state of your team (titles, short reports, tasks, folders) is sent to Claude. If you never use it, nothing is sent.
 - **Tasks and knowledge go to the provider of the model you hire.** For Codex that is OpenAI, for OpenCode the provider you
@@ -649,12 +649,12 @@ termdeck does not wrap or patch the agents. It reads the files they already writ
 
 ### Caveats
 - The Claude usage endpoint is internal to Claude Code and not a documented public API. It may change with a
-  Claude Code update. If it fails, termdeck keeps the last known values and shows a warning.
+  Claude Code update. If it fails, TARVI keeps the last known values and shows a warning.
 - If the Claude login token has expired, open any Claude Code session once. Claude Code refreshes the token.
 - Live limits are only available for the Claude account you are currently logged in with. Other Claude accounts
   show their last known state.
 - A Codex account's email address is only stored locally while you are logged in with it. Accounts seen only in
-  older session files appear as `Konto <id>` until you log in with them once while termdeck is running, or until
+  older session files appear as `Konto <id>` until you log in with them once while TARVI is running, or until
   you name them with ✎.
 - Codex sessions are matched to tiles by folder and start time. Two Codex sessions started at the same moment
   in the same folder could be mixed up.
@@ -704,7 +704,7 @@ team.js            departments, staff, tasks, hand-overs and safe delivery into 
 servers.js         finds servers and running commands of each agent via /proc
 transcript.js      incremental reader for Claude and Codex transcripts
 zentrale.js        the coordinator (a long-running `claude -p`)
-skills.js, skills/  skills that come with termdeck and their assignment to agents
+skills.js, skills/  skills that come with TARVI and their assignment to agents
 muster.js          departments and agents for the first start and as templates
 agents.js          start and resume commands per provider
 opencode.js        OpenCode connection (local models and other providers)
@@ -713,7 +713,7 @@ verlauf.js         messages between you and your agents, one file per day
 gedaechtnis.js     chronicle and team knowledge: chronik.js, bericht.js, notizen.js, sperre.js, geheim.js, merk.js, rueckblick.js, sicherung.js (backup)
 app/chronik.js     Chronicle view
 app/start.js       introduction on first start
-verbund.js         connection to other people's TermDecks
+verbund.js         connection to other people's TARVI
 social.js, social/  channels, publishing, comments and forecast (YouTube, Instagram, Facebook)
 app/social.js      Social view
 app/social-bild.js Social charts: growth, channel cards, view map, income by source
@@ -737,7 +737,7 @@ The layout is a binary split tree (`{type:'split', dir, ratio, a, b}` / `{type:'
 reused when the tree changes, so terminals never lose their state while you move them around.
 
 ### Headless test mode
-For development and screenshots, termdeck can run without a visible window:
+For development and screenshots, TARVI can run without a visible window:
 
 ```bash
 TERMDECK_SHOT=/tmp/shot.png \

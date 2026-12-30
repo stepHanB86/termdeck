@@ -1,10 +1,10 @@
-// termdeck – Spricht ein Agent, werden Musik und Videos anderer Programme sanft leiser und danach wieder normal (PipeWire).
+// TARVI – Spricht ein Agent, werden Musik und Videos anderer Programme sanft leiser und danach wieder normal (PipeWire).
 // Verändert wird nur softVolumes: eine flüchtige Stellgröße neben dem Lautstärkeregler. Regler und gespeicherte Lautstärken bleiben, wie sie sind.
 const { execFile, execFileSync } = require('child_process'), fs = require('fs');
 const LOW = 0.18, CALL = 0.35, HUSH = { stumm: 0.0005, kaum: 0.004, leicht: 0.012, deutlich: 0.04 }; // Agent spricht: etwa -15 dB, noch da, aber klar im Hintergrund. Du sprichst: einstellbar, üblich etwa -38 dB, leicht zu hören
 const run = (c, a) => new Promise((ok) => execFile(c, a, { maxBuffer: 3e7, timeout: 4000 }, (e, o) => ok(e ? null : String(o))));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// Welche Tonströme gemeint sind: alles, was gerade etwas abspielt, außer TermDeck selbst. Programme mit offenem Mikrofon (call) können ein Anruf sein oder ein Browser, in dem nebenher ein Film läuft:
+// Welche Tonströme gemeint sind: alles, was gerade etwas abspielt, außer TARVI selbst. Programme mit offenem Mikrofon (call) können ein Anruf sein oder ein Browser, in dem nebenher ein Film läuft:
 // Sie treten nur zurück, wenn ein Agent spricht, und nicht ganz so weit. Sprichst du selbst, bleiben sie, wie sie sind
 function pick(dump, own = new Set(), only = null) {
   const n = dump.filter((x) => x.type === 'PipeWire:Interface:Node').map((x) => ({ id: x.id, p: x.info?.props || {}, v: x.info?.params?.Props?.[0] || {} }));

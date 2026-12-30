@@ -1,4 +1,4 @@
-// termdeck – Büro: fertige Abläufe für die zuständige Kraft. Gebucht, ausgestellt und gesendet wird dabei nie ohne das Ja der Leitung
+// TARVI – Büro: fertige Abläufe für die zuständige Kraft. Gebucht, ausgestellt und gesendet wird dabei nie ohne das Ja der Leitung
 'use strict';
 const WERK = [1, 2, 3, 4, 5], X = 'Schau zuerst mit deinem Büro-Werkzeug nach, trag Ergebnisse dort ein und fasse dich im Bericht kurz. Ist nichts zu tun, sag: NICHTS ZU TUN.';
 module.exports = [

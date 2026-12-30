@@ -1,4 +1,4 @@
-// termdeck – Nachrichtenbuch: was Kräfte einander sagen, fragen und übergeben, in der Reihenfolge, in der es passiert ist.
+// TARVI – Nachrichtenbuch: was Kräfte einander sagen, fragen und übergeben, in der Reihenfolge, in der es passiert ist.
 // Eintrag: { id, t, kind, from, to, names: [von, an], say, text, thread, run, call }. Bleibt 180 Tage, Gespräche am Telefon 30.
 // Je Tag eine Datei, in die nur angehängt wird. Im Arbeitsspeicher liegen nur die letzten Tage; ältere werden erst gelesen, wenn jemand sie öffnet.
 const fs = require('fs'), crypto = require('crypto'), path = require('path'), geheim = require('./geheim.js');

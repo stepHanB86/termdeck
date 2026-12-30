@@ -14,12 +14,12 @@
     "extendInfo": {
       "CFBundleLocalizations": ["de"],
       "CFBundleDevelopmentRegion": "de",
-      "NSMicrophoneUsageDescription": "TermDeck hört zu, wenn du sprichst oder ein Meeting aufnimmst.",
-      "NSCameraUsageDescription": "TermDeck zeigt deine Kamera in Meetings.",
-      "NSAudioCaptureUsageDescription": "TermDeck schreibt im Meeting mit, was die anderen sagen.",
-      "NSScreenCaptureUsageDescription": "TermDeck teilt deinen Bildschirm, wenn du das im Meeting auswählst.",
-      "NSAppleEventsUsageDescription": "TermDeck steuert Spotify und Musik für dich.",
-      "NSLocalNetworkUsageDescription": "TermDeck verbindet sich mit lokalen KI-Modellen und Testservern.",
+      "NSMicrophoneUsageDescription": "TARVI hört zu, wenn du sprichst oder ein Meeting aufnimmst.",
+      "NSCameraUsageDescription": "TARVI zeigt deine Kamera in Meetings.",
+      "NSAudioCaptureUsageDescription": "TARVI schreibt im Meeting mit, was die anderen sagen.",
+      "NSScreenCaptureUsageDescription": "TARVI teilt deinen Bildschirm, wenn du das im Meeting auswählst.",
+      "NSAppleEventsUsageDescription": "TARVI steuert Spotify und Musik für dich.",
+      "NSLocalNetworkUsageDescription": "TARVI verbindet sich mit lokalen KI-Modellen und Testservern.",
       "NSDesktopFolderUsageDescription": "Deine Agenten arbeiten mit Dateien, die du ihnen gibst.",
       "NSDocumentsFolderUsageDescription": "Dort liegen die Arbeitsordner deiner Agenten.",
       "NSDownloadsFolderUsageDescription": "Deine Agenten arbeiten mit Dateien, die du ihnen gibst."

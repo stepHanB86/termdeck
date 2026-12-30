@@ -1,4 +1,4 @@
-// termdeck – gewähltes Design. Läuft vor dem ersten Bild, damit beim Start nichts umspringt.
+// TARVI – gewähltes Design. Läuft vor dem ersten Bild, damit beim Start nichts umspringt.
 // Die Farben kommen fertig umgefärbt aus themen.js; „Graphit“ sind die Stilvorlagen, wie sie sind
 'use strict';
 window.thema = (() => {

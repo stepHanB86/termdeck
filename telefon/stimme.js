@@ -1,4 +1,4 @@
-// termdeck – die eigenen Stimmen am Telefon: eine offene Leitung zu Fish Audio, Text geht hinein, während die Antwort noch entsteht,
+// TARVI – die eigenen Stimmen am Telefon: eine offene Leitung zu Fish Audio, Text geht hinein, während die Antwort noch entsteht,
 // Sprache kommt als 8-kHz-Ton heraus. Zwischen den Antworten bleibt die Leitung stehen, das spart den Aufbau.
 const { pack, MODEL } = require('../fish.js'), URL_ = process.env.TERMDECK_FISH_LIVE || 'wss://api.fish.audio/v1/tts/live';
 function unpack(b) {

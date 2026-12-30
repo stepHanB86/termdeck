@@ -1,4 +1,4 @@
-// termdeck – die Designs. Eine Quelle für Rechner und Handy: Neutrale Farben bekommen den Ton der Richtung,
+// TARVI – die Designs. Eine Quelle für Rechner und Handy: Neutrale Farben bekommen den Ton der Richtung,
 // Zustands- und Abteilungsfarben bleiben unangetastet. „Graphit“ ist das Ausgangsdesign und ändert nichts.
 // Nach Änderungen hier „node themen.js“ ausführen: Das schreibt die Farben für die Handy-App neu (test/unit.js achtet darauf)
 'use strict';

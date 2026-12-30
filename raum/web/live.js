@@ -1,4 +1,4 @@
-// termdeck – Live-Gespräch, Seite der Oberfläche: Mikrofon und Sprachleitung (WebRTC), Ablauf, Werkzeuge. Kennt keine Schlüssel.
+// TARVI – Live-Gespräch, Seite der Oberfläche: Mikrofon und Sprachleitung (WebRTC), Ablauf, Werkzeuge. Kennt keine Schlüssel.
 // Was die Person gesagt hat, zählt nur aus der Mitschrift ihres eigenen Mikrofons. Aus Meldungen anderer entsteht nie ein Auftrag.
 'use strict';
 window.makeLive = function makeLive(host) {
@@ -67,7 +67,7 @@ window.makeLive = function makeLive(host) {
       const auf = new Promise((r, no) => { dc.onopen = r; setTimeout(() => no(new Error('Die Sprachverbindung kam nicht zustande.')), 20000); }); auf.catch(() => {});
       await pc.setLocalDescription(await pc.createOffer()); const r = await host.verbinden(pc.localDescription.sdp); if (zu) return aus(); if (r.error) throw Object.assign(new Error(r.error), r); eigen = !!r.eigen; if (!eigen && el) el.play().catch(() => {}); await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp }); await auf; if (zu) return aus();
       t0 = letzt = performance.now(); uhr = setInterval(takt, 100); setz('bereit'); antworten({ tool_choice: 'none', instructions: 'Melde dich mit höchstens vier Worten, zum Beispiel „Ja, ich höre.“' }); return { ok: true };
-    } catch (e) { const t = e.name === 'NotAllowedError' ? 'termdeck darf das Mikrofon nicht benutzen. Erlaube es in den Systemeinstellungen.' : e.name === 'NotFoundError' ? 'Es ist kein Mikrofon angeschlossen.' : e.message; aus(); return { error: t, key: e.key }; }
+    } catch (e) { const t = e.name === 'NotAllowedError' ? 'TARVI darf das Mikrofon nicht benutzen. Erlaube es in den Systemeinstellungen.' : e.name === 'NotFoundError' ? 'Es ist kein Mikrofon angeschlossen.' : e.message; aus(); return { error: t, key: e.key }; }
   }
   function aus() { zu = true; an_ = false; clearInterval(uhr); still(); try { dc?.close(); } catch {} try { pc?.close(); } catch {} for (const t of mic?.getTracks() || []) t.stop(); el?.pause(); if (el) el.srcObject = null; ac?.close().catch(() => {}); pc = dc = mic = ac = an = my = el = null; setz(''); return { error: 'abgebrochen' }; }
   function ende(grund = 'klick') { if (!an_) return; const s = t0 ? Math.round((performance.now() - t0) / 1000) : 0; aus(); t0 = 0; host.ende?.(grund, s); }

@@ -1,4 +1,4 @@
-// termdeck – Räume: Verschlüsselung, Verbindung und Zustand. Läuft unverändert im Browser und in TermDeck.
+// TARVI – Räume: Verschlüsselung, Verbindung und Zustand. Läuft unverändert im Browser und in TARVI.
 // Das Geheimnis steht nur im Link hinter dem „#“. Der Server bekommt davon abgeleitet einen Ausweis, aber nie den Schlüssel für die Inhalte.
 const Raum = (() => {
   const te = new TextEncoder(), td = new TextDecoder(), C = globalThis.crypto, sub = C.subtle;
@@ -78,7 +78,7 @@ const Raum = (() => {
   }
   async function create(base, key, { title, about = '', lobby = true, host = secret(32) } = {}) {
     const room = { base, id: roomId(), secret: secret(), host }, K = await keys(room.secret, room.id);
-    const an = async () => ({ id: room.id, auth: await sha(K.auth), host: await sha(host), lobby, title: await K.pack({ title }) }); if (typeof key === 'function') { const y = await key(await an()); if (!y?.ok) throw new Error(y?.error || 'Der Raum ließ sich nicht anlegen.'); return room; } // Ein verbundenes TermDeck meldet den Raum an. Es sieht nur Prüfsummen, nie das Geheimnis
+    const an = async () => ({ id: room.id, auth: await sha(K.auth), host: await sha(host), lobby, title: await K.pack({ title }) }); if (typeof key === 'function') { const y = await key(await an()); if (!y?.ok) throw new Error(y?.error || 'Der Raum ließ sich nicht anlegen.'); return room; } // Ein verbundenes TARVI meldet den Raum an. Es sieht nur Prüfsummen, nie das Geheimnis
     let r; try { r = await fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-create': key }, body: JSON.stringify(await an()) }); } catch { throw new Error('Der Raum-Server ist gerade nicht erreichbar.'); }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`); return room;
   }

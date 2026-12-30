@@ -1,4 +1,4 @@
-/* TermDeck am Handy: gleiche Farben, Schriften und Kanten wie am Rechner */
+/* TARVI am Handy: gleiche Farben, Schriften und Kanten wie am Rechner */
 @font-face { font-family: Urbanist; src: url(/fonts/urbanist.woff2) format('woff2'); font-weight: 100 900; font-display: swap; } @font-face { font-family: Manrope; src: url(/fonts/manrope.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
 :root { color-scheme: light dark; --line: light-dark(#1b243320, #ffffff14); --on: light-dark(#fff, #121418); --warn: light-dark(#6b4300, #ffc24b); --ok: light-dark(#2f5a00, #b9f27c); --work: light-dark(#20459f, #9dbbff); --bad: light-dark(#981821, #ff9a9a);
   --edge: inset 0 1px 0 light-dark(#ffffffa6, #ffffff14), 0 0 0 1px light-dark(#1b24331f, #0000004d), 0 1px 2px light-dark(#1b24331f, #00000052); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --out: cubic-bezier(.2, .8, .2, 1); }

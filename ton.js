@@ -1,4 +1,4 @@
-// termdeck – Tonaufnahme als Datenstrom (Float32, 16 kHz, mono): unter Linux pw-record, auf dem Mac der Helfer mac/ton.swift
+// TARVI – Tonaufnahme als Datenstrom (Float32, 16 kHz, mono): unter Linux pw-record, auf dem Mac der Helfer mac/ton.swift
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
 const MAC = process.platform === 'darwin', HELP = path.join(__dirname, 'mac', 'bin', 'termdeck-ton');
 const MISSING = MAC ? 'Der Ton-Helfer für den Mac fehlt (sh mac/helfer.sh)' : 'Dafür braucht es pw-record (PipeWire)';

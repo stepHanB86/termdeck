@@ -1,4 +1,4 @@
-// termdeck – liest Sitzungsprotokolle (Claude Code, Codex) fortlaufend und macht daraus verständliche Aktivität
+// TARVI – liest Sitzungsprotokolle (Claude Code, Codex) fortlaufend und macht daraus verständliche Aktivität
 const { peer } = require('./mandat.js'), { parse: merk } = require('./merk.js');
 const fs = require('fs');
 const path = require('path');

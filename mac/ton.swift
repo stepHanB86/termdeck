@@ -1,4 +1,4 @@
-// termdeck – Tonaufnahme für macOS: „mikro“ nimmt das Mikrofon auf, „system“ das, was der Mac gerade abspielt.
+// TARVI – Tonaufnahme für macOS: „mikro“ nimmt das Mikrofon auf, „system“ das, was der Mac gerade abspielt.
 // „leiser“ gibt den Ton anderer Programme leiser weiter, solange ein Agent spricht. Dabei wird nichts gespeichert oder ausgegeben.
 // Ausgabe wie bei pw-record: Float32, 16 kHz, mono, ohne Dateikopf auf stdout. Endet mit SIGTERM oder wenn niemand mehr liest.
 import AVFoundation
@@ -52,13 +52,13 @@ func get<T>(_ id: AudioObjectID, _ sel: AudioObjectPropertySelector, _ v: inout 
 }
 var tap = AudioObjectID(kAudioObjectUnknown), agg = AudioObjectID(kAudioObjectUnknown), proc: AudioDeviceIOProcID?
 @available(macOS 14.4, *) func system() {
-  let d = CATapDescription(monoGlobalTapButExcludeProcesses: []); d.uuid = UUID(); d.name = "TermDeck"; d.isPrivate = true; d.muteBehavior = .unmuted
+  let d = CATapDescription(monoGlobalTapButExcludeProcesses: []); d.uuid = UUID(); d.name = "TARVI"; d.isPrivate = true; d.muteBehavior = .unmuted
   var st = AudioHardwareCreateProcessTap(d, &tap); if st != noErr { fail("Systemton nicht verfügbar (\(st))") }
   var dev = AudioDeviceID(0); _ = get(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice, &dev)
   var uid = "" as CFString; if get(dev, kAudioDevicePropertyDeviceUID, &uid) != noErr { fail("Kein Ausgabegerät") }
   var asbd = AudioStreamBasicDescription(); if get(tap, kAudioTapPropertyFormat, &asbd) != noErr { fail("Tonformat unbekannt") }
   guard let f = AVAudioFormat(streamDescription: &asbd) else { fail("Tonformat nicht lesbar") }
-  let desc: [String: Any] = [kAudioAggregateDeviceNameKey: "TermDeck-Mitschnitt", kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceMainSubDeviceKey: uid, kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: true,
+  let desc: [String: Any] = [kAudioAggregateDeviceNameKey: "TARVI-Mitschnitt", kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceMainSubDeviceKey: uid, kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: true,
     kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid]], kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: d.uuid.uuidString]]]
   st = AudioHardwareCreateAggregateDevice(desc as CFDictionary, &agg); if st != noErr { fail("Mitschnitt nicht möglich (\(st))") }
   let out = Out(f)
@@ -73,7 +73,7 @@ func end() {
 }
 
 // ---------- Andere Programme leiser ----------
-// Abgegriffen werden nur Programme, die gerade spielen, nie TermDeck selbst (alles unter seinem Hauptprozess) und nie Spotify oder Musik, die haben einen eigenen Regler.
+// Abgegriffen werden nur Programme, die gerade spielen, nie TARVI selbst (alles unter seinem Hauptprozess) und nie Spotify oder Musik, die haben einen eigenen Regler.
 // Stumm geschaltet wird das Original erst, wenn wirklich Ton ankommt: Ohne die Erlaubnis von macOS käme nur Stille, dann bleibt alles, wie es ist.
 func parentOf(_ p: pid_t) -> pid_t { var i = proc_bsdinfo(); let n = Int32(MemoryLayout<proc_bsdinfo>.size); return proc_pidinfo(p, PROC_PIDTBSDINFO, 0, &i, n) == n ? pid_t(i.pbi_ppid) : 0 }
 func objects(_ sel: AudioObjectPropertySelector) -> [AudioObjectID] {
@@ -104,11 +104,11 @@ func objects(_ sel: AudioObjectPropertySelector) -> [AudioObjectID] {
     return withUnsafePointer(to: &v) { AudioObjectSetPropertyData(tap, &a, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), $0) } == noErr
   }
   func begin(_ l: [AudioObjectID], _ dev: AudioDeviceID) {
-    let d = CATapDescription(stereoMixdownOfProcesses: l); d.uuid = UUID(); d.name = "TermDeck"; d.isPrivate = true; d.muteBehavior = .unmuted
+    let d = CATapDescription(stereoMixdownOfProcesses: l); d.uuid = UUID(); d.name = "TARVI"; d.isPrivate = true; d.muteBehavior = .unmuted
     var st = AudioHardwareCreateProcessTap(d, &tap); if st != noErr { fail("Ton anderer Programme nicht verfügbar (\(st))") }
     var uid = "" as CFString; if get(dev, kAudioDevicePropertyDeviceUID, &uid) != noErr { close(); return }
     var hz: Float64 = 48000; _ = get(dev, kAudioDevicePropertyNominalSampleRate, &hz); rate = Float(hz)
-    let x: [String: Any] = [kAudioAggregateDeviceNameKey: "TermDeck-Leiser", kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceMainSubDeviceKey: uid, kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: true,
+    let x: [String: Any] = [kAudioAggregateDeviceNameKey: "TARVI-Leiser", kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceMainSubDeviceKey: uid, kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: true,
       kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid]], kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: d.uuid.uuidString]]]
     st = AudioHardwareCreateAggregateDevice(x as CFDictionary, &agg); if st != noErr { close(); fail("Leiser stellen nicht möglich (\(st))") }
     desc = d; list = l; out = dev; gain = 1

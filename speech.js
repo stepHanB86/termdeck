@@ -1,4 +1,4 @@
-// termdeck – Sprachausgabe: mit eingerichteten Stimmen über Fish Audio, sonst lokal mit Piper (Hintergrundprozess, kein Netz)
+// TARVI – Sprachausgabe: mit eingerichteten Stimmen über Fish Audio, sonst lokal mit Piper (Hintergrundprozess, kein Netz)
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');

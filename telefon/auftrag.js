@@ -1,4 +1,4 @@
-// termdeck – Aufträge an Telefon und WhatsApp aus dem Gespräch mit der Zentrale: Kontakt finden, anrufen lassen, Ergebnis melden,
+// TARVI – Aufträge an Telefon und WhatsApp aus dem Gespräch mit der Zentrale: Kontakt finden, anrufen lassen, Ergebnis melden,
 // Nachrichten vorlesen und senden. Wer gemeint ist, muss eindeutig sein; sonst wird nachgefragt statt geraten.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const LIVE = ['queued', 'dialing', 'ringing', 'connected', 'taking_over', 'human', 'stopping', 'unknown'], digits = (s) => String(s || '').replace(/\D/g, '').replace(/^00/, '').replace(/^0/, '49');
@@ -20,7 +20,7 @@ module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, str
   const get = async (p, q) => { const r = await ask('GET', p, null, q); if (r.error) throw new Error(r.status === 404 && /whatsapp\/chat/.test(p) ? 'Der TARVI-Server braucht für WhatsApp noch das Update.' : r.error); return r.body; }, post = async (p, b) => { const r = await ask('POST', p, b); if (r.error) throw Object.assign(new Error(r.error), { status: r.status }); return r.body; };
   for (const d of drafts) if (d.kind === 'call' && d.state === 'wartet') { d.goal = fair(d.goal); d.text = fair(d.text); }
   const say = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' oder ' + l.at(-1) : l[0]);
-  // Die Leitung selbst: Ihre Nummer trägt nur sie in TermDeck ein. Anrufe dorthin brauchen keine Freigabe
+  // Die Leitung selbst: Ihre Nummer trägt nur sie in TARVI ein. Anrufe dorthin brauchen keine Freigabe
   const mine = (phone) => { const n = digits(own().phone); return n.length >= 9 && digits(phone) === n; }, ME = /^(mich|mir|ich|leitung|die leitung|chef|chefin|boss|mich selbst)$/i;
   const OWN = 'Du rufst deinen Auftraggeber selbst an. Frag nicht nach dem Einverständnis, diese Anrufe sind so eingerichtet. Sag in einem kurzen Satz, dass eine Zusammenfassung gespeichert wird, und richte dann direkt aus, worum es geht.\n\n', forMe = (phone, t) => (mine(phone) ? OWN + t : t);
   const self = (phone) => (!strict() && mine(phone) ? { own: true } : {}); // TARVI erkennt die eigene Nummer selbst

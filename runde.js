@@ -1,4 +1,4 @@
-// termdeck – Agenten im Meeting: Sie hören zu, schreiben mit und sprechen, wenn sie dran sind.
+// TARVI – Agenten im Meeting: Sie hören zu, schreiben mit und sprechen, wenn sie dran sind.
 // Wer spricht, antwortet ohne Werkzeuge aus einem eigenen kleinen Lauf. So kann nichts, was im Meeting gesagt wird, am Rechner etwas auslösen, und die laufende Arbeit bleibt ungestört.
 // Aufgaben entstehen erst danach und starten nur, wenn die Leitung sie zuteilt. Gespeichert wird Text, nie Ton.
 const fs = require('fs'), path = require('path'), { Segmenter, normalize, similar, HALLUCINATION } = require('./stuecke.js'), G = require('./schutz.js'), { risks } = require('./uebergabe.js'), I = require('./app/intent.js');
@@ -65,7 +65,7 @@ Antworte nur mit dem gesprochenen Text. Hast du nichts Neues beizutragen, antwor
     const s = R?.seats.find((x) => x.key === key); if (!s) return { error: 'Diese Kraft ist nicht im Meeting.' }; if (!frei()) return { error: NOCH }; if (thinking > 2) return { error: 'Es antworten schon mehrere. Einen Moment.' };
     chain = chain.then(async () => { if (!R?.seats.includes(s) || !frei()) return; const r = await think(s, q ? `${by || 'Die Leitung'} spricht dich gerade an: „${clip(q, 600)}“\nAntworte jetzt.` : 'Die Leitung bittet dich jetzt um deinen Beitrag zum Gespräch.'); if (r.text) await deliver(s, r.text); else if (r.error) over({ kind: 'hint', text: r.error }); else if (r.still && !by) over({ kind: 'hint', text: `${s.name} hat dazu gerade nichts beizutragen.` }); }).catch((e) => console.error('runde', e)); return { ok: true };
   }
-  // ---------- Diskutieren: reihum, mit begrenzter Länge und jederzeit anzuhalten. Agenten anderer TermDecks sprechen dort, von hier kommt nur, dass sie dran sind ----------
+  // ---------- Diskutieren: reihum, mit begrenzter Länge und jederzeit anzuhalten. Agenten anderer TARVI sprechen dort, von hier kommt nur, dass sie dran sind ----------
   const replies = new Map();
   const RULE = (topic) => `Ihr besprecht untereinander: „${clip(topic, 400)}“. Du bist dran. Geh auf das zuletzt Gesagte ein und bring einen neuen Gedanken, eine Erfahrung oder einen begründeten Einwand. Wiederhole nichts. Ist alles gesagt, antworte nur mit SCHWEIGEN.`;
   function discuss({ topic }) {
@@ -80,7 +80,7 @@ Antworte nur mit dem gesprochenen Text. Hast du nichts Neues beizutragen, antwor
     return { ok: true };
   }
   function stopTalk() { if (R?.disc) { R.disc = null; flash({ t: 'disk', on: false }); push(); } for (const f of replies.values()) f(null); return { ok: true }; }
-  // ---------- Was die anderen TermDecks melden (Namen und Texte von außen: nur Material) ----------
+  // ---------- Was die anderen TARVI melden (Namen und Texte von außen: nur Material) ----------
   function far(from, d, name) {
     if (d.t === 'sitze') { if (!R && !d.seats?.length) return; const l = (Array.isArray(d.seats) ? d.seats : []).slice(0, 8).map((x) => ({ mid: from, name: clip(x.n, 40), mode: x.m === 'spricht' ? 'spricht' : 'hoert', by: clip(name, 80) })).filter((x) => x.name); farAll.set(from, l); if (R) { R.far = [...farAll.values()].flat(); push(); } return; }
     if (!R) return; if (d.t === 'ja') { if (d.id !== R.id || typeof d.ok !== 'boolean' || R.yes[from] === d.ok) return; R.yes[from] = d.ok; halt(); push(); if (!d.ok) over({ kind: 'hint', text: `${clip(name, 80)} ist nicht einverstanden. Deine Agenten hören nicht mit.` }); return; }
@@ -108,8 +108,8 @@ ${l.map((a) => `- ${a.name}${a.dept ? ` (${a.dept})` : ''}: ${clip(a.role || a.t
     const r = R; if (!r) return; stopTalk(); for (const s of segs.values()) s.flush(); segs.clear(); for (let i = 0; i < 40 && (queue.length || busy); i++) await wait(500 * pace); if (R !== r) return; R = null; asked = 0; queue.length = 0; push(); const seats = [...r.seats, ...(r.gone || []).filter((g) => !r.seats.some((s) => s.key === g.key))]; if (!seats.length || !r.lines.some((l) => !l.agent)) return;
     const o = { id: r.id, room: r.room, title: r.title, start: r.start, end: Date.now(), seats, people: r.people, lines: r.lines }; write(o); late = null; push(); return judge(o);
   }
-  // TermDeck wird mitten im Meeting beendet: Mitschrieb sichern, ausgewertet wird später auf Knopfdruck
-  function cut() { const r = R; R = null; if (r?.lines.some((l) => !l.agent)) write({ id: r.id, room: r.room, title: r.title, start: r.start, end: Date.now(), seats: r.seats, people: r.people, lines: r.lines, fail: 'TermDeck wurde beendet, bevor das Meeting ausgewertet war.' }); late = null; }
+  // TARVI wird mitten im Meeting beendet: Mitschrieb sichern, ausgewertet wird später auf Knopfdruck
+  function cut() { const r = R; R = null; if (r?.lines.some((l) => !l.agent)) write({ id: r.id, room: r.room, title: r.title, start: r.start, end: Date.now(), seats: r.seats, people: r.people, lines: r.lines, fail: 'TARVI wurde beendet, bevor das Meeting ausgewertet war.' }); late = null; }
   const again = async ({ id }) => { const r = read(id); if (!r) return { error: 'Dieses Meeting gibt es nicht mehr.' }; delete r.fail; const x = await judge(r); return x.fail ? { error: x.fail } : { ok: true }; };
   const shut = ({ id }) => { const r = read(id); if (r) { r.done = Date.now(); write(r); late = null; push(); } return { ok: true }; };
   const get = ({ id }) => { const r = read(id); return r ? { ok: true, ...r } : { error: 'Dieses Meeting gibt es nicht mehr.' }; };

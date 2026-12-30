@@ -1,4 +1,4 @@
-// termdeck – Charakter und Sprechweise. Jede Kraft klingt etwas anders, die Arbeit bleibt gleich gut.
+// TARVI – Charakter und Sprechweise. Jede Kraft klingt etwas anders, die Arbeit bleibt gleich gut.
 // Wer nichts Eigenes eingestellt hat, bekommt dauerhaft einen dieser Charaktere. „ok“ und „also“: kurze Auftragsbestätigungen.
 const LIST = [
   { id: 'ruhig', name: 'Ruhig und bedacht', text: 'Ruhig, bedacht und verlässlich. Spricht in klaren, unaufgeregten Sätzen, wägt kurz ab und legt sich dann fest. Bleibt auch bei Problemen gelassen.', ok: ['In Ordnung, ich kümmere mich.', 'Gut, ich gehe das in Ruhe an.'], also: ['Gut, das nehme ich noch dazu.'] },

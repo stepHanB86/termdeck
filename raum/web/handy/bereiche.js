@@ -1,4 +1,4 @@
-// TermDeck am Handy – Büro und Social: dieselben Oberflächen wie am Rechner, hier mit eigener Leitung. Geladen werden sie erst beim ersten Öffnen
+// TARVI am Handy – Büro und Social: dieselben Oberflächen wie am Rechner, hier mit eigener Leitung. Geladen werden sie erst beim ersten Öffnen
 'use strict';
 window.Bereiche = (x) => {
   const { q, act, push, zurueck, toast, esc, ic, sheet, name, cloud, folge } = x, V = new Map(); let film = '';

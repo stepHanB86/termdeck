@@ -1,4 +1,4 @@
-// termdeck – welche Server und Befehle haben die Agenten gestartet?
+// TARVI – welche Server und Befehle haben die Agenten gestartet?
 // Claude vererbt jedem gestarteten Prozess seine Sitzungsnummer. Darum bleibt die Herkunft auch dann bekannt,
 // wenn sich ein Server vom Terminal gelöst hat oder sein Agent schon beendet ist.
 const os = require('os'), path = require('path');

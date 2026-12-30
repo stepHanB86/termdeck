@@ -1,4 +1,4 @@
-// termdeck – Startbefehle für die KI-Programme: Modelle, für die man angemeldet ist, und das Fortsetzen einer Sitzung
+// TARVI – Startbefehle für die KI-Programme: Modelle, für die man angemeldet ist, und das Fortsetzen einer Sitzung
 const fs = require('fs');
 const path = require('path');
 

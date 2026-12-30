@@ -1,4 +1,4 @@
-// termdeck – gemeinsame Teile für die Kanal-Anbindungen: Anfragen, Anmeldung über den Browser, Eckdaten einer Videodatei
+// TARVI – gemeinsame Teile für die Kanal-Anbindungen: Anfragen, Anmeldung über den Browser, Eckdaten einer Videodatei
 'use strict';
 const http = require('http'), crypto = require('crypto'), fs = require('fs');
 class ApiError extends Error { constructor(text, o = {}) { super(text); Object.assign(this, o); } }
@@ -18,7 +18,7 @@ function consent({ host = '127.0.0.1', make, open, ms = 5 * 60e3 }) {
   let stop; const done = new Promise((ok, no) => {
     const state = crypto.randomBytes(24).toString('base64url'), srv = http.createServer((q, a) => {
       const u = new URL(q.url, 'http://x'), good = u.searchParams.get('state') === state, code = good && u.searchParams.get('code'); if (!good) { a.writeHead(404); return void a.end(); }
-      a.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' }); a.end(`<!doctype html><meta charset="utf-8"><title>termdeck</title><body style="font:500 18px/1.5 system-ui;display:grid;place-content:center;height:90vh;text-align:center"><p>${code ? 'Verbunden. Du kannst dieses Fenster schließen und zu termdeck zurückkehren.' : 'Nicht verbunden. Du kannst es in termdeck noch einmal versuchen.'}</p>`);
+      a.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' }); a.end(`<!doctype html><meta charset="utf-8"><title>TARVI</title><body style="font:500 18px/1.5 system-ui;display:grid;place-content:center;height:90vh;text-align:center"><p>${code ? 'Verbunden. Du kannst dieses Fenster schließen und zu TARVI zurückkehren.' : 'Nicht verbunden. Du kannst es in TARVI noch einmal versuchen.'}</p>`);
       end(); code ? ok({ code, redirect }) : no(new ApiError(u.searchParams.get('error') === 'access_denied' ? 'Du hast die Anmeldung abgebrochen.' : 'Die Anmeldung wurde abgelehnt.'));
     }); let redirect = ''; const end = () => { clearTimeout(t); srv.close(); srv.closeIdleConnections?.(); }, t = setTimeout(() => { end(); no(new ApiError('Die Anmeldung hat zu lange gedauert. Versuch es noch einmal.')); }, ms); t.unref?.();
     stop = () => { end(); no(new ApiError('Abgebrochen', { quiet: true })); };

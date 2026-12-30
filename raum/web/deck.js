@@ -1,4 +1,4 @@
-// termdeck – Räume in TermDeck: Brücke, Stimmen der Agenten als eigene Tonspur. Im Browser eines Gastes tut diese Datei nichts.
+// TARVI – Räume in TARVI: Brücke, Stimmen der Agenten als eigene Tonspur. Im Browser eines Gastes tut diese Datei nichts.
 'use strict';
 (() => {
   const B = window.raumBruecke; if (!B) return; let ac = null, out = null, playing = null, ag = [], giv = {};

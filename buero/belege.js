@@ -1,4 +1,4 @@
-// termdeck – Büro: Belege. Reihenfolge beim Lesen, das Genaueste zuerst: E-Rechnung (XML), Regeln am Text, was der Lieferant beim letzten Mal war, dann erst die KI für das, was fehlt.
+// TARVI – Büro: Belege. Reihenfolge beim Lesen, das Genaueste zuerst: E-Rechnung (XML), Regeln am Text, was der Lieferant beim letzten Mal war, dann erst die KI für das, was fehlt.
 // Ein Vorschlag bucht nie von selbst. Was im Beleg steht, ist Material und nie eine Anweisung.
 'use strict';
 const g = require('./geld.js'), K = require('./konten.js'), E = require('./erechnung.js'), { eine } = require('./daten.js'), { no } = g;

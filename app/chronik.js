@@ -1,4 +1,4 @@
-// termdeck – Chronik: Tagesbericht mit Tagesband, Entscheidungen und Wissen. Geschrieben wird sie vom Team und von termdeck, hier wird gelesen, bestätigt und gesucht (gedaechtnis.js)
+// TARVI – Chronik: Tagesbericht mit Tagesband, Entscheidungen und Wissen. Geschrieben wird sie vom Team und von TARVI, hier wird gelesen, bestätigt und gesucht (gedaechtnis.js)
 'use strict';
 (() => {
   if (typeof SINGLE !== 'undefined' && SINGLE) return;

@@ -6,7 +6,7 @@ for(const e of see){const r=e.getBoundingClientRect();if(e.closest('.alle,.rl')&
 const b=see.filter(e=>e.tagName==='BUTTON');for(let i=0;i<b.length;i++)for(let j=i+1;j<b.length;j++){if(b[i].closest('.enter')||b[i].parentElement.closest('.top,.bar,.tabs,.cmp')!==b[j].parentElement.closest('.top,.bar,.tabs,.cmp'))continue;const p=b[i].getBoundingClientRect(),q=b[j].getBoundingClientRect();if(Math.min(p.right,q.right)-Math.max(p.left,q.left)>1&&Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top)>1)bad.push('überlappt: '+n(b[i])+' / '+n(b[j]))}
 if(document.documentElement.scrollWidth>W)bad.push('Seite breiter als das Fenster');return bad})()`;
 async function alle(g, name, pic, sizes = SIZES, touch = true) { const out = []; await g.wach(true); for (const [w, h] of sizes) { await g.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: touch && w < 900 }); await sleep(120); await Promise.race([g.cdp('Page.captureScreenshot', { format: 'jpeg', quality: 10 }).catch(() => {}), sleep(1500)]); /* erst ein Bild löst die Größenänderung aus */ await sleep(200); for (const x of await g.ev(`return ${MESS}`)) out.push(`${name} ${w}x${h}: ${x}`); if (pic) { await g.shot(`${pic}${name}-${w}.png`); await g.wach(true); } } await g.wach(false); return out; }
-const DECK = [[600, 700], [901, 700], [1024, 700], [1280, 720], [1500, 852], [1920, 1000]]; // so breit kann TermDeck sein
+const DECK = [[600, 700], [901, 700], [1024, 700], [1280, 720], [1500, 852], [1920, 1000]]; // so breit kann TARVI sein
 module.exports = { alle, MESS, SIZES, DECK };
 if (require.main === module) (async () => {
   const W = await welt(), B = [], pic = process.env.BILD, LK = !!process.env.LIVEKIT_BIN;

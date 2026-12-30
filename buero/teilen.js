@@ -1,4 +1,4 @@
-// termdeck – Büro: Einkaufslisten mit einem verbundenen Menschen teilen. Beide Seiten behalten ihre eigene Liste und schicken sich nur, was sich geändert hat.
+// TARVI – Büro: Einkaufslisten mit einem verbundenen Menschen teilen. Beide Seiten behalten ihre eigene Liste und schicken sich nur, was sich geändert hat.
 // Je Eintrag gilt die jüngste Änderung. Geteilt wird erst, wenn die andere Seite angenommen hat, und immer nur diese eine Liste.
 'use strict';
 const crypto = require('crypto'), { eine } = require('./daten.js'), { no } = require('./geld.js'), SID = /^[0-9a-f]{16}$/;

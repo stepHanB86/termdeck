@@ -1,4 +1,4 @@
-// termdeck – Umbenennen: den Namen einer Kraft in gespeicherten Texten mitziehen, ohne andere Personen oder Wortteile zu treffen.
+// TARVI – Umbenennen: den Namen einer Kraft in gespeicherten Texten mitziehen, ohne andere Personen oder Wortteile zu treffen.
 // Sicher ist nur das ganze, gleich geschriebene Wort (auch „Helenes“). Alles Zweifelhafte bleibt stehen und wird gemeldet.
 const WORDS = new Set('Ernst Rosa Rose Mark Wolf Viola Iris Heide August Mai Linde Sommer Winter Herbst Stern Berg Engel Falke Melodie Harmonie Swift Atlas Hope Joy'.split(' '));
 const TITLE = /(?:^|[\s(„"])(?:Frau|Herrn?|Fräulein|Dr\.|Prof\.|Familie|Kund(?:e|in|en)|Patient(?:in|en)?|Praxis|Firma|Schwester|Tante|Oma|Mandant(?:in|en)?|Straße)\s+$/, PAST = /(?:hieß|hiess|heißt|früher|ehemals|vormals|umbenannt|alter Name)/i;

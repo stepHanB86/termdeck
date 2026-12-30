@@ -1,4 +1,4 @@
-// termdeck – Fragen an das Betriebssystem über laufende Prozesse. Linux liest /proc, macOS den kleinen Helfer mac/proz.c.
+// TARVI – Fragen an das Betriebssystem über laufende Prozesse. Linux liest /proc, macOS den kleinen Helfer mac/proz.c.
 const fs = require('fs'), path = require('path');
 const MAC = process.platform === 'darwin';
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };

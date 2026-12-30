@@ -1,4 +1,4 @@
-// termdeck – Büro: Beträge und Tage. Beträge sind immer ganze Cent, Tage immer 'JJJJ-MM-TT' in Ortszeit. Gerechnet wird mit BigInt, nie mit Kommazahlen.
+// TARVI – Büro: Beträge und Tage. Beträge sind immer ganze Cent, Tage immer 'JJJJ-MM-TT' in Ortszeit. Gerechnet wird mit BigInt, nie mit Kommazahlen.
 'use strict';
 const pad = (n, k = 2) => String(n).padStart(k, '0');
 class Fehler extends Error {} // verständliche Meldung für die Oberfläche

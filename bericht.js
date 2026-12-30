@@ -1,4 +1,4 @@
-// termdeck – Tagesbericht in drei Stufen, damit nie ein Modell den ganzen Tag lesen muss:
+// TARVI – Tagesbericht in drei Stufen, damit nie ein Modell den ganzen Tag lesen muss:
 // 1. Notizen: je Vorgang 2 bis 5 Sätze, gelesen wird nur dieser Vorgang (bis zu zwölf in einem kleinen Aufruf). 2. Je Projekt ein Abschnitt, nur aus dessen Notizen.
 // 3. Der Überblick, nur aus den Abschnitten. Alles in eigenen kurzen Läufen, nie in der Sitzung einer Kraft. Gesperrte Vorgänge gehen nicht an ein Modell.
 // Jeder Absatz nennt seine Vorgänge; was sich auf nichts stützt oder Außenstehende erkennen lässt, fällt weg.

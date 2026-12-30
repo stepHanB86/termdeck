@@ -1,4 +1,4 @@
-// termdeck – Büro: E-Rechnungen. Ausgang: XRechnung 3.0 (UBL 2.1), nur wenn alle nötigen Angaben da sind. Eingang: UBL, CII und ZUGFeRD, auch im PDF eingebettet.
+// TARVI – Büro: E-Rechnungen. Ausgang: XRechnung 3.0 (UBL 2.1), nur wenn alle nötigen Angaben da sind. Eingang: UBL, CII und ZUGFeRD, auch im PDF eingebettet.
 'use strict';
 const zlib = require('zlib'), g = require('./geld.js'), X = require('./xml.js'), { no } = g;
 const UBL = 'urn:oasis:names:specification:ubl:schema:xsd:', GUT = ['381', '261', '396'];

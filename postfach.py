@@ -1,8 +1,8 @@
-"""termdeck – Postfach nur lesen.
+"""TARVI – Postfach nur lesen.
 
 Zwei Rollen in einer Datei:
-  --holen            liest eine Anfrage samt Zugang von stdin, fragt den IMAP-Server und schreibt JSON (ruft nur TermDeck auf)
-  --kanal ADR --als SCHLÜSSEL BEFEHL …   das Werkzeug der Agenten: fragt TermDeck, kennt selbst keine Zugangsdaten
+  --holen            liest eine Anfrage samt Zugang von stdin, fragt den IMAP-Server und schreibt JSON (ruft nur TARVI auf)
+  --kanal ADR --als SCHLÜSSEL BEFEHL …   das Werkzeug der Agenten: fragt TARVI, kennt selbst keine Zugangsdaten
 
 Es wird nie etwas verändert: Ordner werden nur zum Lesen geöffnet, Nachrichten bleiben ungelesen. Senden, Löschen und Verschieben gibt es nicht.
 """
@@ -168,7 +168,7 @@ def werkzeug(a):
             if not x: break
             b += x
         r = json.loads(b)
-    except (OSError, KeyError, ValueError): print("FEHLER: TermDeck ist nicht erreichbar."); return 1
+    except (OSError, KeyError, ValueError): print("FEHLER: TARVI ist nicht erreichbar."); return 1
     if "data" in r:
         name = re.sub(r"[/\\\x00-\x1f]", "_", os.path.basename(r["file"])).lstrip(".") or "anhang"; os.makedirs("Eingang", mode=0o700, exist_ok=True); name = os.path.join("Eingang", "Anhang-" + name); base, ext = os.path.splitext(name); n = 1
         while True:

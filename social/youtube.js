@@ -1,4 +1,4 @@
-// termdeck – YouTube über die offizielle Schnittstelle (Data API v3 und Analytics v2) mit dem eigenen Google-Projekt
+// TARVI – YouTube über die offizielle Schnittstelle (Data API v3 und Analytics v2) mit dem eigenen Google-Projekt
 'use strict';
 const fs = require('fs'), { call, form, FORM, consent, pkce, ApiError } = require('./netz.js');
 const SCOPES = ['youtube.readonly', 'youtube.upload', 'youtube.force-ssl', 'yt-analytics.readonly', 'yt-analytics-monetary.readonly'].map((s) => `https://www.googleapis.com/auth/${s}`).join(' ');

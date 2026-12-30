@@ -1,4 +1,4 @@
-// termdeck – Büro: alles, was auf Papier geht. Rechnung, Angebot, Storno, Mahnung, Berichte als HTML; gedruckt wird daraus ein PDF, die Vorschau im Fenster ist dasselbe Blatt.
+// TARVI – Büro: alles, was auf Papier geht. Rechnung, Angebot, Storno, Mahnung, Berichte als HTML; gedruckt wird daraus ein PDF, die Vorschau im Fenster ist dasselbe Blatt.
 'use strict';
 const fs = require('fs'), path = require('path'), g = require('./geld.js'), Rg = require('./rechnung.js'), qr = require('../qr.js');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), nl = (s) => esc(s).replace(/\n/g, '<br>'), geld = (c) => g.euro(c).replace(/\s/g, '&nbsp;'), zahl = (s) => { const [a, b = ''] = String(s).split('.'), k = b.replace(/0+$/, ''); return a.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (k ? `,${k}` : ''); }, preis = (s) => { const [a, b = ''] = String(s).split('.'); return `${a.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${b.replace(/0+$/, '').padEnd(2, '0')} €`; };

@@ -1,4 +1,4 @@
-// termdeck – was ein Agent abgeliefert hat: Dateien und Webseiten aus seinen Antworten, zum Ansehen mit einem Klick.
+// TARVI – was ein Agent abgeliefert hat: Dateien und Webseiten aus seinen Antworten, zum Ansehen mit einem Klick.
 // Webseiten gelten für die letzte Antwort, Dateien bleiben je Kraft gemerkt (keep), auch nach weiteren Antworten und nach einem Neustart.
 // Geöffnet und als Vorschau gelesen wird nur, was hier gefunden wurde, und nur ungefährliche Arten (keine Programme, keine Skripte).
 const fs = require('fs'), path = require('path'), os = require('os'), { execFile } = require('child_process');

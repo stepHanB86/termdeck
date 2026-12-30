@@ -1,4 +1,4 @@
-// termdeck – E-Mail-Versand über SMTP (z. B. Meeting-Protokolle verschicken).
+// TARVI – E-Mail-Versand über SMTP (z. B. Meeting-Protokolle verschicken).
 // Einstellungen: ~/.config/termdeck/mail.json. Das Passwort wird mit dem System-Schlüsselbund verschlüsselt
 // (Electron safeStorage) und nie an die Oberfläche gegeben.
 const fs = require('fs');
@@ -64,7 +64,7 @@ module.exports = function setupMail({ ipcMain, baseDir, safeStorage }) {
     return { list: [...new Set(list)] };
   }
 
-  // fromName: Name aus termdeck (z. B. „Dein Name“ im Meeting); sonst der optionale Absendername der Einstellungen
+  // fromName: Name aus TARVI (z. B. „Dein Name“ im Meeting); sonst der optionale Absendername der Einstellungen
   async function send({ to, subject, text, html, attachments, fromName }) {
     const c = load();
     const err = check(c);
@@ -99,7 +99,7 @@ module.exports = function setupMail({ ipcMain, baseDir, safeStorage }) {
     try {
       await transport(c).sendMail({
         from: c.fromName ? { name: c.fromName, address: c.from } : c.from, to: c.from,
-        subject: 'termdeck: Test-E-Mail', text: 'Der E-Mail-Versand von termdeck funktioniert. Meeting-Protokolle können jetzt verschickt werden.',
+        subject: 'TARVI: Test-E-Mail', text: 'Der E-Mail-Versand von TARVI funktioniert. Meeting-Protokolle können jetzt verschickt werden.',
       });
       return { ok: true };
     } catch (e) { return { ok: false, error: nice(e) }; }

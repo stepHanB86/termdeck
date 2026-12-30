@@ -1,4 +1,4 @@
-// termdeck – Räume: Bild und Ton. Die Bühne, die Kacheln, das Präsentieren und die Leiste. Alles Ende-zu-Ende verschlüsselt (LiveKit).
+// TARVI – Räume: Bild und Ton. Die Bühne, die Kacheln, das Präsentieren und die Leiste. Alles Ende-zu-Ende verschlüsselt (LiveKit).
 'use strict';
 window.makeMeet = ({ h, ic, flash, client, nameOf, deck, onChange, base, asset, initials, hue }) => {
   const LK = window.LivekitClient, P = {}; let room = null, worker = null, on = false, busy = false, pin = null, layout = 'auto', speakers = [], pv = { audio: null, video: null, err: '' }, agent = null, recBy = '', agentPub = null;
@@ -50,7 +50,7 @@ window.makeMeet = ({ h, ic, flash, client, nameOf, deck, onChange, base, asset, 
     if (!on) return; if (sharing()) { await room.localParticipant.setScreenShareEnabled(false); return onChange(); }
     try { if (deck) { const c = await deck.pickScreen(); if (!c) return; mode = c.mode || mode; } const sharp = mode !== 'fluessig'; await room.localParticipant.setScreenShareEnabled(true, { audio: !deck, contentHint: sharp ? 'detail' : 'motion', resolution: { width: 2560, height: 1440, frameRate: sharp ? 15 : 30 }, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'include' }, { simulcast: false, degradationPreference: sharp ? 'maintain-resolution' : 'balanced', screenShareEncoding: { maxBitrate: sharp ? 5e6 : 7e6, maxFramerate: sharp ? 15 : 30, priority: 'high' } }); } catch (e) { if (!/NotAllowed|Permission|Abort/i.test(e.name + e.message)) flash('Der Bildschirm ließ sich nicht teilen: ' + why(e)); } if (sharing() && !M.w && (deck || 'documentPictureInPicture' in window)) { if (deck) mini(true, true); else flash('Dein Bildschirm ist für alle zu sehen.', [['Kleines Fenster öffnen', () => mini(true, true), 'pri']], 12000); } onChange();
   }
-  // Stimmen der Agenten als eigene Tonspur (nur in TermDeck)
+  // Stimmen der Agenten als eigene Tonspur (nur in TARVI)
   async function agents() { if (!deck?.agentTrack || !on || agentPub) return; const t = await deck.agentTrack(); if (t && on) agentPub = await room.localParticipant.publishTrack(t, { name: 'agenten', source: LK.Track.Source.Unknown, dtx: true, audioPreset: LK.AudioPresets.musicHighQuality }).catch(() => null); }
   // Zuhören für Agenten: je Mikrofon ein eigener Weg, damit klar ist, wer spricht. Ton bleibt auf diesem Rechner und wird nicht aufgehoben
   const O = { on: false, ac: null, m: new Map(), t: 0 };

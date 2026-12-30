@@ -1,4 +1,4 @@
-// termdeck – Belege auf diesem Rechner lesen, ohne KI: Betrag, Datum, Aussteller, Steuersätze und Rubrik aus dem erkannten Text.
+// TARVI – Belege auf diesem Rechner lesen, ohne KI: Betrag, Datum, Aussteller, Steuersätze und Rubrik aus dem erkannten Text.
 // Gemeldet wird nur, was eindeutig dasteht. Widerspricht sich etwas, bleibt das Feld leer, geraten wird nie.
 'use strict';
 const g = require('./geld.js');

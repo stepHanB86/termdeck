@@ -1,4 +1,4 @@
-// termdeck – Fortschritt laufender Befehle: liest das Ende ihrer Ausgabedatei und erkennt „37 von 130“, „37/130“ oder „28 %“.
+// TARVI – Fortschritt laufender Befehle: liest das Ende ihrer Ausgabedatei und erkennt „37 von 130“, „37/130“ oder „28 %“.
 // Gezeigt wird erst, was sich bei gleichem Ziel wirklich vorwärts bewegt hat. So werden Datum, Bildformat oder Auslastung nicht für Fortschritt gehalten.
 const fs = require('fs');
 const UNIT = '(?:Stück|Teil|Szene|Bild|Video|Kapitel|Datei|Seite|Schritt|Folge|Lektion|Abschnitt|Prüfung|Clip)\\p{L}*';

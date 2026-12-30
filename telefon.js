@@ -1,7 +1,7 @@
-// termdeck – Telefon und WhatsApp. Drei Orte mit derselben Oberfläche, jederzeit umschaltbar:
+// TARVI – Telefon und WhatsApp. Drei Orte mit derselben Oberfläche, jederzeit umschaltbar:
 //  lokal:  eigene Telefonanlage und eigenes Handy direkt an diesem Rechner (telefon/lokal.js, eigener Prozess)
 //  dienst: derselbe Dienst wie lokal, aber rund um die Uhr auf einem eigenen Rechner (telefon/dienst.js), erreichbar per SSH
-//  server: ein vorhandener TARVI-Server bedient Leitung und WhatsApp, termdeck spricht per SSH mit ihm (telefon.py)
+//  server: ein vorhandener TARVI-Server bedient Leitung und WhatsApp, TARVI spricht per SSH mit ihm (telefon.py)
 // Passwörter liegen verschlüsselt über den Schlüsselbund des Systems und gehen nie an die Oberfläche.
 const { spawn } = require('child_process');
 const fs = require('fs'), path = require('path'), { PACKS } = require('./telefon/wa.js');
@@ -23,7 +23,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
   const OLD = path.join(dir, 'tarvi.json');
   const tidy = async () => { if (!fs.existsSync(OLD)) return; try { const s = session.fromPartition('persist:tarvi'); await s.clearStorageData(); await s.clearCache(); fs.unlinkSync(OLD); } catch {} };
 
-  const why = (t) => (cfg?.mode === 'lokal' ? 'Der Telefondienst wurde beendet und startet neu.' : /permission denied|publickey/i.test(t) ? 'Der Server lehnt den Zugang ab. Prüfe den SSH-Schlüssel.' : /host key|verification failed/i.test(t) ? 'Der Server ist diesem Rechner noch nicht bekannt. Melde dich einmal im Terminal per ssh an.' : /no such container|is not running/i.test(t) ? (cfg?.mode === 'dienst' ? 'Der Telefondienst läuft auf dem Server gerade nicht.' : 'TARVI läuft auf dem Server gerade nicht.') : /dienst laeuft nicht/.test(t) ? 'Der Telefondienst startet gerade.' : /timed out|unreachable|refused|resolve|no route/i.test(t) ? 'Der Server ist gerade nicht erreichbar.' : 'Die Verbindung zum Server wurde beendet.');
+  const why = (t) => (cfg?.mode === 'lokal' ? 'Der Telefondienst wurde beendet und startet neu.' : /permission denied|publickey/i.test(t) ? 'Der Server lehnt den Zugang ab. Prüfe den SSH-Schlüssel.' : /host key|verification failed/i.test(t) ? 'Der Server ist diesem Rechner noch nicht bekannt. Melde dich einmal im Terminal per ssh an.' : /no such container|is not running/i.test(t) ? (cfg?.mode === 'dienst' ? 'Der Telefondienst läuft auf dem Server gerade nicht.' : 'Der TARVI-Server läuft gerade nicht.') : /dienst laeuft nicht/.test(t) ? 'Der Telefondienst startet gerade.' : /timed out|unreachable|refused|resolve|no route/i.test(t) ? 'Der Server ist gerade nicht erreichbar.' : 'Die Verbindung zum Server wurde beendet.');
   function stop() { const q = p; p = null; ready = null; clearTimeout(idle); for (const w of open.values()) w({ error: 'Die Verbindung wurde beendet.' }); open.clear(); if (!q) return Promise.resolve(); q.stdin.end(); return new Promise((r) => { const t = setTimeout(() => { q.kill('SIGKILL'); r(); }, 4000); q.once('close', () => { clearTimeout(t); r(); }); }); }
   // Weg wechseln, ohne dass eine Anfrage der Oberfläche dazwischen den alten wieder startet
   const swap = (c) => { const s = stop(); cfg = c; ready = null; return s; };
@@ -51,7 +51,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
       q.stdin.write(hello + '\n');
     });
   }
-  // Stimmen von termdeck beim eigenen Server bekannt machen: nur, was dort fehlt oder sich geändert hat. So ist die Auswahl überall dieselbe.
+  // Stimmen von TARVI beim eigenen Server bekannt machen: nur, was dort fehlt oder sich geändert hat. So ist die Auswahl überall dieselbe.
   const V = { list: [], state: 'neu', mark: '', job: null }, DIRS = voiceDir ? [voiceDir] : [path.join(__dirname, 'assets', 'stimmen'), path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen')]; // wie in fish.js
   const mark = () => { const t = DIRS.map((d) => { try { return fs.statSync(path.join(d, 'stimmen.json')).mtimeMs; } catch { return ''; } }).join('|'); return /\d/.test(t) ? `${cfg?.ssh}|${t}` : ''; };
   function deckVoices() { const o = []; for (const d of DIRS) try { for (const v of JSON.parse(fs.readFileSync(path.join(d, 'stimmen.json'), 'utf8'))) { const at = v.id && v.file && path.join(d, path.basename(v.file)); if (at && !o.some((x) => x.id === v.id) && fs.existsSync(at)) o.push({ ...v, at }); } } catch {} return o; }
@@ -95,7 +95,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
   // Früher benutzte Server, damit der Weg zurück ein Klick ist. Hier stehen nur Adressen, nie Passwörter
   const WAYS = path.join(dir, 'telefon-orte.json'); let ways = {}; try { const w = JSON.parse(fs.readFileSync(WAYS, 'utf8')); ways = { awake: !!w.awake }; for (const k of ['server', 'dienst']) if (HOST.test(w[k] || '')) ways[k] = w[k]; } catch {}
   const saveWays = () => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(WAYS, JSON.stringify(ways), { mode: 0o600 }); };
-  // Schläft der Rechner ein, klingelt nichts. Auf Wunsch bleibt er wach, solange termdeck den Anschluss selbst bedient
+  // Schläft der Rechner ein, klingelt nichts. Auf Wunsch bleibt er wach, solange TARVI den Anschluss selbst bedient
   const care = () => wake(!!(ways.awake && cfg?.mode === 'lokal' && !off));
   ipcMain.handle('phone:get', () => { tidy(); care(); return { cfg: view() }; });
   ipcMain.handle('phone:place', (_e, o) => { try { if (typeof o?.awake === 'boolean') { ways.awake = o.awake; saveWays(); care(); } if (typeof o?.start === 'boolean') boot.set(o.start); return { ways: { ...ways }, start: boot.get() }; } catch (e) { return { error: e.message }; } });
@@ -110,7 +110,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
     const h = house(c), before = cfg; if (!h) return { error: 'Bitte den Zugang in der Form name@server eingeben.' };
     const from = before && before.mode !== 'dienst' && c.mode === 'dienst' ? (await ask('GET', '/calls/overview')).body : null; let y = { error: '-' };
     if (!c.only) { trying = true; far = null; await swap(h); y = await ask('GET', '/calls/overview'); trying = false; if (!y.error) { store(); return { cfg: view(), moved: from ? await carry(from, y.body) : undefined, twice: (before?.mode === 'server' && !!from?.inbound?.settings?.enabled) || undefined }; } }
-    await swap(before); if (c.mode === 'dienst') { if (always()) start().catch(() => {}); return { error: /gerade nicht|beendet/.test(y.error) ? 'Auf diesem Server ist der Telefondienst von termdeck noch nicht eingerichtet.' : y.error }; }
+    await swap(before); if (c.mode === 'dienst') { if (always()) start().catch(() => {}); return { error: /gerade nicht|beendet/.test(y.error) ? 'Auf diesem Server ist der Telefondienst von TARVI noch nicht eingerichtet.' : y.error }; }
     const r = server(c); await swap(r); const x = await ask('GET', '/whatsapp/status'); if (x.error) { await swap(before); return x; } store(); return { cfg: view() };
   });
   ipcMain.handle('phone:wa-install', () => { // nur auf Klick: feste Fassungen, ohne Installationsskripte

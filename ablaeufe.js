@@ -1,4 +1,4 @@
-// termdeck – Abläufe: wiederkehrende Aufgaben, die von selbst starten und von Hand zu Hand gehen.
+// TARVI – Abläufe: wiederkehrende Aufgaben, die von selbst starten und von Hand zu Hand gehen.
 // f: { id, name, on, when, steps: [{ to, text, cond }], next, run, hist }
 // when: { kind: 'every', min, from, to, days } | { kind: 'daily', at, days } | { kind: 'monthly', day, at } | { kind: 'once', at }
 //     | { kind: 'folder', path } | { kind: 'after', key } | { kind: 'manual' }      days: 0 = Sonntag … 6 = Samstag, leer = alle
@@ -38,7 +38,7 @@ module.exports = function ablaeufe({ S, save, publish, log, notify, broadcast, a
   S.flows = Array.isArray(S.flows) ? S.flows : [];
   const nm = (k) => S.people[k]?.name || '?', human = (k) => !!S.people[k]?.human, get = (id) => S.flows.find((f) => f.id === id);
   const boot = Date.now();
-  // Verpasst, weil TermDeck zu war: einmal nachholen, aber nichts von vorgestern
+  // Verpasst, weil TARVI zu war: einmal nachholen, aber nichts von vorgestern
   for (const f of S.flows) if (f.on && f.next && f.next < boot) { if (f.when.kind !== 'every' && boot - f.next < 12 * 36e5) f.next = boot + 60000; else if (f.when.kind === 'once') { f.on = false; f.next = null; } else f.next = next(f.when, boot); }
   function end(f, status, note = '', told) {
     const r = f.run; if (!r) return; f.run = null; f.hist = [...(f.hist || []), { at: r.at, end: Date.now(), status, note: note.slice(0, 300) }].slice(-12); S.jobs = S.jobs.filter((j) => j.flow !== r.id || j.status === 'sending');

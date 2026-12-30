@@ -1,4 +1,4 @@
-// termdeck – Social: öffentliche Zahlen eines YouTube-Kanals, ganz ohne Konto und Zugang. Gelesen wird nur, was jeder Besucher der Kanalseite sieht.
+// TARVI – Social: öffentliche Zahlen eines YouTube-Kanals, ganz ohne Konto und Zugang. Gelesen wird nur, was jeder Besucher der Kanalseite sieht.
 // Ab 1.000 Abos zeigt YouTube gerundete Werte; das wird mitgeteilt („rund“), damit niemand sie für genau hält.
 'use strict';
 const AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';

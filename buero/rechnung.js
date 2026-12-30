@@ -1,4 +1,4 @@
-// termdeck – Büro: Angebote, Rechnungen, Storno, Mahnungen, Serien. Ein Entwurf ist frei änderbar; beim Ausstellen bekommt er seine Nummer und ist danach fest.
+// TARVI – Büro: Angebote, Rechnungen, Storno, Mahnungen, Serien. Ein Entwurf ist frei änderbar; beim Ausstellen bekommt er seine Nummer und ist danach fest.
 // Gebucht wird erst die Zahlung (Einnahmenüberschussrechnung), eine offene Rechnung ist ein offener Posten außerhalb des Journals.
 'use strict';
 const g = require('./geld.js'), K = require('./konten.js'), E = require('./erechnung.js'), { eine, mehr } = require('./daten.js'), { no } = g;

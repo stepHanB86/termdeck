@@ -1,4 +1,4 @@
-// termdeck – Zugangsdaten unkenntlich machen, bevor etwas dauerhaft gespeichert wird. Lieber einmal zu viel als einmal zu wenig.
+// TARVI – Zugangsdaten unkenntlich machen, bevor etwas dauerhaft gespeichert wird. Lieber einmal zu viel als einmal zu wenig.
 const R = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[Schlüssel entfernt]'],
   [/\b(?:sk|pk|rk)[-_](?:ant-|proj-|live_|test_)?[A-Za-z0-9_-]{16,}/g, '[Schlüssel entfernt]'], [/\b(?:gh[pousr]_|github_pat_|glpat-|xox[abprs]-|AKIA|ASIA|AIza|GOCSPX-|ya29\.|EAA)[A-Za-z0-9_\-./]{12,}/g, '[Schlüssel entfernt]'],

@@ -1,4 +1,4 @@
-// termdeck – Freigaben: Wie selbstständig arbeiten die Claude-Kräfte, und wobei fragen sie trotzdem immer?
+// TARVI – Freigaben: Wie selbstständig arbeiten die Claude-Kräfte, und wobei fragen sie trotzdem immer?
 // Ohne Wahl bleibt alles, wie es in Claude Code eingestellt ist. „auto“ ist Claude Codes eigener Modus: Riskantes prüft und stoppt er weiterhin selbst.
 const fs = require('fs'), path = require('path');
 const { q } = require('./agents.js');

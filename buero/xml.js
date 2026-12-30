@@ -1,4 +1,4 @@
-// termdeck – Büro: XML lesen und schreiben. Fremde Dateien werden nie aufgelöst: kein DOCTYPE, keine Entitäten außer den fünf festen.
+// TARVI – Büro: XML lesen und schreiben. Fremde Dateien werden nie aufgelöst: kein DOCTYPE, keine Entitäten außer den fünf festen.
 'use strict';
 const { no } = require('./geld.js');
 const esc = (s) => String(s ?? '').replace(/[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

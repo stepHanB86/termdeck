@@ -1,4 +1,4 @@
-// termdeck – kleine Fassung eines Videos fürs Handy: Freigeben soll man es unterwegs ansehen können, das Original hat oft mehrere hundert Megabyte
+// TARVI – kleine Fassung eines Videos fürs Handy: Freigeben soll man es unterwegs ansehen können, das Original hat oft mehrere hundert Megabyte
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawn } = require('child_process');
 const MAX = 45e6;
 module.exports = function film({ dir, lauf = (cmd, args) => new Promise((ok) => { const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'ignore'] }); let o = ''; p.stdout.on('data', (d) => { o += d; if (o.length > 1e5) o = o.slice(-1e5); }); p.on('error', () => ok(null)); p.on('exit', (c) => ok(c === 0 ? o : null)); }) }) {

@@ -1,18 +1,18 @@
-# TermDeck aktualisieren und einrichten
+# TARVI aktualisieren und einrichten
 
-Diese Anleitung ist für einen Agenten in TermDeck geschrieben. Gib ihm den Auftrag: „Aktualisiere TermDeck und richte es ein. Folge dabei
+Diese Anleitung ist für einen Agenten in TARVI geschrieben. Gib ihm den Auftrag: „Aktualisiere TARVI und richte es ein. Folge dabei
 `docs/einrichten.md`.“ Du kannst sie auch selbst abarbeiten.
 
 **Grundregeln:** Nichts verschieben, umbenennen oder löschen, ohne dass die Person es ausdrücklich will. Keine Passwörter oder Schlüssel
-erfragen, lesen oder eintragen; Anmeldungen und Freigaben des Betriebssystems macht die Person selbst. TermDeck nie selbst beenden.
+erfragen, lesen oder eintragen; Anmeldungen und Freigaben des Betriebssystems macht die Person selbst. TARVI nie selbst beenden.
 
 ## 1. Aktualisieren
 
 1. In den Ordner mit dem Quelltext wechseln, meist `~/termdeck`. Fehlt er: `git clone https://github.com/stepHanB86/termdeck.git ~/termdeck`.
 2. `git status --short` ansehen. Gibt es eigene Änderungen, nichts überschreiben, sondern nachfragen. Sonst `git pull --ff-only`.
-3. Mac: `./install-mac.sh --warten`. Das baut ein paar Minuten lang, TermDeck läuft dabei weiter.
+3. Mac: `./install-mac.sh --warten`. Das baut ein paar Minuten lang, TARVI läuft dabei weiter.
    Linux: `npm install && ./install-desktop.sh`.
-4. Die Person bitten, TermDeck zu beenden (Mac: ⌘Q) und wieder zu öffnen. Mit `--warten` öffnet es sich auf dem Mac von selbst.
+4. Die Person bitten, TARVI zu beenden (Mac: ⌘Q) und wieder zu öffnen. Mit `--warten` öffnet es sich auf dem Mac von selbst.
    Alle Gespräche bleiben erhalten.
 
 ## 2. Ordnung schaffen
@@ -22,7 +22,7 @@ Ziel: je Abteilung ein Ordner, darin je Projekt ein eigener Ordner, Loses unter 
 1. Nachsehen, wo schon Projekte liegen (nur Ordnernamen, keine Inhalte), und die Abteilungen aus dem Team nehmen.
 2. Einen kurzen Vorschlag machen: welcher Ordner zu welcher Abteilung gehört und was neu angelegt würde.
 3. Die Person öffnet in der Team-Ansicht **Projekte → Ordner einrichten** oder sagt der Zentrale „Richte meine Ordner ein“, prüft die
-   Ordner und bestätigt. TermDeck legt nur an, was fehlt.
+   Ordner und bestätigt. TARVI legt nur an, was fehlt.
 4. Unter **Projekte** jedem Projekt eine zuständige Kraft geben.
 
 ## 3. Büro einrichten
@@ -33,14 +33,14 @@ Es funktioniert ohne Zusatzprogramm und ohne Konto, alles bleibt auf diesem Rech
 1. **Zuerst ansehen:** Im Büro auf „Mit Beispieldaten ansehen“ klicken. Danach die Beispieldaten beenden, echte Daten bleiben getrennt.
 2. **Wer arbeitet dort?** Unter **Büro → Einrichten** je Bereich eine zuständige Kraft wählen. Fehlt eine passende, legt „Kräfte anlegen“ sie an.
    Die Kraft bekommt ihr Werkzeug sofort erklärt und darf vorbereiten. Buchen, ausstellen, löschen und senden wartet auf ein Ja der Person.
-3. **Privat** kann sofort losgehen: feste Posten eintragen, Einkaufsliste nutzen. Eine Liste lässt sich mit einem verbundenen TermDeck teilen.
+3. **Privat** kann sofort losgehen: feste Posten eintragen, Einkaufsliste nutzen. Eine Liste lässt sich mit einem verbundenen TARVI teilen.
 4. **Geschäftlich** nur, wenn es ein Gewerbe gibt. Die Angaben (Name, Anschrift, Steuernummer, Kleinunternehmer ja oder nein) macht die
    Person selbst. Rate dabei nichts und triff keine Steuerentscheidung.
 5. **Abläufe:** Unter **Einrichten → Läuft von selbst** einschalten, was regelmäßig passieren soll, zum Beispiel „Woche und Einkauf planen“.
 6. **Sicherung:** Einmal „Wiederherstellung üben“ klicken und wenn möglich einen zweiten Ordner wählen, am besten auf einem anderen Datenträger.
 7. **Handy:** Mit der Handy-Verbindung (**Team → Handy**, Code mit der Kamera scannen) sind Büro und Social auch unterwegs da. Ein eigener Server
-   ist nicht nötig, wenn dieses TermDeck über **Team → Verbinden** mit jemandem verbunden ist, der einen hat. Am Handy gibt es „Scannen“ für
-   Belege und Briefe: Fotografieren, Zuschnitt prüfen, ablegen. termdeck liest und ordnet zu.
+   ist nicht nötig, wenn dieses TARVI über **Team → Verbinden** mit jemandem verbunden ist, der einen hat. Am Handy gibt es „Scannen“ für
+   Belege und Briefe: Fotografieren, Zuschnitt prüfen, ablegen. TARVI liest und ordnet zu.
 
 ## 4. Prüfen, ob alles läuft
 

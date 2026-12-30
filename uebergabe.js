@@ -1,4 +1,4 @@
-// termdeck – Übergabe an Menschen mit eigenem TermDeck: offene Punkte sammeln, gebündelt als E-Mail mit Übergabe-Datei
+// TARVI – Übergabe an Menschen mit eigenem TARVI: offene Punkte sammeln, gebündelt als E-Mail mit Übergabe-Datei
 // verschicken und die Datei der anderen Seite einlesen. Nichts geht ohne ausdrückliches Abschicken hinaus, und
 // eingelesene Punkte landen nur auf der Aufgabenliste: Kein Agent beginnt von selbst damit.
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -53,7 +53,7 @@ module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byNam
         h.push(`<li style="margin-bottom:14px"><b>${esc(kind === 'punkt' ? x.text : x.title).replace(/\n/g, '<br>')}</b>${kind === 'punkt' ? (x.state ? `<br>Stand: ${esc(x.state).replace(/\n/g, '<br>')}` : '') : `<br>${esc(x.text).replace(/\n/g, '<br>')}`}${where ? `<br><span style="color:#667">${esc(where)}</span>` : ''}</li>`);
       }); h.push('</ol>');
     }
-    const end = 'Im Anhang liegt dasselbe als Übergabe-Datei. Wenn du TermDeck nutzt, zieh sie einfach hinein. Sonst antworte auf diese E-Mail.';
+    const end = 'Im Anhang liegt dasselbe als Übergabe-Datei. Wenn du TARVI nutzt, zieh sie einfach hinein. Sonst antworte auf diese E-Mail.';
     t.push(end, `Viele Grüße${me ? `\n${me}` : ''}`); h.push(`<p>${esc(end)}</p><p>Viele Grüße${me ? `<br>${esc(me)}` : ''}</p>`);
     return { text: t.join('\n\n'), html: `<!doctype html><meta charset="utf-8"><div style="font:15px/1.5 sans-serif;color:#222;max-width:680px">${h.join('')}</div>` };
   }
@@ -65,7 +65,7 @@ module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byNam
     return check(j);
   }
   function check(j) {
-    if (j?.format !== FORMAT) return { error: 'Das ist keine Übergabe-Datei.' }; if (j.v !== 1) return { error: 'Diese Übergabe-Datei stammt aus einer neueren TermDeck-Fassung.' };
+    if (j?.format !== FORMAT) return { error: 'Das ist keine Übergabe-Datei.' }; if (j.v !== 1) return { error: 'Diese Übergabe-Datei stammt aus einer neueren TARVI-Fassung.' };
     const id = (x) => (/^[\w-]{4,40}$/.test(x) ? x : null), arr = (x) => (Array.isArray(x) ? x : []).slice(0, 200).filter((y) => y && typeof y === 'object' && id(y.id)), s = (x, n) => safeText(typeof x === 'string' ? x : '').trim().slice(0, n);
     return { ok: true, from: { name: s(j.from?.name, 24) || 'Unbekannt', mail: s(j.from?.mail, 120) }, at: Number.isFinite(j.at) ? j.at : 0,
       points: arr(j.points).map((x) => ({ id: x.id, text: s(x.text, 12000), state: s(x.state, 12000), project: s(x.project, 120), branch: s(x.branch, 200), source: s(x.source, 300) })).filter((x) => x.text),
@@ -139,11 +139,11 @@ module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byNam
       for (const x of j.replies) { const t = mine(key).find((y) => y.source.rid === x.id); if (!t || t.hand?.thread?.some((y) => y.qid === x.qid)) continue; ((t.hand ||= {}).thread ||= []).push({ me: false, t: Date.now(), text: x.text, qid: x.qid }); t.note = `${t.note || ''}\n\nAntwort von ${p.name}: ${x.text}`.trim().slice(-20000); n.replies++; }
       p.human.seen = seen.slice(-2000); people(); log('task', `Übergabe von ${p.name} übernommen: ${n.points} Punkte, ${n.answers + n.replies} Rückmeldungen`, key); save(); publish(true); return { ok: true, ...n };
     },
-    // Fertiges Ergebnis einer Kraft (oder eigener Text) samt Dateien an ein verbundenes TermDeck
+    // Fertiges Ergebnis einer Kraft (oder eigener Text) samt Dateien an ein verbundenes TARVI
     'share-send': async ({ key, title, text, by, project, files, me, checked }) => {
-      const p = human(key); if (!p || !deck(key)) return { error: 'Diese Person ist nicht über TermDeck verbunden.' }; text = clean(text, 20000); title = clip(clean(title, 300) || text.split('\n')[0], 200); files = (Array.isArray(files) ? files : []).slice(0, 20).map(String);
+      const p = human(key); if (!p || !deck(key)) return { error: 'Diese Person ist nicht über TARVI verbunden.' }; text = clean(text, 20000); title = clip(clean(title, 300) || text.split('\n')[0], 200); files = (Array.isArray(files) ? files : []).slice(0, 20).map(String);
       if (!text && !files.length) return { error: 'Es fehlt ein Text oder eine Datei.' }; const bad = risks(`${title}\n${text}`); if (bad.length && !checked) return { ok: false, risk: bad };
-      const r = await deck.send(key, { format: FORMAT, v: 1, id: uid(), at: Date.now(), from: { name: clip(safeText(me), 24).trim() || 'TermDeck' }, results: [{ id: uid(), title, text, by: clip(safeText(by), 40), project: clip(safeText(project), 120) }] }, files); if (!r.ok) return r;
+      const r = await deck.send(key, { format: FORMAT, v: 1, id: uid(), at: Date.now(), from: { name: clip(safeText(me), 24).trim() || 'TARVI' }, results: [{ id: uid(), title, text, by: clip(safeText(by), 40), project: clip(safeText(project), 120) }] }, files); if (!r.ok) return r;
       log('sent', `Ergebnis an ${p.name}: ${clip(title, 100)}`, key); save(); publish(true); return { ok: true, name: p.name };
     },
     // Rückfrage oder Absage zu einem übernommenen Punkt; geht mit der nächsten Übergabe zurück

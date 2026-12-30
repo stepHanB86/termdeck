@@ -1,6 +1,6 @@
-// termdeck – Schwärzen auf diesem Rechner: Bevor Text aus Belegen, Briefen oder E-Mails an ein KI-Modell geht, werden sensible Angaben durch
-// Platzhalter wie [IBAN_1] ersetzt. Die Zuordnung bleibt hier. Nennt die Antwort einen Platzhalter, setzt termdeck den echten Wert wieder ein.
-// Erkannt wird nach Regeln, nicht durch ein Modell. Das findet sehr viel, aber nicht jeden Namen; deshalb zeigt termdeck, was die KI zu sehen bekommt.
+// TARVI – Schwärzen auf diesem Rechner: Bevor Text aus Belegen, Briefen oder E-Mails an ein KI-Modell geht, werden sensible Angaben durch
+// Platzhalter wie [IBAN_1] ersetzt. Die Zuordnung bleibt hier. Nennt die Antwort einen Platzhalter, setzt TARVI den echten Wert wieder ein.
+// Erkannt wird nach Regeln, nicht durch ein Modell. Das findet sehr viel, aber nicht jeden Namen; deshalb zeigt TARVI, was die KI zu sehen bekommt.
 'use strict';
 const kern = (s) => String(s).replace(/[\s.\-/]/g, '');
 function iban(s) { const t = kern(s).toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(t)) return false; let r = 0; for (const c of t.slice(4) + t.slice(0, 4)) for (const d of String(parseInt(c, 36))) r = (r * 10 + +d) % 97; return r === 1; }

@@ -1,4 +1,4 @@
-// termdeck – Meeting-Protokoll als hochwertiges PDF (A4) über Chromiums Druckfunktion.
+// TARVI – Meeting-Protokoll als hochwertiges PDF (A4) über Chromiums Druckfunktion.
 // Schriften werden eingebettet; JavaScript und Netzwerk sind im Druckfenster abgeschaltet.
 const { BrowserWindow } = require('electron');
 const fs = require('fs');

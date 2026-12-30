@@ -1,4 +1,4 @@
-// termdeck – Belege und Dokumente auf dem Mac lesen, ohne Zusatzprogramme: PDFKit für Text und Seitenbilder, Vision für die Texterkennung. Alles bleibt auf dem Rechner
+// TARVI – Belege und Dokumente auf dem Mac lesen, ohne Zusatzprogramme: PDFKit für Text und Seitenbilder, Vision für die Texterkennung. Alles bleibt auf dem Rechner
 // termdeck-lesen text DATEI            schreibt den Text auf die Standardausgabe (PDF mit Text direkt, Scans und Fotos über Texterkennung)
 // termdeck-lesen worte BILD             jedes Wort mit seinem Platz, für die geschwärzte Ansicht
 // termdeck-lesen seiten DATEI ORDNER   legt s-1.jpg, s-2.jpg … an, höchstens sechs
@@ -36,7 +36,7 @@ func erkennen(_ i: CGImage) -> String {
   }
   return zeilen.map { $0.t.sorted { $0.x < $1.x }.map { $0.s }.joined(separator: "   ") }.joined(separator: "\n")
 }
-// Jedes Wort mit seinem Platz in Bildpunkten, gebaut wie die Ausgabe „tsv“ von tesseract; damit deckt termdeck Sensibles ab
+// Jedes Wort mit seinem Platz in Bildpunkten, gebaut wie die Ausgabe „tsv“ von tesseract; damit deckt TARVI Sensibles ab
 func worte(_ i: CGImage) -> String {
   let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.usesLanguageCorrection = false
   let kann = (try? r.supportedRecognitionLanguages()) ?? [], will = ["de-DE", "en-US"].filter { kann.contains($0) }; if !will.isEmpty { r.recognitionLanguages = will }

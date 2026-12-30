@@ -1,4 +1,4 @@
-// termdeck – Sprachausgabe über Fish Audio (freiwillig). Die Stimmen liegen als kurze Hörproben bei (assets/stimmen), eigene in ~/.local/share/termdeck/stimmen,
+// TARVI – Sprachausgabe über Fish Audio (freiwillig). Die Stimmen liegen als kurze Hörproben bei (assets/stimmen), eigene in ~/.local/share/termdeck/stimmen,
 // und werden mit jeder Anfrage mitgeschickt; im Fish-Konto muss nichts angelegt werden.
 const fs = require('fs');
 const path = require('path');

@@ -1,4 +1,4 @@
-// termdeck – Büro: Arbeitszeit je Kunde. Aus offenen Zeiten wird mit einem Klick ein Rechnungsentwurf. Wird der Entwurf gelöscht oder die Rechnung storniert, sind die Zeiten wieder offen.
+// TARVI – Büro: Arbeitszeit je Kunde. Aus offenen Zeiten wird mit einem Klick ein Rechnungsentwurf. Wird der Entwurf gelöscht oder die Rechnung storniert, sind die Zeiten wieder offen.
 'use strict';
 const g = require('./geld.js'), { eine } = require('./daten.js'), { no } = g;
 // „1:30“, „1,5“, „90 min“, „2 h“ in Minuten

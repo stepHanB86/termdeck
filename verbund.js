@@ -1,4 +1,4 @@
-// termdeck – Verbindung mit dem TermDeck eines anderen Menschen: Er steht als Mitglied im Team, Aufträge, Rückfragen und Ergebnisse gehen direkt hin und her.
+// TARVI – Verbindung mit dem TARVI eines anderen Menschen: Er steht als Mitglied im Team, Aufträge, Rückfragen und Ergebnisse gehen direkt hin und her.
 // Beide Seiten treffen sich in einem eigenen, Ende-zu-Ende verschlüsselten Raum auf dem Raum-Server. Wer den Code hat, muss trotzdem erst angenommen werden.
 // Was ankommt, startet nie von selbst Arbeit, und niemand sieht Agenten, Gespräche oder Dateien der anderen Seite.
 const fs = require('fs'), path = require('path'), R = require('./raum/web/core.js');
@@ -19,13 +19,13 @@ module.exports = function verbund({ dir, box, S, uid, clip, safeText, take, onBo
   function end(x, why) { if (x.gone) return; x.gone = why; save(); run.get(x.id)?.stop(); run.delete(x.id); onGone(x, why); push(); }
   function connect(x) {
     if (run.has(x.id) || x.gone) return run.get(x.id); let chain = Promise.resolve(), asked = '', told = '', kept = '';
-    const c = R.client(x.room, { me: { name: x.me || S.settings.me || 'TermDeck', kind: 'deck' }, since: x.seq || 0,
+    const c = R.client(x.room, { me: { name: x.me || S.settings.me || 'TARVI', kind: 'deck' }, since: x.seq || 0,
       onState: (s) => {
         if (x.room.token && kept !== x.room.token) { kept = x.room.token; save(); }
         if (s.info.state === 'raus' || s.info.state === 'weg') return end(x, x.key ? 'Die Verbindung wurde beendet.' : 'Die Anfrage wurde nicht angenommen oder ist abgelaufen.');
         const p = Object.values(s.live);
         if (x.host) {
-          for (const y of p) if (y.state === 'wartet' && y.mid !== s.me) { if (x.peer) { c.host('kick', { mid: y.mid }).catch(() => {}); continue; } if (asked !== y.mid) { asked = y.mid; say({ ask: x.id, mid: y.mid, name: y.name, text: `${y.name} möchte sich mit deinem TermDeck verbinden.` }); } }
+          for (const y of p) if (y.state === 'wartet' && y.mid !== s.me) { if (x.peer) { c.host('kick', { mid: y.mid }).catch(() => {}); continue; } if (asked !== y.mid) { asked = y.mid; say({ ask: x.id, mid: y.mid, name: y.name, text: `${y.name} möchte sich mit deinem TARVI verbinden.` }); } }
           if (x.peer && s.up && p.length && !s.live[x.peer]) return end(x, `${x.name} hat die Verbindung beendet.`);
         } else if (s.info.state === 'da' && !x.key) { const h = p.find((y) => y.host); if (h) { x.peer = h.mid; x.name = clean(h.name); onBound(x); save(); } }
         if (x.key && x.peer && s.up) { const there = !!s.live[x.peer]?.on; if (there !== !!x._there) { x._there = there; x.seen = Date.now(); if (there) hail(x); else mood.delete(x.id); } if (!x._up) { x._up = true; hail(x); onUp(x); } } else x._up = false;
@@ -53,7 +53,7 @@ module.exports = function verbund({ dir, box, S, uid, clip, safeText, take, onBo
   const ops = {
     'link-new': async ({ dept, key, me }) => {
       const s = server(); if (!s) return { error: 'Einladen kann, wer einen Raum-Server eingetragen hat (unter „Räume“). Lass dir sonst einen Code von der anderen Seite geben.' };
-      let room; try { room = await R.create(s.base, s.key, { title: 'TermDeck-Verbindung', lobby: true }); } catch (e) { return { error: e.message }; }
+      let room; try { room = await R.create(s.base, s.key, { title: 'TARVI-Verbindung', lobby: true }); } catch (e) { return { error: e.message }; }
       const x = { id: uid(), host: true, room, me, dept, want: key || null, key: null, seq: 0, at: Date.now() }; l.push(x); save(); connect(x); push(); return { ok: true, id: x.id, code: code(room) };
     },
     'link-code': ({ id }) => { const x = byId(id); return x?.host && !x.key && !x.gone ? { ok: true, id, code: code(x.room) } : { error: 'Diese Einladung gilt nicht mehr.' }; },
@@ -77,24 +77,24 @@ module.exports = function verbund({ dir, box, S, uid, clip, safeText, take, onBo
     hail: () => { for (const x of l) if (x.key && !x.gone) { if (x._there) x.seen = Date.now(); hail(x); } },
     mark: (key, ids, read) => { const x = of(key), c = x && run.get(x.id); return c && ids.length ? c.send({ t: 'deck', k: 'marke', ids, ...(read ? { read: true } : {}) }) : Promise.resolve(); },
     // Geteilte Einkaufsliste: Angebot, Antwort und Änderungen, nur Text
-    async liste(key, body) { const x = of(key), c = x && run.get(x.id); if (!c) return { error: 'Die Verbindung zu diesem TermDeck besteht nicht mehr.' }; if (!c.state().up) return { wait: true }; try { const raw = Buffer.from(JSON.stringify(body)); await c.send({ t: 'deck', k: 'liste', body: raw.length > BIG ? { file: await c.upload('liste', 'application/json', raw) } : body }); return { ok: true }; } catch (e) { return { error: String(e.message || e) }; } },
+    async liste(key, body) { const x = of(key), c = x && run.get(x.id); if (!c) return { error: 'Die Verbindung zu diesem TARVI besteht nicht mehr.' }; if (!c.state().up) return { wait: true }; try { const raw = Buffer.from(JSON.stringify(body)); await c.send({ t: 'deck', k: 'liste', body: raw.length > BIG ? { file: await c.upload('liste', 'application/json', raw) } : body }); return { ok: true }; } catch (e) { return { error: String(e.message || e) }; } },
     async msg(key, m) {
-      const x = of(key), c = x && run.get(x.id); if (!c) return { error: 'Die Verbindung zu diesem TermDeck besteht nicht mehr.' }; if (!c.state().up) return { wait: true };
+      const x = of(key), c = x && run.get(x.id); if (!c) return { error: 'Die Verbindung zu diesem TARVI besteht nicht mehr.' }; if (!c.state().up) return { wait: true };
       try { const up = []; for (const f of m.files) { const st = fs.statSync(f); if (!st.isFile() || st.size > FILE) return { error: `„${path.basename(f)}“ ist keine Datei oder größer als 90 MB.` }; up.push(await c.upload(path.basename(f), '', await fs.promises.readFile(f))); }
         const raw = Buffer.from(JSON.stringify({ text: m.text, files: up })); await c.send({ t: 'deck', k: 'msg', id: m.id, ...(raw.length > BIG ? { file: await c.upload('nachricht', 'application/json', raw) } : { text: m.text, files: up }) }); return { ok: true };
       } catch (e) { return e.net ? { wait: true } : { error: e.code === 507 ? 'Der Speicher dieser Verbindung ist voll. Trennt und verbindet euch neu.' : String(e.message || e) }; }
     },
     // Große Übergaben und Dateien liegen verschlüsselt auf dem Server, die Nachricht nennt nur, wo
     async send(key, body, files = []) {
-      const x = of(key), c = x && run.get(x.id); if (!c) return { error: 'Die Verbindung zu diesem TermDeck besteht nicht mehr.' };
+      const x = of(key), c = x && run.get(x.id); if (!c) return { error: 'Die Verbindung zu diesem TARVI besteht nicht mehr.' };
       try { const up = []; for (const f of files) { const n = path.basename(f), st = fs.statSync(f); if (!st.isFile()) return { error: `„${n}“ ist keine Datei.` }; if (st.size > FILE) return { error: `„${n}“ ist größer als 90 MB.` }; up.push(await c.upload(n, '', await fs.promises.readFile(f))); }
         if (up.length) body = { ...body, results: body.results.map((r, i) => (i ? r : { ...r, files: up })) }; const raw = Buffer.from(JSON.stringify(body));
         await c.send(raw.length > BIG ? { t: 'deck', k: 'hand', file: await c.upload('uebergabe', 'application/json', raw) } : { t: 'deck', k: 'hand', body }); return { ok: true };
       } catch (e) { return { error: e.net ? 'Gerade keine Verbindung. Es ist nichts verschickt.' : e.code === 507 ? 'Der Speicher dieser Verbindung ist voll. Trennt und verbindet euch neu.' : String(e.message || e) }; }
     },
     view: () => l.map((x) => { const s = run.get(x.id)?.state(), w = x.host && !x.peer && s ? Object.values(s.live).find((p) => p.state === 'wartet') : null; return { id: x.id, host: !!x.host, key: x.key, name: x.name || '', at: x.at, gone: x.gone || '', up: !!s?.up, on: !!(x.peer && s?.live[x.peer]?.on), ask: w ? { mid: w.mid, name: w.name } : null }; }),
-    // Handy ohne eigenen Raum-Server: ein verbundenes TermDeck meldet den Raum an
-    leihen: () => { const x = geber().find((y) => run.get(y.id)?.state().up && run.get(y.id).state().live[y.peer]?.on) || geber()[0]; if (!x) return null; const c = run.get(x.id); return { base: x.room.base, name: x.name, on: !!(c?.state().up && c.state().live[x.peer]?.on), anmelden: async (body) => { if (!c?.state().up || !c.state().live[x.peer]?.on) return { error: `Dafür muss das TermDeck von ${x.name} gerade laufen. Versuch es später noch einmal.` }; const n = uid(), w = new Promise((ok) => { bitten.set(n, ok); setTimeout(() => { if (bitten.delete(n)) ok({ error: `Das TermDeck von ${x.name} hat nicht geantwortet. Es braucht dafür die neueste Fassung.` }); }, 15000).unref?.(); }); try { await c.send({ t: 'deck', k: 'raum', n, body }); } catch (e) { bitten.delete(n); return { error: String(e.message || e) }; } return w; } }; },
+    // Handy ohne eigenen Raum-Server: ein verbundenes TARVI meldet den Raum an
+    leihen: () => { const x = geber().find((y) => run.get(y.id)?.state().up && run.get(y.id).state().live[y.peer]?.on) || geber()[0]; if (!x) return null; const c = run.get(x.id); return { base: x.room.base, name: x.name, on: !!(c?.state().up && c.state().live[x.peer]?.on), anmelden: async (body) => { if (!c?.state().up || !c.state().live[x.peer]?.on) return { error: `Dafür muss das TARVI von ${x.name} gerade laufen. Versuch es später noch einmal.` }; const n = uid(), w = new Promise((ok) => { bitten.set(n, ok); setTimeout(() => { if (bitten.delete(n)) ok({ error: `Das TARVI von ${x.name} hat nicht geantwortet. Es braucht dafür die neueste Fassung.` }); }, 15000).unref?.(); }); try { await c.send({ t: 'deck', k: 'raum', n, body }); } catch (e) { bitten.delete(n); return { error: String(e.message || e) }; } return w; } }; },
     can: () => !!server(), start: () => { for (const x of l) connect(x); }, stop: () => { for (const c of run.values()) c.stop(); } };
 };
 module.exports.parse = parse; module.exports.code = code;

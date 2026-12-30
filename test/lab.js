@@ -1,4 +1,4 @@
-// Prüfstand: startet termdeck unsichtbar mit eigenen Verzeichnissen und bedient es über das DevTools-Protokoll
+// Prüfstand: startet TARVI unsichtbar mit eigenen Verzeichnissen und bedient es über das DevTools-Protokoll
 const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +23,7 @@ async function lab({ dir, scenes, team, meetings, session, w = 2280, h = 1110, r
   const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
   let n = 0; const wait = new Map(), errors = [];
   ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value || a.description).join(' ')); };
-  let gone = ''; ws.onclose = () => { gone = 'Verbindung zum Fenster beendet'; }; p.on('exit', (c, sig) => { gone = `termdeck beendet (${c ?? sig})`; });
+  let gone = ''; ws.onclose = () => { gone = 'Verbindung zum Fenster beendet'; }; p.on('exit', (c, sig) => { gone = `TARVI beendet (${c ?? sig})`; });
   const cdp = (method, params = {}) => new Promise((r, no) => { const id = ++n, t = setTimeout(() => no(new Error(`Keine Antwort auf ${method} ${params.type || (params.expression || '').slice(0, 90)} ${gone}`)), 12000); wait.set(id, (m) => { clearTimeout(t); r(m); }); ws.send(JSON.stringify({ id, method, params })); });
   await cdp('Runtime.enable'); await cdp('Page.enable');
   const ev = async (js) => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description); return r.result?.result?.value; };

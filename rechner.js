@@ -1,4 +1,4 @@
-// termdeck – der Rechner auf Zuruf: Musik und Videos starten, Wiedergabe steuern, Programme und Webseiten öffnen.
+// TARVI – der Rechner auf Zuruf: Musik und Videos starten, Wiedergabe steuern, Programme und Webseiten öffnen.
 // Gesucht wird nur, was gesagt wurde, und ohne Anmeldung: Songs über die iTunes-Suche und ListenBrainz (Spotify-Nummer), Videos über die YouTube-Suche.
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execFile, spawn } = require('child_process');

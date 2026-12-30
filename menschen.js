@@ -1,4 +1,4 @@
-// termdeck – Antwortseite für echte Menschen im Team: Jede Person hat einen eigenen geheimen Link, sieht dort nur ihre Aufträge
+// TARVI – Antwortseite für echte Menschen im Team: Jede Person hat einen eigenen geheimen Link, sieht dort nur ihre Aufträge
 // und trägt Ergebnis, Rückfrage oder Dateien ein. Läuft im eigenen Netz und nur, wenn sie eingeschaltet ist.
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const MAX_TEXT = 20000, MAX_FILE = 25e6, MAX_DIR = 500e6;

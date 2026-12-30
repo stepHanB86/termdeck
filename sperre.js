@@ -1,4 +1,4 @@
-// termdeck – Was die Chronik festhalten darf. Stufen: voll | zeit (nur Zeit, Beteiligte, Art) | aus (gar nicht).
+// TARVI – Was die Chronik festhalten darf. Stufen: voll | zeit (nur Zeit, Beteiligte, Art) | aus (gar nicht).
 // Gesperrt wird nach Bereich, Person, Datei oder Nennung. Die Sperre gilt für den ganzen Vorgang und wandert mit, wenn jemand etwas daraus weitergibt.
 const fs = require('fs'), path = require('path');
 const norm = (s) => ` ${String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;

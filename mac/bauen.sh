@@ -16,6 +16,6 @@ for x in "mac-arm64:AppleSilicon" "mac:Intel"; do
   app="release/${x%%:*}/TermDeck.app"; [ -d "$app" ] || continue
   xattr -cr "$app"; codesign --force --deep -s "${TERMDECK_SIGN:--}" "$app"; codesign --verify --deep "$app"
   t=$(mktemp -d); ditto "$app" "$t/TermDeck.app"; ln -s /Applications "$t/Programme"; d="release/TermDeck-$V-Mac-${x##*:}.dmg"; rm -f "$d"
-  hdiutil create -quiet -volname TermDeck -srcfolder "$t" -ov -format UDZO "$d"; rm -rf "$t"; echo "Fertig: $d"
+  hdiutil create -quiet -volname TARVI -srcfolder "$t" -ov -format UDZO "$d"; rm -rf "$t"; echo "Fertig: $d"
 done
 cp mac/TermDeck-Installieren.command release/

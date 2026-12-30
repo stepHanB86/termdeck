@@ -1,4 +1,4 @@
-// termdeck – WhatsApp-Verläufe auf diesem Rechner: beide Richtungen, Gruppen, Zitate, Reaktionen, Häkchen, Anhänge.
+// TARVI – WhatsApp-Verläufe auf diesem Rechner: beide Richtungen, Gruppen, Zitate, Reaktionen, Häkchen, Anhänge.
 // Liefert dieselben Antworten wie die Chat-Wege des TARVI-Servers, damit die Oberfläche nur eine Form kennt.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const JID = /^[0-9A-Za-z-]{5,60}@(s\.whatsapp\.net|lid|g\.us)$/, PER_CHAT = 2000, FILE_MAX = 16 * 1024 * 1024, KEEP = 30 * 864e5, HOURLY = 200;

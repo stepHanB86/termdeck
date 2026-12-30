@@ -1,4 +1,4 @@
-// termdeck – Büro: Beispieldaten zum Ansehen. Alle Namen, Nummern und Beträge sind erfunden; eigene Dateien, getrennt von den echten Büchern.
+// TARVI – Büro: Beispieldaten zum Ansehen. Alle Namen, Nummern und Beträge sind erfunden; eigene Dateien, getrennt von den echten Büchern.
 'use strict';
 const g = require('./geld.js'), K = require('./konten.js');
 // Kleinstes gültiges PDF für die Beispieldokumente: Zeilen als [Text, Größe, fett?, rechts?]

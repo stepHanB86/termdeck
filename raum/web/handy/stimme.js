@@ -1,4 +1,4 @@
-// TermDeck am Handy – Hören und Sprechen. Auf dem iPhone gehen dabei gern Dinge schief, jede bekannte Stelle ist hier abgefangen:
+// TARVI am Handy – Hören und Sprechen. Auf dem iPhone gehen dabei gern Dinge schief, jede bekannte Stelle ist hier abgefangen:
 // · Ton startet nur aus einer Berührung heraus: Beide Tonwege werden deshalb sofort beim Antippen geöffnet, vor jedem Warten
 // · Ein Anruf, die Sperre oder Siri hält den Ton an („interrupted“): Das bis dahin Gesagte bleibt erhalten und wird verwendet
 // · Ein unterbrochener Tonweg wacht oft nie wieder auf: Er wird deshalb beim nächsten Antippen neu gebaut, nicht geweckt
@@ -22,7 +22,7 @@ const Stimme = (() => {
   }
 
   // ---------- Hören ----------
-  const WHY = { NotAllowedError: 'Das Mikrofon ist für TermDeck gesperrt. Erlaube es in den Einstellungen deines Handys unter „Apps“ bei TermDeck oder Safari.', SecurityError: 'Das Mikrofon ist auf diesem Handy gesperrt.', NotFoundError: 'Dieses Gerät hat kein Mikrofon.', still: 'Das Mikrofon liefert gerade keinen Ton. Tippe noch einmal, ich baue es dann ganz neu auf. Läuft nebenbei ein Anruf, beende ihn zuerst.', NotReadableError: 'Das Mikrofon wird gerade von etwas anderem benutzt, zum Beispiel von einem Telefonat.' };
+  const WHY = { NotAllowedError: 'Das Mikrofon ist für TARVI gesperrt. Erlaube es in den Einstellungen deines Handys unter „Apps“ bei TARVI oder Safari.', SecurityError: 'Das Mikrofon ist auf diesem Handy gesperrt.', NotFoundError: 'Dieses Gerät hat kein Mikrofon.', still: 'Das Mikrofon liefert gerade keinen Ton. Tippe noch einmal, ich baue es dann ganz neu auf. Läuft nebenbei ein Anruf, beende ihn zuerst.', NotReadableError: 'Das Mikrofon wird gerade von etwas anderem benutzt, zum Beispiel von einem Telefonat.' };
   const fail = (e) => Object.assign(new Error(WHY[e?.name] || 'Das Mikrofon ließ sich nicht öffnen. Tippe noch einmal.'), { name: e?.name, blocked: e?.name === 'NotAllowedError', still: e?.name === 'still' });
   let good = 0, known = false; // Stufe, die zuletzt funktioniert hat; ob das Mikrofon schon einmal erlaubt war
   // onPart(n, bytes): alle halbe Sekunde ein Stück, 16 kHz, 16 Bit. Ergebnis: { n, parts, heard, secs, cut }

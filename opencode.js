@@ -1,4 +1,4 @@
-// termdeck – Anschluss an OpenCode 2: Universalanschluss für lokale Modelle und viele weitere Anbieter.
+// TARVI – Anschluss an OpenCode 2: Universalanschluss für lokale Modelle und viele weitere Anbieter.
 // Der Hintergrunddienst von OpenCode führt die Sitzungen; gelesen und beauftragt wird über seine Schnittstelle, nicht über den Bildschirm.
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execFile } = require('child_process');
@@ -26,7 +26,7 @@ module.exports = function opencode({ which }) {
   const bin = () => which('opencode');
   const service = () => { try { const s = JSON.parse(fs.readFileSync(STATE, 'utf8')); return /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(s.url) && require('./proz.js').alive(s.pid) ? s : null; } catch { return null; } };
   const run = (args, ms = 20000) => new Promise((resolve) => { const b = bin(); if (!b) return resolve(null); const p = execFile(b, args, { timeout: ms, maxBuffer: 4e6, cwd: HOME }, (e, out) => resolve(e ? null : String(out))); p.stdin?.end(); });
-  // Nur den Dienst beenden, den termdeck selbst gestartet hat
+  // Nur den Dienst beenden, den TARVI selbst gestartet hat
   let mine = 0;
   const own = async (f) => { const had = !!service(), r = await f(); if (!had) { const s = service(); if (s) mine = s.pid; } return r; };
   async function down() { const s = service(); if (!mine || s?.pid !== mine) return; mine = 0; try { if (Object.keys((await req('GET', '/api/session/active')).data || {}).length) { mine = s.pid; return; } } catch {} await run(['service', 'stop'], 8000); }

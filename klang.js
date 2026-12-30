@@ -1,4 +1,4 @@
-// termdeck – Klangfarbe für künstliche Stimmen. Die Sprache bleibt klar, es kommt nur ein Hauch Technik oder Raum dazu.
+// TARVI – Klangfarbe für künstliche Stimmen. Die Sprache bleibt klar, es kommt nur ein Hauch Technik oder Raum dazu.
 // echo: [ms, Rückkopplung, Anteil], schweben: [ms, Tiefe ms, Hz, Anteil], ring: [Hz, Anteil], aus: Nachklang in ms
 const ART = { // nur Klangfarbe, kein hörbarer Raum: alle Verzögerungen unter 25 ms, kaum Rückkopplung
   glas: { echo: [[7.3, 0.08, 0.16]], schweben: [6, 0.6, 0.35, 0.14], aus: 40 },

@@ -1,4 +1,4 @@
-/* termdeck – eigene Formen je Design: Ecken, Kante und Trennlinie von Karten, Köpfen und Hauptknöpfen. Aufbau, Abstände, Schrift und Tippflächen bleiben überall gleich.
+/* TARVI – eigene Formen je Design: Ecken, Kante und Trennlinie von Karten, Köpfen und Hauptknöpfen. Aufbau, Abstände, Schrift und Tippflächen bleiben überall gleich.
    Wird von themen.js nach den umgefärbten Stilvorlagen angehängt, Graphit braucht nichts davon. Farben stehen hier endgültig */
 #team#team { --e: 13px; } #team#team :is(.card, .need, .d-head, .d-empty, .d-new) { border-radius: var(--e); }
 

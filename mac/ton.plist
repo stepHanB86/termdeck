@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>io.github.termdeck.ton</string>
-<key>CFBundleName</key><string>TermDeck</string>
-<key>NSMicrophoneUsageDescription</key><string>TermDeck hört zu, wenn du sprichst oder ein Meeting aufnimmst.</string>
-<key>NSAudioCaptureUsageDescription</key><string>TermDeck schreibt im Meeting mit, was die anderen sagen, und stellt Videos leiser, solange ein Agent spricht. Beim Leiserstellen wird nichts gespeichert.</string>
+<key>CFBundleName</key><string>TARVI</string>
+<key>NSMicrophoneUsageDescription</key><string>TARVI hört zu, wenn du sprichst oder ein Meeting aufnimmst.</string>
+<key>NSAudioCaptureUsageDescription</key><string>TARVI schreibt im Meeting mit, was die anderen sagen, und stellt Videos leiser, solange ein Agent spricht. Beim Leiserstellen wird nichts gespeichert.</string>
 </dict></plist>

@@ -1,4 +1,4 @@
-// termdeck – Einführung beim ersten Start: eine Bühne, auf der Kugel, Team und Ball die App vorführen. Auftrag geben, weiterreichen und erlauben probiert man gleich selbst.
+// TARVI – Einführung beim ersten Start: eine Bühne, auf der Kugel, Team und Ball die App vorführen. Auftrag geben, weiterreichen und erlauben probiert man gleich selbst.
 // Steht vor team.js, damit die Tasten hier zuerst ankommen
 const Tour = (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), calm = matchMedia('(prefers-reduced-motion: reduce)'), wait = (ms) => new Promise((r) => setTimeout(r, calm.matches ? Math.min(ms, 120) : ms));
@@ -9,11 +9,11 @@ const Tour = (() => {
     { say: 'Was ist heute an E‑Mails wichtig?', who: 2, done: 'Drei Mails brauchen dich. Die Antworten sind vorbereitet.' },
   ];
   const STEPS = [
-    { id: 'hallo', t: 'Willkommen. Das ist dein Team.', p: 'TermDeck bringt dir KI-Kräfte, die wirklich arbeiten: an Webseiten, Videos, E‑Mails und Programmen. In der Mitte sitzt die Zentrale. Mit ihr sprichst du, sie verteilt die Arbeit.' },
+    { id: 'hallo', t: 'Willkommen. Das ist dein Team.', p: 'TARVI bringt dir KI-Kräfte, die wirklich arbeiten: an Webseiten, Videos, E‑Mails und Programmen. In der Mitte sitzt die Zentrale. Mit ihr sprichst du, sie verteilt die Arbeit.' },
     { id: 'auftrag', t: 'Sag einfach, was du brauchst.', p: 'Drück die Leertaste und sprich, oder schreib. Die Zentrale findet die passende Kraft. Probier es aus:' },
     { id: 'weiter', t: 'Einer fängt an, der Nächste macht weiter.', p: 'Zieh eine Karte auf eine andere, und das Ergebnis wandert mit. Zieh jetzt {0} auf {1}.' },
-    { id: 'ja', t: 'Ohne dein Ja geht nichts hinaus.', p: 'Aufgaben laufen auch nach Uhrzeit, solange TermDeck offen ist. Will eine Kraft etwas senden oder braucht sie dich, steht das oben rechts. Entscheide selbst:' },
-    { id: 'netz', t: 'Hol echte Kollegen dazu.', p: 'Hat jemand auch TermDeck, verbindet ihr euch mit einem Code. Ihr gebt euch Aufträge und Ergebnisse direkt weiter, verschlüsselt. Du findest das unter „Verbinden“.' },
+    { id: 'ja', t: 'Ohne dein Ja geht nichts hinaus.', p: 'Aufgaben laufen auch nach Uhrzeit, solange TARVI offen ist. Will eine Kraft etwas senden oder braucht sie dich, steht das oben rechts. Entscheide selbst:' },
+    { id: 'netz', t: 'Hol echte Kollegen dazu.', p: 'Hat jemand auch TARVI, verbindet ihr euch mit einem Code. Ihr gebt euch Aufträge und Ergebnisse direkt weiter, verschlüsselt. Du findest das unter „Verbinden“.' },
     { id: 'bereit', t: 'Noch ein kurzer Blick, dann geht es los.', p: 'Das hier ist auf deinem Rechner eingerichtet. Alles davon kannst du auch später unter „Anschlüsse“ erledigen.' },
   ];
   // Plätze auf der Bühne in Hundertsteln, dazu die Größe der Kugel
@@ -51,9 +51,9 @@ const Tour = (() => {
       const r = ++run, x = TASKS[i]; P.forEach((_, k) => mark(k, '', crew[k]?.title || '')); el.querySelectorAll('.tr-ask button').forEach((b, k) => b.classList.toggle('on', k === i)); note(''); pulse(orb); await fly('orb', x.who); if (!live(r)) return; mark(x.who, 'work', 'arbeitet'); await wait(1900); if (!live(r)) return; mark(x.who, 'done', 'fertig'); await fly(x.who, 'orb'); if (!live(r)) return; pulse(orb); note(`${crew[x.who].name}: ${x.done}`);
     }
     async function hand() {
-      const r = ++run; el.classList.add('given'); mark(0, 'done', 'fertig'); await fly(0, 1); if (!live(r)) return; mark(1, 'work', `arbeitet mit dem Ergebnis von ${crew[0].name}`); note('So einfach. In TermDeck geht das mit jeder Karte.'); await wait(2200); if (live(r)) mark(1, 'done', 'fertig');
+      const r = ++run; el.classList.add('given'); mark(0, 'done', 'fertig'); await fly(0, 1); if (!live(r)) return; mark(1, 'work', `arbeitet mit dem Ergebnis von ${crew[0].name}`); note('So einfach. In TARVI geht das mit jeder Karte.'); await wait(2200); if (live(r)) mark(1, 'done', 'fertig');
     }
-    async function answer(yes) { const r = ++run, c = $('.tr-card'); c.dataset.s = yes ? 'ja' : 'nein'; c.querySelector('.tr-yn').hidden = true; c.querySelector('em').textContent = yes ? 'Erlaubt. Die Antwort ist unterwegs.' : 'Abgelehnt. Es bleibt beim Entwurf.'; note('Genau so fragt dich TermDeck, bevor etwas dein Haus verlässt.'); if (yes) { await fly('orb', 2); if (live(r)) mark(2, 'done', 'gesendet'); } else mark(2, '', 'wartet auf dich'); }
+    async function answer(yes) { const r = ++run, c = $('.tr-card'); c.dataset.s = yes ? 'ja' : 'nein'; c.querySelector('.tr-yn').hidden = true; c.querySelector('em').textContent = yes ? 'Erlaubt. Die Antwort ist unterwegs.' : 'Abgelehnt. Es bleibt beim Entwurf.'; note('Genau so fragt dich TARVI, bevor etwas dein Haus verlässt.'); if (yes) { await fly('orb', 2); if (live(r)) mark(2, 'done', 'gesendet'); } else mark(2, '', 'wartet auf dich'); }
     async function net() { const r = ++run; await wait(900); while (live(r) && id() === 'netz') { await fly('orb', 'lea', 1300); if (!live(r)) return; await wait(900); if (!live(r)) return; await fly('lea', 'orb', 1300); if (calm.matches) return; await wait(1500); } }
     async function check() { const l = await o.status(); if (gone || id() !== 'bereit') return; const box = $('.tr-check'); if (!box) return; const h = l.map((x) => `<li class="${x.ok ? 'ok' : ''}"><i>${x.ok ? ICON.ok : ''}</i><div><b>${esc(x.name)}</b><em>${esc(x.text)}</em></div>${(x.act || []).map(([k, t, c]) => `<button type="button" data-do="${esc(k)}"${c ? ' class="soft"' : ''}>${k === 'hear' ? ICON.play : ''}${esc(t)}</button>`).join('')}</li>`).join(''); if (box._h !== h) { const f = document.activeElement?.dataset?.do; box._h = h; box.innerHTML = h; box.querySelector(`[data-do="${f}"]`)?.focus(); } }
     function show(to, first) {

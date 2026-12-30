@@ -1,4 +1,4 @@
-// termdeck – Aufgaben planen: Fälligkeit aus Worten lesen, Absprachen unter Kräften, Zuständige über einen Sitzungswechsel hinweg behalten
+// TARVI – Aufgaben planen: Fälligkeit aus Worten lesen, Absprachen unter Kräften, Zuständige über einen Sitzungswechsel hinweg behalten
 const TAGE = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'], MON = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
 const p2 = (n) => String(n).padStart(2, '0'), iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, mk = (y, m, d) => { const x = new Date(y, m, d, 12); return x.getFullYear() === y && x.getMonth() === m && x.getDate() === d ? x : null; };
 const echt = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m && mk(+m[1], m[2] - 1, +m[3]) ? s : ''; };

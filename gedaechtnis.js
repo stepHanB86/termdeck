@@ -1,4 +1,4 @@
-// termdeck – Gedächtnis der Firma: verbindet Nachrichtenbuch, Chronik (chronik.js), Teamwissen (notizen.js) und Sperren (sperre.js).
+// TARVI – Gedächtnis der Firma: verbindet Nachrichtenbuch, Chronik (chronik.js), Teamwissen (notizen.js) und Sperren (sperre.js).
 // Alles, was im Team geschieht, läuft hier durch. Eingetragen wird automatisch, niemand muss daran denken.
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const HOUR = 36e5, { SONST } = require('./chronik.js');
