@@ -991,7 +991,7 @@ function renderMeetBtn() {
     meetBtn.innerHTML = `${ico('hour')}<span class="lbl">${s.stopping ? 'Erkenne Rest …' : 'Protokoll …'}</span>`;
     meetBtn.title = 'Das Protokoll wird erstellt – Klick zeigt die Meetings';
   } else {
-    meetBtn.innerHTML = `${ico('rec')}<span class="lbl">Meeting</span>`;
+    meetBtn.innerHTML = `${ico('rec')}<span class="lbl">Aufnehmen</span>`;
     meetBtn.title = 'Meeting aufnehmen und protokollieren';
   }
 }

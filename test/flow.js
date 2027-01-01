@@ -1634,6 +1634,7 @@ assert.match((await got(L, (m) => m.sid === ID(0) && /Gespräch/.test(m.text)))[
   handytun: () => require('./handybuero.js')({ lab, mk, ID, teil: 'tun' }),
   handyscan: () => require('./handybuero.js')({ lab, mk, ID, teil: 'scan' }),
   handysocial: () => require('./handybuero.js')({ lab, mk, ID, teil: 'social' }),
+  meetingfarben: () => require('./meetingfarben.js')({ lab, mk }),
   handyton: () => require('./handyton.js')(),
   handy: () => require('./handy.js')({ lab, mk, ID, got }),
   handystimme: () => require('./handy.js')({ lab, mk, ID, got, stimme: true }),

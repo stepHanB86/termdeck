@@ -54,6 +54,12 @@ const FORMEN = () => fs.readFileSync(path.join(__dirname, 'app', 'formen.css'), 
 function css(id) {
   const t = get(id); if (!t.ton) return []; if (!done.has(id)) done.set(id, [...['style', 'team', 'ui', 'start', 'phone', 'social', 'social-bild', 'chronik', 'aufgaben', 'buero', 'buero-app'].map((f) => fs.readFileSync(path.join(__dirname, ...(/^(phone|social|buero$)/.test(f) ? ['raum', 'web'] : ['app']), f + '.css'), 'utf8').replace(/#(?:[0-9a-f]{8}|[0-9a-f]{6})\b/gi, (m) => tint(t, m))), extra(t), FORMEN()]); return done.get(id);
 }
+// Der Bereich „Meeting“ ist eine eigene Seite: dieselben Farben, und hell oder dunkel wie im übrigen Fenster statt nach dem System
+function raum(id, hell, src) {
+  const t = get(id), g = (i) => ld([t.grund[0][i], t.grund[1][i]]), k = 'room ' + t.id; if (!done.has(k)) done.set(k, src.replace(/#(?:[0-9a-f]{8}|[0-9a-f]{6})\b/gi, (m) => tint(t, m)));
+  return `${done.get(k)}\n:root { color-scheme: ${hell ? 'light' : 'dark'}; --bg: ${g(2)}; --panel: ${ld(t.karte)}; --dim: ${ld(t.dim)}; }\n${t.ton && !t.flach ? `body:not(.in-meet) { background: ${GRAIN}, radial-gradient(1150px 700px at 50% 60px, ${g(0)} 0, ${g(1)} 46%, ${g(2)} 100%) ${g(2)}; }\n` : ''}`;
+}
+const grundton = (id, hell) => get(id).grund[hell ? 0 : 1][2];
 const list = () => LIST.map(({ id, form, name, note, grund, karte, dim, metall, streif, kugel }) => ({ id, form, name, note, grund, karte, dim, metall, streif, kugel }));
 
 // ---------- Handy ----------
@@ -63,5 +69,5 @@ const phone = () => ({
   'themen.css': `/* Aus themen.js erzeugt, nicht von Hand ändern */\n${LIST.map((t) => `${t.ton ? '' : ':root, '}[data-thema=${t.id}] { ${Object.entries(phoneVars(t)).map(([k, p]) => `--${k}: ${ld(p)};`).join(' ')} }`).join('\n')}\n`,
   'themen.js': `// Aus themen.js erzeugt, nicht von Hand ändern\nwindow.THEMEN = ${JSON.stringify(LIST.map((t) => ({ id: t.id, form: t.form, name: t.name, note: t.note, oben: phoneVars(t).oben, metall: t.metall, streif: t.streif })))};\n`,
 });
-module.exports = { list, css, tint, phone, phoneVars, LIST };
+module.exports = { list, css, raum, grundton, tint, phone, phoneVars, LIST };
 if (require.main === module) for (const [f, t] of Object.entries(phone())) fs.writeFileSync(path.join(__dirname, 'raum', 'web', 'handy', f), t);

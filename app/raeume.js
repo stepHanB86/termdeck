@@ -10,8 +10,11 @@
     for (const k of ['root', 'team']) document.getElementById(k).inert = on || (k === 'root' && team); if (on) { document.activeElement?.blur?.(); if (typeof setFocus === 'function') setFocus(null); }
     await deck.raum('show', { on, y: top() }); if (go) await deck.raum('go', go); return { ok: true };
   }
+  // Derselbe Anstrich wie im übrigen Fenster, auch beim Umschalten
+  const look = () => deck.raum('look', { id: window.thema.now.id, light: document.body.classList.contains('light') }).catch(() => {});
+  new MutationObserver(look).observe(document.body, { attributes: true, attributeFilter: ['class'] }); new MutationObserver(look).observe(document.documentElement, { attributes: true, attributeFilter: ['data-thema'] }); look();
   function draw() {
-    const n = S.rooms.reduce((a, r) => a + r.unread + r.wait, 0), run = S.rooms.some((r) => r.meet); badge.hidden = !n && !S.live.on && !run; badge.textContent = S.live.on || run ? '' : n > 99 ? '99+' : n; badge.classList.toggle('live', S.live.on || run); btn.title = S.live.on ? `Du bist im Meeting „${S.live.title}“` : run ? 'Ein Meeting läuft' : 'Räume: mit Kollegen und Kunden arbeiten';
+    const n = S.rooms.reduce((a, r) => a + r.unread + r.wait, 0), run = S.rooms.some((r) => r.meet); badge.hidden = !n && !S.live.on && !run; badge.textContent = S.live.on || run ? '' : n > 99 ? '99+' : n; badge.classList.toggle('live', S.live.on || run); btn.title = S.live.on ? `Du bist im Meeting „${S.live.title}“` : run ? 'Ein Meeting läuft' : 'Meeting: mit Kollegen und Kunden sprechen und arbeiten';
   }
   // Hört das Meeting die Agenten, gelten dieselben Regeln wie bei Meetings in anderen Programmen: nichts Privates vorlesen
   const waited = new Set();

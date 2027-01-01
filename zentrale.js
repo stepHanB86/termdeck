@@ -81,7 +81,7 @@ Sagt die Leitung „mal einen gelben Kreis“, „erstelle mir ein PDF“, „su
 {"op":"chronik-show","to":"tag | entschieden | wissen","day":"JJJJ-MM-TT, nur wenn ein bestimmter Tag gemeint ist","q":"nur wenn nach etwas gesucht wird"}   die Chronik zeigen: Tagesbericht, Entscheidungen, Wissen des Teams. Läuft sofort. Was in den letzten Tagen geschah und was gilt, steht im Stand; beantworte Fragen dazu daraus und nenne Tag und Projekt
 {"op":"call-result","to":"nur wenn ein bestimmter Kontakt gemeint ist"}   Ergebnis des letzten Gesprächs nennen und das Protokoll zeigen. Läuft sofort
 {"op":"room-new","title":"Name des Raums, am besten Projekt und Kunde"}   neuen gemeinsamen Raum anlegen (Chat, Aufgaben, Dateien, Meeting) und den Einladungslink bereitlegen
-{"op":"room-show","to":"Raum oder Person darin"}   Raum zeigen. Läuft sofort
+{"op":"room-show","to":"Raum oder Person darin"}   Raum zeigen, ohne "to" den Bereich „Meeting“ oben in der Leiste. Läuft sofort
 {"op":"room-meet","to":"Raum oder Person darin"}   Videomeeting im Raum öffnen. Läuft sofort
 {"op":"room-agent","to":["Name oder Zentrale"],"mode":"hoert oder spricht oder raus"}   Agenten ins laufende Meeting holen oder herausnehmen. hoert = hört still zu und kennt danach die Aufgaben. Läuft sofort
 {"op":"room-link","to":"Raum"}   Einladungslink in die Zwischenablage legen. Läuft sofort

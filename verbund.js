@@ -52,7 +52,7 @@ module.exports = function verbund({ dir, box, S, uid, clip, safeText, take, onBo
   }
   const ops = {
     'link-new': async ({ dept, key, me }) => {
-      const s = server(); if (!s) return { error: 'Einladen kann, wer einen Raum-Server eingetragen hat (unter „Räume“). Lass dir sonst einen Code von der anderen Seite geben.' };
+      const s = server(); if (!s) return { error: 'Einladen kann, wer einen Raum-Server eingetragen hat (unter „Meeting“). Lass dir sonst einen Code von der anderen Seite geben.' };
       let room; try { room = await R.create(s.base, s.key, { title: 'TARVI-Verbindung', lobby: true }); } catch (e) { return { error: e.message }; }
       const x = { id: uid(), host: true, room, me, dept, want: key || null, key: null, seq: 0, at: Date.now() }; l.push(x); save(); connect(x); push(); return { ok: true, id: x.id, code: code(room) };
     },

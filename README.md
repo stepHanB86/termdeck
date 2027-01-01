@@ -431,7 +431,7 @@ On the next start, the tiles come back as they were, and each Claude session con
 - Nothing is sent anywhere: recognition stays local, just like normal voice input.
 
 ### Rooms: permanent places for meetings and shared work
-- **Räume** in the top bar shows all rooms as cards. A room is permanent: chat, tasks, files, meetings and minutes stay there.
+- **Meeting** in the top bar shows all rooms as cards. A room is permanent: chat, tasks, files, meetings and minutes stay there.
 - **Einladen → Dauerhaft** creates a personal link for one person. They open it once; afterwards the start page of your room
   server lists the room in that browser. Access lasts until you end it under **Personen**. **Einmalig** is one link for
   everybody: you admit each guest, and access ends after twelve hours.
@@ -449,7 +449,7 @@ On the next start, the tiles come back as they were, and each Claude session con
 - Everything is end-to-end encrypted. You run the server yourself, see `raum/server/LIESMICH.md`.
 
 ### Meeting minutes
-- Click **⏺ Meeting** in the top bar, confirm that everyone agrees to the recording, and TARVI records the
+- Click **⏺ Aufnehmen** in the top bar, confirm that everyone agrees to the recording, and TARVI records the
   meeting. It records two tracks separately: your microphone (“Ich”) and whatever plays on your headset or speakers
   (“Gegenüber”, the other people in the online meeting). So it knows who said what without speaker detection.
 - TARVI cuts the audio at speech pauses and transcribes it live and locally with the voice input model.
@@ -490,7 +490,7 @@ On the next start, the tiles come back as they were, and each Claude session con
   named `YYYY-MM-DD Meeting-Protokoll` (email attachments too). TARVI
   checks that a folder exists and is writable, and never overwrites a file: a second copy gets “(2)” in its name.
 - **File formats:** checkboxes choose PDF, Markdown and/or text, separately for email attachments and for folders.
-- **Meeting profiles:** fill in the **⏺ Meeting** dialog and click **Als Profil speichern** to keep title, participants,
+- **Meeting profiles:** fill in the **⏺ Aufnehmen** dialog and click **Als Profil speichern** to keep title, participants,
   recipients, folders and formats. The title is also the profile's name. Pick a profile to fill everything in; to
   change it, edit any field and click **Speichern** (the **OK** button turns into it and back once saved; **OK** closes). Closing with ✕ discards changes (the dialog marks unsaved ones).
   Starting a recording uses the fields as they are, without changing the profile.
@@ -613,7 +613,7 @@ This installs a `.desktop` entry and the icon into `~/.local/share`, so TARVI sh
 | Attach an image or file | drag it onto a tile |
 | Voice input start / stop · cancel | `Ctrl+Shift+Space` or 🎙 · `Esc` |
 | Meeting mode on/off (also records the other person) | 🎧 in the top bar |
-| Record a meeting · pause · manage minutes | ⏺ Meeting · ⏸ Pause · ☰ Protokolle in the top bar |
+| Record a meeting · pause · manage minutes | ⏺ Aufnehmen · ⏸ Pause · ☰ Protokolle in the top bar |
 | Font size bigger / smaller / reset | `Ctrl++` / `Ctrl+-` / `Ctrl+0` |
 | Switch between tiles and team view | `Ctrl+Shift+E` |
 | Fullscreen on/off (remembered for the next start) | `F11` |
