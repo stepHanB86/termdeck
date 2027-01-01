@@ -6,7 +6,7 @@
 //  – Zugänge liegen verschlüsselt über den Schlüsselbund des Systems und gehen nie an die Oberfläche oder ans Team.
 //  – Veröffentlicht wird höchstens einmal: Ist nach einer Störung unklar, ob etwas online ging, fragt TARVI nach, statt es zu wiederholen.
 'use strict';
-const fs = require('fs'), path = require('path'), crypto = require('crypto'), { clip, ApiError } = require('./social/netz.js'), P = require('./social/prognose.js');
+const fs = require('fs'), path = require('./pfad.js'), crypto = require('crypto'), { clip, ApiError } = require('./social/netz.js'), P = require('./social/prognose.js');
 const SCHEME = { scheme: 'sozial', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } };
 const DAY = 864e5, KINDS = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook' }, VID = /\.(mp4|mov|m4v)$/i, PIC = /\.(jpe?g|png)$/i, uid = () => crypto.randomBytes(8).toString('hex');
 const TYPE = { '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };

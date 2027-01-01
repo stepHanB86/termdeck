@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Nachbau von Codex für die Tests: Eingabefeld mit „›“, Rückfrage nur auf dem Bildschirm, Protokoll erst ab dem ersten Auftrag."""
 import datetime, json, os, select, sys, termios, time, tty, uuid
+if sys.argv[1:3] == ['login', 'status']: sys.exit('Not logged in' if not os.path.exists(os.environ.get('TERMDECK_CODEX_DIR', '') + '/auth.json') else 0)
 if os.environ.get('TEST_REAL_CODEX'): os.execv(os.environ['TEST_REAL_CODEX'], ['codex', *sys.argv[1:]])
 D = os.environ['TERMDECK_CODEX_DIR']; args = sys.argv[1:]; cwd = os.getcwd()
 open(os.path.join(os.environ['TERMDECK_CLAUDE_DIR'], 'codex-start.log'), 'a').write(json.dumps(args) + '\n')

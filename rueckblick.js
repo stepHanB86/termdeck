@@ -1,6 +1,6 @@
 // TARVI – Rückblick: liest einmal die vorhandenen Sitzungsverläufe von Claude Code und gibt Aufträge und Ergebnisse als Zeilen aus.
 // Claude Code löscht Verläufe nach 30 Tagen; was hier herauskommt, bleibt in der Chronik. Eigener Prozess, damit TARVI flüssig bleibt. Nur lesen.
-const fs = require('fs'), path = require('path'), rl = require('readline');
+const fs = require('fs'), path = require('./pfad.js'), rl = require('readline');
 const { cleanPrompt } = require('./transcript.js'), { parse } = require('./merk.js');
 const SKIP = /^-tmp-|-termdeck-(team|meetings)|-termdeck--?probe/;
 async function one(file, key, from, out) {

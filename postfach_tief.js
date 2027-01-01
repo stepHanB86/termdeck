@@ -1,7 +1,7 @@
 // TARVI – E-Mails vorab auf diesem Rechner aufbereiten: Die Kräfte bekommen nur geschwärzten Text, Anhänge nur als erkannten und geschwärzten Text.
 // Das Original holt sich auf Wunsch die Leitung selbst (Büro, „Aus E-Mail“) oder es bleibt im Postfach.
 'use strict';
-const path = require('path'), { schleier } = require('./schwaerzen.js');
+const path = require('./pfad.js'), { schleier } = require('./schwaerzen.js');
 module.exports = ({ schleier: s = schleier({ max: 30000 }), lesen = async () => '' } = {}) => {
   s ||= schleier({ max: 30000 });
   // Absender bleiben als Name erkennbar, sonst kann niemand sagen, wer geschrieben hat; ihre Adresse nicht

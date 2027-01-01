@@ -1,10 +1,10 @@
 // TARVI – liest Sitzungsprotokolle (Claude Code, Codex) fortlaufend und macht daraus verständliche Aktivität
 const { peer } = require('./mandat.js'), { parse: merk } = require('./merk.js');
 const fs = require('fs');
-const path = require('path');
+const path = require('./pfad.js');
 const os = require('os');
 
-const HOME = os.homedir();
+const HOME = path.home();
 const clip = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 const base = (p) => path.basename(String(p || '')) || String(p || '');
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return clip(u, 40); } };
@@ -130,7 +130,7 @@ class Tail {
     if (d.type !== 'user' && d.type !== 'assistant') return;
     const t = Date.parse(d.timestamp) || Date.now();
     this.lastAt = Math.max(this.lastAt, t);
-    if (d.cwd) this.cwd = d.cwd;
+    if (d.cwd) this.cwd = path.slash(d.cwd);
     const c = d.message?.content;
     if (d.type === 'user') {
       if (Array.isArray(c)) for (const x of c) if (x.type === 'tool_result') {
@@ -167,7 +167,7 @@ class Tail {
         this.thinking = false;
         const [icon, text] = describeTool(x.name, x.input);
         const e = { t, k: 'tool', icon, text, tool: x.name, diff: diffText(x.input || {}) };
-        if (this.files.length < 3000) { if (x.input?.file_path) this.files.push({ t, f: String(x.input.file_path), ...(x.name === 'Read' ? { r: 1 } : {}) }); else if (x.name === 'Bash') this.files.push({ t, c: String(x.input?.command || '').slice(0, 1500), w: d.cwd || this.cwd || '' }); } // für die Chronik: welche Stellen, welcher Bereich
+        if (this.files.length < 3000) { if (x.input?.file_path) this.files.push({ t, f: path.slash(x.input.file_path), ...(x.name === 'Read' ? { r: 1 } : {}) }); else if (x.name === 'Bash') this.files.push({ t, c: String(x.input?.command || '').slice(0, 1500), w: d.cwd || this.cwd || '' }); } // für die Chronik: welche Stellen, welcher Bereich
         if (x.name === 'Bash') e.detail = String(x.input?.command || '').slice(0, 1500);
         else if (x.name === 'AskUserQuestion') e.questions = (x.input?.questions || []).slice(0, 4).map((q) => ({ q: q.question, options: (q.options || []).map((o) => ({ label: o.label, d: o.description })), multi: !!q.multiSelect }));
         else if (x.input?.file_path) e.detail = String(x.input.file_path).replace(HOME, '~');
@@ -189,8 +189,8 @@ class Tail {
     if (!/"(item_completed|task_started|task_complete|turn_aborted|session_meta|turn_context|token_count|custom_tool_call|custom_tool_call_output|function_call|function_call_output)"/.test(line.slice(0, 400))) return;
     const d = JSON.parse(line), pl = d.payload || {}, it = pl.item || {}, t = Date.parse(d.timestamp) || Date.now();
     this.lastAt = Math.max(this.lastAt, t);
-    if (d.type === 'session_meta') { this.cwd = pl.cwd || this.cwd; return; }
-    if (d.type === 'turn_context') { this.model = pl.model || this.model; this.cwd = pl.cwd || this.cwd; return; }
+    if (d.type === 'session_meta') { this.cwd = path.slash(pl.cwd || '') || this.cwd; return; }
+    if (d.type === 'turn_context') { this.model = pl.model || this.model; this.cwd = path.slash(pl.cwd || '') || this.cwd; return; }
     if (pl.type === 'token_count') { this.ctx = pl.info?.last_token_usage?.input_tokens || this.ctx; return; }
     if (pl.type === 'task_started') { this.interrupted = false; this.thinking = true; return; }
     if (pl.type === 'turn_aborted') { this.interrupted = true; this.open.clear(); this.push({ t, k: 'stop', icon: 'stop', text: 'Angehalten' }); return; }

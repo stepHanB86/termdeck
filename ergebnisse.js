@@ -1,21 +1,21 @@
 // TARVI – was ein Agent abgeliefert hat: Dateien und Webseiten aus seinen Antworten, zum Ansehen mit einem Klick.
 // Webseiten gelten für die letzte Antwort, Dateien bleiben je Kraft gemerkt (keep), auch nach weiteren Antworten und nach einem Neustart.
 // Geöffnet und als Vorschau gelesen wird nur, was hier gefunden wurde, und nur ungefährliche Arten (keine Programme, keine Skripte).
-const fs = require('fs'), path = require('path'), os = require('os'), { execFile } = require('child_process');
+const fs = require('fs'), path = require('./pfad.js'), os = require('os'), { execFile } = require('child_process');
 const IMG = /\.(png|jpe?g|webp|gif)$/i, VID = /\.(mp4|webm|mov|mkv)$/i, EXT = 'pdf|png|jpe?g|webp|gif|svg|mp4|webm|mov|mkv|mp3|wav|ogg|flac|docx|xlsx|pptx|odt|ods|odp|csv|html?|md|txt';
 const SECRET = /(^|\/)(\.env|\.ssh|\.gnupg|\.aws|\.netrc)|passw|secret|credential|zugangsdaten/i;
 const isFile = (f) => { try { return fs.statSync(f).isFile(); } catch { return false; } };
 const kindOf = (f) => (IMG.test(f) ? 'bild' : VID.test(f) ? 'video' : /\.pdf$/i.test(f) ? 'pdf' : /\.(mp3|wav|ogg|flac)$/i.test(f) ? 'ton' : 'datei');
 const safe = (f) => typeof f === 'string' && path.isAbsolute(f) && new RegExp(`\\.(?:${EXT})$`, 'i').test(f) && !SECRET.test(f);
 function find(text, cwd, max = 3) {
-  const t = String(text || ''), out = [], add = (x) => { if (out.length < max + 1 && !out.some((y) => y.id === x.id)) out.push(x); };
+  const t = path.win ? String(text || '').replace(/(?:\b[a-z]:|~|\.{1,2})\\[^\s"'`„“”()<>|*?]+/gi, (m) => path.slash(m)) : String(text || ''), out = [], add = (x) => { if (out.length < max + 1 && !out.some((y) => y.id === x.id)) out.push(x); };
   const file = (raw) => {
-    let f = raw.trim().replace(/^file:\/\//, ''); try { if (/%[0-9a-f]{2}/i.test(f)) f = decodeURIComponent(f); } catch {} if (f.startsWith('~/')) f = os.homedir() + f.slice(1);
+    let f = path.slash(raw.trim().replace(path.win ? /^file:\/\/\/?/ : /^file:\/\//, '')); try { if (/%[0-9a-f]{2}/i.test(f)) f = decodeURIComponent(f); } catch {} if (f.startsWith('~/')) f = path.home() + f.slice(1);
     const tries = path.isAbsolute(f) ? [f] : cwd ? [path.join(cwd, f), ...(!f.includes('/') ? (() => { try { return fs.readdirSync(cwd, { withFileTypes: true }).filter((d) => d.isDirectory() && !/^(\.|node_modules$)/.test(d.name)).slice(0, 60).map((d) => path.join(cwd, d.name, f)); } catch { return []; } })() : [])] : [];
     const hit = tries.find(isFile); if (hit && !SECRET.test(hit)) add({ id: hit, kind: kindOf(hit), name: path.basename(hit), path: hit });
   };
   for (const m of t.matchAll(new RegExp(`[„“"'\`(]([^„“”"'\`()\\n]{1,200}\\.(?:${EXT}))[“”"'\`)]`, 'gi'))) file(m[1]);
-  for (const m of t.matchAll(new RegExp(`(?<![\\p{L}\\d:/.])((?:~?/|\\.{0,2}/)?[\\p{L}\\d_.@+-]+(?:/[\\p{L}\\d_.@+-]+)*\\.(?:${EXT}))(?![\\p{L}\\d/])`, 'giu'))) file(m[1]);
+  for (const m of t.matchAll(new RegExp(`(?<![\\p{L}\\d:/.])((?:${path.win ? '[A-Za-z]:/|' : ''}~?/|\\.{0,2}/)?[\\p{L}\\d_.@+-]+(?:/[\\p{L}\\d_.@+-]+)*\\.(?:${EXT}))(?![\\p{L}\\d/])`, 'giu'))) file(m[1]);
   for (const m of t.matchAll(/https?:\/\/[^\s<>()"'`„“”\]]+/g)) { const u = m[0].replace(/[.,;:!?*_]+$/, ''); try { const x = new URL(u); if (!x.username && !x.password) add({ id: u, kind: 'web', name: (x.host.replace(/^www\./, '') + (x.pathname === '/' ? '' : x.pathname)).slice(0, 60), url: u }); } catch {} }
   return out.slice(0, max);
 }

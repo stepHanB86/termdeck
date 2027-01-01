@@ -1,6 +1,6 @@
 // TARVI – Büro: alles, was auf Papier geht. Rechnung, Angebot, Storno, Mahnung, Berichte als HTML; gedruckt wird daraus ein PDF, die Vorschau im Fenster ist dasselbe Blatt.
 'use strict';
-const fs = require('fs'), path = require('path'), g = require('./geld.js'), Rg = require('./rechnung.js'), qr = require('../qr.js');
+const fs = require('fs'), path = require('../pfad.js'), g = require('./geld.js'), Rg = require('./rechnung.js'), qr = require('../qr.js');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), nl = (s) => esc(s).replace(/\n/g, '<br>'), geld = (c) => g.euro(c).replace(/\s/g, '&nbsp;'), zahl = (s) => { const [a, b = ''] = String(s).split('.'), k = b.replace(/0+$/, ''); return a.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (k ? `,${k}` : ''); }, preis = (s) => { const [a, b = ''] = String(s).split('.'); return `${a.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${b.replace(/0+$/, '').padEnd(2, '0')} €`; };
 let schrift = null; const fonts = () => { if (schrift === null) try { schrift = ['urbanist', 'manrope'].map((n) => `@font-face{font-family:${n};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, '..', 'app', 'fonts', `${n}.woff2`)).toString('base64')}) format('woff2');font-weight:200 800}`).join(''); } catch { schrift = ''; } return schrift; };
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";

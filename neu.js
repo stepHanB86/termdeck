@@ -1,5 +1,5 @@
 // TARVI – merkt, wenn die eigenen Dateien neuer sind als das laufende Programm: Dann liegt eine neue Fassung bereit.
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('./pfad.js');
 module.exports = function neu(root, since = Date.now()) {
   const list = () => { const o = []; for (const d of ['', 'app', 'voice']) try { for (const f of fs.readdirSync(path.join(root, d))) if (/\.(js|css|html|py)$/.test(f)) o.push(path.join(root, d, f)); } catch {} return o; };
   let ready = false; const body = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } }, was = new Map(list().map((f) => [f, body(f)]));

@@ -12,6 +12,7 @@ erfragen, lesen oder eintragen; Anmeldungen und Freigaben des Betriebssystems ma
 2. `git status --short` ansehen. Gibt es eigene Änderungen, nichts überschreiben, sondern nachfragen. Sonst `git pull --ff-only`.
 3. Mac: `./install-mac.sh --warten`. Das baut ein paar Minuten lang, TARVI läuft dabei weiter.
    Linux: `npm install && ./install-desktop.sh`.
+   Windows: die neue Datei `TARVI-…-Windows-Setup.exe` starten, sie ersetzt die alte Fassung. Team und Einstellungen bleiben.
 4. Die Person bitten, TARVI zu beenden (Mac: ⌘Q) und wieder zu öffnen. Mit `--warten` öffnet es sich auf dem Mac von selbst.
    Alle Gespräche bleiben erhalten.
 

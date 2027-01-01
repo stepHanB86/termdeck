@@ -16,6 +16,7 @@ module.exports = function teilen({ broadcast, ownPids = () => [] }) {
     for (const id of moved.keys()) if (!live.has(id)) { moved.delete(id); change = true; } if (change) broadcast('team:share', status());
   }
   async function start() {
+    if (process.platform === 'win32') return { error: 'Unter Windows kann TARVI kein eigenes Mikrofon anlegen. Triff dich in einem Raum in TARVI: Dort hören alle deine Agenten.' };
     if (process.platform === 'darwin') return { error: 'Auf dem Mac kann TARVI kein eigenes Mikrofon anlegen. Triff dich in einem Raum in TARVI: Dort hören alle deine Agenten.' };
     if (on) return { ok: true, ...status() }; const g = ++seq; on = true;
     const def = /"name":\s*"([^"]+)"/.exec((await run('pw-metadata', ['0', 'default.audio.source'])) || '')?.[1]; if (g !== seq) return { error: 'abgebrochen' };

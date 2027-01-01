@@ -15,7 +15,7 @@ function score(q, name) {
 // („Nichts bestellen“) trifft das zu Unrecht: dort steht dasselbe in anderen Worten. Echte Bestellwünsche bleiben gesperrt.
 const fair = (t) => String(t || '').replace(/[^.!?\n]+/g, (s) => (/^\s*(?:bitte\s+)?(?:nichts|nie|niemals|keine?n?)\s/i.test(s) && !/(?<!\p{L})(aber|sondern|außer|nur|erst|ohne|bevor|bis)(?!\p{L})/iu.test(s) ? s.replace(/(?<!\p{L})bestellen(?!\p{L})/giu, 'in Auftrag geben').replace(/(?<!\p{L})bestellungen(?!\p{L})/giu, 'Aufträge').replace(/(?<!\p{L})kaufen(?!\p{L})/giu, 'erwerben') : s));
 const trade = (t) => /(?<!\p{L})(bestell|kauf)\p{L}*/iu.test(t), TRADE = 'Anrufe mit „bestellen“ oder „kaufen“ im Text nimmt der Telefonassistent nicht an. Er darf nichts bestellen und nichts kaufen. Geht es um etwas anderes, beschreibe es ohne diese Wörter.';
-module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, strict = () => false, sign = () => '', own = () => ({}) }) {
+module.exports = function auftrag({ melde: wa_ = () => null, ask, send, voices, dir, back = () => {}, strict = () => false, sign = () => '', own = () => ({}) }) {
   const watch = new Map(), line = [], DRAFTS = path.join(dir, 'entwuerfe.json'); let timer = 0, last = null; let drafts = []; try { drafts = JSON.parse(fs.readFileSync(DRAFTS, 'utf8')); } catch {} const keep = () => { try { fs.writeFileSync(DRAFTS, JSON.stringify(drafts), { mode: 0o600 }); } catch {} };
   const get = async (p, q) => { const r = await ask('GET', p, null, q); if (r.error) throw new Error(r.status === 404 && /whatsapp\/chat/.test(p) ? 'Der TARVI-Server braucht für WhatsApp noch das Update.' : r.error); return r.body; }, post = async (p, b) => { const r = await ask('POST', p, b); if (r.error) throw Object.assign(new Error(r.error), { status: r.status }); return r.body; };
   for (const d of drafts) if (d.kind === 'call' && d.state === 'wartet') { d.goal = fair(d.goal); d.text = fair(d.text); }
@@ -63,6 +63,7 @@ module.exports = function auftrag({ ask, send, voices, dir, back = () => {}, str
     return { ok: true, text: `Die Nachricht an ${c.name} wartet noch auf die WhatsApp-Verbindung.` };
   }
   const spoken = (m) => (m.deleted ? 'gelöschte Nachricht' : m.media ? `${{ image: 'ein Foto', video: 'ein Video', audio: m.media.voice ? 'eine Sprachnachricht' : 'eine Tonaufnahme', document: `das Dokument ${m.media.name || ''}`.trim(), sticker: 'einen Sticker', location: 'einen Standort', contact: 'einen Kontakt' }[m.media.kind] || 'einen Anhang'}${m.text ? ` mit dem Text: ${m.text}` : ''}` : m.text);
+  const melder = require('./melder.js')({ get, spoken, send, want: wa_, file: require('path').join(dir, 'wa-melder.json'), every: +process.env.TEST_WA_TAKT || 15000 }); melder.start();
   async function read({ to, max = 5 } = {}) {
     let l, one = null; if (to) { const c = await find(to, true); l = (await get('/whatsapp/chats')).chats.filter((x) => (c.chat ? x.id === c.chat : x.contact_id === c.id || (x.phone && x.phone === digits(c.phone)))); one = c.name; if (!l.length) return { ok: true, text: `Mit ${c.name} gibt es noch keinen Chat.`, items: [] }; } else l = (await get('/whatsapp/chats')).chats.filter((x) => x.unread && !x.muted && !x.archived);
     if (!l.length) return { ok: true, text: 'Es gibt keine neuen WhatsApp-Nachrichten.', items: [] }; const items = [];

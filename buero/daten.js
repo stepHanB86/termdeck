@@ -1,7 +1,7 @@
 // TARVI – Büro: Datenhaltung. Jede Firma hat eine eigene Datei (buch.db) mit allem darin, auch Belegen und Rechnungs-PDFs: eine Datei sichern heißt alles sichern.
 // Was nach den Grundsätzen ordnungsmäßiger Buchführung nicht mehr änderbar sein darf, sperrt die Datenbank selbst: Journal, Dateien, Protokoll, ausgestellte Rechnungen.
 'use strict';
-const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const fs = require('fs'), path = require('../pfad.js'), crypto = require('crypto');
 const g = require('./geld.js'), K = require('./konten.js'), { no } = g;
 const MAX = 25 * 1024 * 1024;
 const T = (s) => `CREATE TABLE IF NOT EXISTS ${s} STRICT;`;

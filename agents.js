@@ -1,6 +1,6 @@
 // TARVI – Startbefehle für die KI-Programme: Modelle, für die man angemeldet ist, und das Fortsetzen einer Sitzung
 const fs = require('fs');
-const path = require('path');
+const path = require('./pfad.js');
 
 const q = (x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `'${String(x).replace(/'/g, `'\\''`)}'`);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -26,8 +26,9 @@ function keepArgs(args, kind) {
 // Seit Codex 0.180 bricht „codex resume --add-dir“ sofort ab („Cannot confirm --add-dir …“). Beim Fortsetzen kommen die Ordner deshalb als Einstellung mit;
 // writable_roots allein bliebe wirkungslos, erst zusammen mit sandbox_mode sind sie beschreibbar.
 const ROOTS = 'sandbox_workspace_write.writable_roots=', MODE = 'sandbox_mode=', WS = `${MODE}"workspace-write"`;
-const codexDir = () => process.env.TERMDECK_CODEX_DIR || path.join(require('os').homedir(), '.codex');
+const codexDir = () => process.env.TERMDECK_CODEX_DIR || path.join(path.home(), '.codex');
 const confOf = () => { try { return fs.readFileSync(path.join(codexDir(), 'config.toml'), 'utf8'); } catch { return ''; } };
+const codexSays = () => /^\s*developer_instructions\s*=/m.test(confOf().split(/^\s*\[/m)[0]); // eigene Anweisung in der Codex-Einstellung: nie überschreiben
 const listOf = (s) => { try { const l = JSON.parse(s); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 function codexRoots(args) {
   const out = [];
@@ -78,4 +79,4 @@ function codexModels(dir) {
   } catch { return []; }
 }
 const sessionId = (file) => (UUID.exec(path.basename(file || '', '.jsonl').replace(/^rollout-[\dT-]{19}-/, '')) || [])[0] || null;
-module.exports = { codexRoots, rootsFit, codexDirs, codexPlain, keepArgs, resumeCmd, codexModels, sessionId, NO_UPDATE, q };
+module.exports = { codexSays, codexRoots, rootsFit, codexDirs, codexPlain, keepArgs, resumeCmd, codexModels, sessionId, NO_UPDATE, q };

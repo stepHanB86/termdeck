@@ -1,10 +1,10 @@
 // TARVI – Anschluss an OpenCode 2: Universalanschluss für lokale Modelle und viele weitere Anbieter.
 // Der Hintergrunddienst von OpenCode führt die Sitzungen; gelesen und beauftragt wird über seine Schnittstelle, nicht über den Bildschirm.
-const fs = require('fs'), path = require('path'), os = require('os');
+const fs = require('fs'), path = require('./pfad.js'), os = require('os');
 const { execFile } = require('child_process');
 const { clip, outText } = require('./transcript.js');
 const { strip } = require('./wissen.js');
-const HOME = os.homedir();
+const HOME = path.home();
 
 function describe(name, i = {}) {
   const f = path.basename(String(i.filePath || i.path || i.file_path || ''));

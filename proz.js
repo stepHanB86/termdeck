@@ -1,11 +1,11 @@
-// TARVI – Fragen an das Betriebssystem über laufende Prozesse. Linux liest /proc, macOS den kleinen Helfer mac/proz.c.
-const fs = require('fs'), path = require('path');
+// TARVI – Fragen an das Betriebssystem über laufende Prozesse. Linux liest /proc, macOS den kleinen Helfer mac/proz.c, Windows fragt seine eigene Schnittstelle.
+const fs = require('fs'), path = require('./pfad.js');
 const MAC = process.platform === 'darwin';
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
 
 // ---------- Linux ----------
 const statOf = (pid) => { const s = read(`/proc/${pid}/stat`), r = s.lastIndexOf(')'); return s ? { comm: s.slice(s.indexOf('(') + 1, r), f: s.slice(r + 2).split(' ') } : null; };
-const btime = MAC ? 0 : +(/btime (\d+)/.exec(read('/proc/stat')) || [])[1] * 1000 || 0;
+const btime = MAC || process.platform === 'win32' ? 0 : +(/btime (\d+)/.exec(read('/proc/stat')) || [])[1] * 1000 || 0;
 const linux = {
   list() { const out = []; for (const d of fs.readdirSync('/proc')) { if (!/^\d+$/.test(d)) continue; const s = statOf(d); if (s) out.push({ pid: +d, ppid: +s.f[1], comm: s.comm, born: s.f[19], start: btime + +s.f[19] * 10, dead: s.f[0] === 'Z' }); } return out; },
   cwd: (pid) => { try { return fs.readlinkSync(`/proc/${pid}/cwd`); } catch { return null; } },
@@ -69,4 +69,5 @@ const mac = {
   ports: () => (pid) => (one(pid)?.ports || []).map(([id, host, port]) => [id, { host: /^::ffff:/.test(host) ? host.slice(7) : host === '::' || host === '::1' || !host.includes(':') ? host : 'ipv6', port }]),
   tight: () => look(5000).free < 15,
 };
-module.exports = { MAC, ...(MAC ? mac : linux), _parse: parse };
+const WIN = process.platform === 'win32';
+module.exports = { MAC, WIN, ...(WIN ? require('./proz-win.js') : MAC ? mac : linux), _parse: parse };

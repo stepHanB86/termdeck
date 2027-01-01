@@ -1,7 +1,7 @@
 // TARVI – Sprachausgabe: mit eingerichteten Stimmen über Fish Audio, sonst lokal mit Piper (Hintergrundprozess, kein Netz)
 const { spawn } = require('child_process');
 const fs = require('fs');
-const path = require('path');
+const path = require('./pfad.js');
 const os = require('os');
 const { isProse } = require('./app/markdown.js');
 
@@ -17,10 +17,10 @@ function speakable(t) {
 
 module.exports = function speech({ tmpDir, config = () => ({}) }) {
   const fish = require('./fish.js')({ config, usageFile: path.join(tmpDir, 'sprachverbrauch.json') });
-  const dir = process.env.TERMDECK_PIPER || path.join(os.homedir(), '.local', 'share', 'termdeck', 'piper');
+  const dir = process.env.TERMDECK_PIPER || path.join(path.home(), '.local', 'share', 'termdeck', 'piper');
   const bin = path.join(dir, 'piper', 'piper');
   const voice = () => { try { return path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.onnx'))); } catch { return null; } };
-  const MAC = process.platform === 'darwin', local = () => MAC || (fs.existsSync(bin) && !!voice()), available = () => local() || fish.ready();
+  const MAC = process.platform === 'darwin', WIN = process.platform === 'win32', local = () => MAC || WIN || (fs.existsSync(bin) && !!voice()), available = () => local() || fish.ready();
   let proc = null, idle = null;
   const waiting = []; // Antworten kommen in der Reihenfolge der Aufträge
   function start() {
@@ -63,8 +63,11 @@ module.exports = function speech({ tmpDir, config = () => ({}) }) {
     });
     return (line = line.then(job, job));
   }
+  // Auch Windows bringt eine deutsche Stimme mit; ein kleiner Helfer hält sie bereit, damit sie ohne Anlauf spricht
+  let hedda = null;
+  function windows(t) { const out = path.join(tmpDir, 'sprache', 'windows.wav'); fs.mkdirSync(path.dirname(out), { recursive: true }); hedda ||= require('./win.js').helfer('stimme.ps1'); const job = async () => { const r = await hedda.frage({ text: t, datei: out.replace(/\//g, '\\') }); let w = null; if (r?.ok) try { w = fs.readFileSync(out); } catch {} try { fs.rmSync(out, { force: true }); } catch {} return w; }; return (line = line.then(job, job)); }
   function piper(t) {
-    if (!local()) return Promise.resolve(null); if (MAC) return mac(t);
+    if (!local()) return Promise.resolve(null); if (MAC) return mac(t); if (WIN) return windows(t);
     clearTimeout(idle); idle = setTimeout(stop, 10 * 60000); // Speicher freigeben, wenn lange nichts gesagt wurde
     return new Promise((resolve) => {
       let done = false; const fin = (w) => { if (!done) { done = true; clearTimeout(tm); resolve(w); } };
@@ -73,7 +76,7 @@ module.exports = function speech({ tmpDir, config = () => ({}) }) {
       p.stdin.write(JSON.stringify({ text: t }) + '\n');
     });
   }
-  function stop() { clearTimeout(idle); const p = proc; proc = null; try { p?.kill(); } catch {} }
+  function stop() { clearTimeout(idle); hedda?.stop(); const p = proc; proc = null; try { p?.kill(); } catch {} }
   return { say, stop, available, fishKey: fish.key, check: fish.check, voices: fish.voices, sample: fish.sample, leitung: fish.leitung, status: fish.status };
 };
 module.exports.speakable = speakable;

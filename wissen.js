@@ -1,7 +1,7 @@
 // TARVI – Firmenwissen: kurze Sätze, die für alle oder für eine Abteilung gelten.
 // Gespeichert wird in einer Datei je Rechner; für jede Abteilung entsteht daraus eine lesbare Markdown-Datei.
 const fs = require('fs');
-const path = require('path');
+const path = require('./pfad.js');
 const I = require('./app/intent.js');
 const MAX = 800, INLINE = 9000;
 const OPEN = '[Firmenwissen]', END = '[Ende Firmenwissen]';

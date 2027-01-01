@@ -1,6 +1,6 @@
 // TARVI – Fürs Handy: Jedes Handy hat einen eigenen, Ende-zu-Ende verschlüsselten Raum auf dem Raum-Server. Der Rechner öffnet dafür keinen Zugang.
 // Hereinkommen kann nur, wer hier am Rechner angenommen wurde. Danach verlangt TARVI bei jedem Öffnen Face ID oder Fingerabdruck und prüft das selbst.
-const fs = require('fs'), path = require('path'), C = require('crypto'), R = require('./raum/web/core.js'), I = require('./app/intent.js'), push = require('./mitteilung.js'), qr = require('./qr.js');
+const fs = require('fs'), path = require('./pfad.js'), C = require('crypto'), R = require('./raum/web/core.js'), I = require('./app/intent.js'), push = require('./mitteilung.js'), qr = require('./qr.js');
 const zip = require('util').promisify(require('zlib').gzip), PART = 150e3, QUIET = 10 * 60000, INVITE = 15 * 60000, b64 = (x) => Buffer.from(x).toString('base64url'), un = (s) => Buffer.from(String(s || ''), 'base64url'), sha = (x) => C.createHash('sha256').update(x).digest(), clip = (t, n) => { t = String(t ?? ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const code = (id, mid) => String(sha(`${id}:${mid}`).readUInt32BE(0) % 10000).padStart(4, '0'); // vier Ziffern, die an Handy und Rechner gleich sein müssen
 
@@ -40,7 +40,7 @@ module.exports = function mobil({ ipcMain, dir, broadcast, team, getWin, transcr
   // ---------- Stand ans Handy: einmal ganz, danach nur, was sich geändert hat ----------
   function sync(x) {
     const r = run.get(x.id); if (!r || !state) return; for (const [sid, s] of r.sess) { if (!s.ok || !s.on || Date.now() - s.at > 75000) continue;
-      const v = view(state), a = diff(s.agents || {}, v.agents), rest = diff(s.rest || {}, v.rest), z = { chat: desk.chat, cards: desk.cards, steps: desk.steps, busy: desk.busy, live: desk.live, thema: desk.thema, ber: desk.ber }, zd = diff(s.z || {}, z); if (!a && !rest && !zd) continue;
+      const v = view(state), a = diff(s.agents || {}, v.agents), rest = diff(s.rest || {}, v.rest), z = { chat: desk.chat, cards: desk.cards, steps: desk.steps, busy: desk.busy, live: desk.live, thema: desk.thema, kerne: desk.kerne, ber: desk.ber }, zd = diff(s.z || {}, z); if (!a && !rest && !zd) continue;
       const from = s.rev; s.rev++; s.agents = v.agents; s.rest = v.rest; s.z = z; send(x, { t: 's', sid, from, rev: s.rev, a, r: rest, z: zd }); }
     for (const s of r.sess.values()) if (s.ok && s.on && s.open) chat(x, s);
   }

@@ -4,13 +4,13 @@
 //  server: ein vorhandener TARVI-Server bedient Leitung und WhatsApp, TARVI spricht per SSH mit ihm (telefon.py)
 // Passwörter liegen verschlüsselt über den Schlüsselbund des Systems und gehen nie an die Oberfläche.
 const { spawn } = require('child_process');
-const fs = require('fs'), path = require('path'), { PACKS } = require('./telefon/wa.js');
+const fs = require('fs'), path = require('./pfad.js'), { PACKS } = require('./telefon/wa.js');
 const crypto = require('crypto'), os = require('os');
 const HOST = /^(?!-)[A-Za-z0-9._-]+(@[A-Za-z0-9][A-Za-z0-9.:_-]*)?$/, NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/, IDLE = 4 * 60e3;
 
 // Stimmen, mit denen der Telefonassistent auf dem TARVI-Server spricht
 const HOUSE = [['marin', 'Marin', 'w'], ['coral', 'Coral', 'w'], ['sage', 'Sage', 'w'], ['shimmer', 'Shimmer', 'w'], ['cedar', 'Cedar', 'm'], ['ballad', 'Ballad', 'm']].map(([id, name, sex]) => ({ id, name, sex, note: '', house: true }));
-module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, send, safeStorage, notify, savePdf, voiceDir = process.env.TERMDECK_STIMMEN, back, lib = path.join(process.env.XDG_DATA_HOME || path.join(require('os').homedir(), '.local/share'), 'termdeck', 'whatsapp'), own = () => ({}), forgot = () => {}, wake = () => {}, boot = { get: () => false, set() {} } }) {
+module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, send, safeStorage, notify, savePdf, voiceDir = process.env.TERMDECK_STIMMEN, back, lib = path.join(process.env.XDG_DATA_HOME || path.join(path.home(), '.local/share'), 'termdeck', 'whatsapp'), own = () => ({}), melde = () => null, forgot = () => {}, wake = () => {}, boot = { get: () => false, set() {} } }) {
   const FILE = path.join(dir, 'telefon.json');
   const SIGN = 'Gesendet von T·A·R·V·I.\nMehr Infos unter tarvi.de'; // wortgleich mit app/whatsapp/service.py in TARVI
   let cfg = null, p = null, ready = null, n = 0, open = new Map(), idle = 0, talk = '', off = false, tries = 0, busy = false;
@@ -52,7 +52,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
     });
   }
   // Stimmen von TARVI beim eigenen Server bekannt machen: nur, was dort fehlt oder sich geändert hat. So ist die Auswahl überall dieselbe.
-  const V = { list: [], state: 'neu', mark: '', job: null }, DIRS = voiceDir ? [voiceDir] : [path.join(__dirname, 'assets', 'stimmen'), path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen')]; // wie in fish.js
+  const V = { list: [], state: 'neu', mark: '', job: null }, DIRS = voiceDir ? [voiceDir] : [path.join(__dirname, 'assets', 'stimmen'), path.join(path.home(), '.local', 'share', 'termdeck', 'stimmen')]; // wie in fish.js
   const mark = () => { const t = DIRS.map((d) => { try { return fs.statSync(path.join(d, 'stimmen.json')).mtimeMs; } catch { return ''; } }).join('|'); return /\d/.test(t) ? `${cfg?.ssh}|${t}` : ''; };
   function deckVoices() { const o = []; for (const d of DIRS) try { for (const v of JSON.parse(fs.readFileSync(path.join(d, 'stimmen.json'), 'utf8'))) { const at = v.id && v.file && path.join(d, path.basename(v.file)); if (at && !o.some((x) => x.id === v.id) && fs.existsSync(at)) o.push({ ...v, at }); } } catch {} return o; }
   function sync() {
@@ -115,7 +115,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
   });
   ipcMain.handle('phone:wa-install', () => { // nur auf Klick: feste Fassungen, ohne Installationsskripte
     if (busy) return { error: 'Die Installation läuft schon.' }; busy = true; fs.mkdirSync(lib, { recursive: true }); if (!fs.existsSync(path.join(lib, 'package.json'))) fs.writeFileSync(path.join(lib, 'package.json'), '{"private":true}');
-    return new Promise((r) => { const q = spawn('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps', '--save-exact', ...PACKS], { cwd: lib, stdio: ['ignore', 'ignore', 'pipe'] }), t = setTimeout(() => q.kill(), 300e3); let e = ''; q.stderr.on('data', (d) => { e = (e + d).slice(-1500); }); q.on('error', () => { e = 'npm fehlt'; }); q.on('close', async (c) => { clearTimeout(t); busy = false; if (c !== 0) return r({ error: /npm fehlt/.test(e) ? 'Dafür wird npm gebraucht. Installiere Node.js und versuche es erneut.' : 'Die Installation hat nicht geklappt. Prüfe die Internetverbindung.' }); if (cfg?.mode === 'lokal' && !(await calling())) { await stop(); start().catch(() => {}); } r({ ok: true }); }); });
+    return new Promise((r) => { const np = path.win ? (() => { const W = require('./win.js'), [b, a] = W.direkt(W.which('npm')); return [b || 'npm', a]; })() : ['npm', []], q = spawn(np[0], [...np[1], 'install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps', '--save-exact', ...PACKS], { cwd: lib, stdio: ['ignore', 'ignore', 'pipe'] }), t = setTimeout(() => q.kill(), 300e3); let e = ''; q.stderr.on('data', (d) => { e = (e + d).slice(-1500); }); q.on('error', () => { e = 'npm fehlt'; }); q.on('close', async (c) => { clearTimeout(t); busy = false; if (c !== 0) return r({ error: /npm fehlt/.test(e) ? 'Dafür wird npm gebraucht. Installiere Node.js und versuche es erneut.' : 'Die Installation hat nicht geklappt. Prüfe die Internetverbindung.' }); if (cfg?.mode === 'lokal' && !(await calling())) { await stop(); start().catch(() => {}); } r({ ok: true }); }); });
   });
   ipcMain.handle('phone:ask', async (_e, a) => { const r = await ask(String(a?.m || 'GET'), String(a?.p || ''), a?.b, a?.q); if (a?.p === '/calls/overview' && !r.error) sync(); { const d = !r.error && a?.m === 'DELETE' && /^\/calls\/jobs\/([\w-]+)$/.exec(String(a.p)); if (d) { orders.forget(d[1]); forgot(d[1]); } } return r; });
   ipcMain.handle('phone:voices', async () => { await sync(); return cfg?.mode === 'server' ? { state: V.kann && V.state === 'da' ? 'da' : 'haus', voices: V.kann && V.state === 'da' ? [...HOUSE, ...V.list] : HOUSE } : { state: 'lokal', voices: V.list }; });
@@ -126,7 +126,7 @@ module.exports = function telefon({ fishKey = () => '', ipcMain, session, dir, s
     else if (a?.d) { if ((p?.stdin.writableLength || 0) < 16000) put({ a: 'send', d: Buffer.from(a.d).toString('base64') }); }
     else if (a?.t) put({ a: 'send', t: a.t });
   });
-  const names = async () => { if (cfg?.mode === 'server') { if (V.kann) await sync(); return V.kann && V.state === 'da' ? [...HOUSE, ...V.list] : HOUSE; } if (cfg?.mode === 'lokal') return fishKey() ? deckVoices() : []; await sync(); return V.state === 'da' && (cfg?.mode !== 'dienst' || far?.fish) ? V.list : []; }, orders = require('./telefon/auftrag.js')({ ask, send, voices: names, dir, back, own, strict: () => cfg?.mode === 'server', sign: () => (cfg?.mode === 'server' ? SIGN : '') });
+  const names = async () => { if (cfg?.mode === 'server') { if (V.kann) await sync(); return V.kann && V.state === 'da' ? [...HOUSE, ...V.list] : HOUSE; } if (cfg?.mode === 'lokal') return fishKey() ? deckVoices() : []; await sync(); return V.state === 'da' && (cfg?.mode !== 'dienst' || far?.fish) ? V.list : []; }, orders = require('./telefon/auftrag.js')({ ask, send, voices: names, dir, back, own, strict: () => cfg?.mode === 'server', melde: () => (cfg && !off ? melde() : null), sign: () => (cfg?.mode === 'server' ? SIGN : '') });
   ipcMain.handle('phone:do', async (_e, o) => (cfg ? orders.run(o) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet. Das geht oben unter „Telefon“.' }));
   const live = { kann: () => cfg?.mode === 'server', zugang: async (b) => { const r = await rpc({ live: { zugang: b } }); return r.error ? { error: r.error } : r.body; }, verbrauch: (v) => { rpc({ live: { verbrauch: v } }).catch(() => {}); } };
   return { live, ask, view, agent: (who, q) => (cfg ? orders.agent(who, q) : { error: 'Telefon und WhatsApp sind noch nicht eingerichtet.' }), brief: (t) => (cfg ? orders.brief(t) : Promise.resolve(null)), renamed: (key, name) => orders.renamed(key, name), forget: (id) => orders.forget(id), set: () => !!cfg, begin() { if (always()) start().catch(() => {}); }, stop() { off = true; return stop(); } };

@@ -85,8 +85,29 @@ void main(){float l=length(u);if(l>1.01)discard;float a=smoothstep(R+px,R-px,l);
     vec3 tf=(A*s0+B*s1*1.25+C*s2)/max(s0+s1*1.25+s2,.001);vec3 tag=mix(vec3(.90,.925,.975)*(1.+.05*n.y),tf*.80,dicht);tag=mix(tag,vec3(.44,.51,.68),pow(1.-nv,2.6)*.62)+vec3(1.)*smoothstep(.75,1.5,env(r).x)*.20;
     float gl=exp(-dot((u-vec2(-.34,.55))*vec2(.62,1.25),(u-vec2(-.34,.55))*vec2(.62,1.25))*60.)*.42;c=mix(nacht,tag,day)+gl;al=a*mix(.90,.93,day);}
   aus(c,al,l,R);}`,
+    // Plasma: sieben Lichtbögen vom Kern zum Glas, dazwischen leuchtendes Gas. Wohin die Bögen greifen, rechnet „bogen“ als Physik:
+    // Die Enden stoßen sich ab, Wärme zieht sie nach oben, der Mauszeiger zieht sie an, schwache reißen ab und zünden woanders neu
+    plasma: `uniform vec3 P0,P1;uniform vec4 A[7];const float R=.95;
+void main(){float l=length(u);if(l>1.01)discard;float a=smoothstep(R+px,R-px,l);vec3 c=vec3(0.);
+  if(a>0.){float z=sqrt(max(R*R-l*l,0.));vec3 n=vec3(u,z)/R,v=vec3(0.,0.,-1.),r=reflect(v,n);float F=.04+.96*pow(1.-n.z,4.),N=klein>.5?16.:30.,ver=hash(gl_FragCoord.xy+fract(ph)*61.);
+    vec3 su=vec3(0.);float ke=.07+.05*amp+.03*Q.y;
+    for(int i=0;i<30;i++){if(float(i)>=N)break;vec3 p=vec3(u,z*(1.-2.*(float(i)+ver)/N))/R;float q=length(p);
+      vec3 w=sin(p.yzx*4.1+ph*vec3(1.1,.9,1.3)+1.6*sin(p.zxy*3.3-ph*.8)),w2=sin(p.zxy*12.+w*2.2+ph*vec3(2.9,2.3,2.6)),s=p+q*(.115*w+.040*w2)*(1.+.5*amp);
+      float b=0.;for(int k=0;k<7;k++){vec3 d=A[k].xyz;float t=dot(s,d);vec3 o=s-d*t;float e=dot(o,o);b+=A[k].w*(.00042/(e+.00022)+.0020/(e+.011))*smoothstep(.0,.10,t);}
+      float g=1.-abs(dot(sin(s*5.2+ph*.5),cos(s.zxy*4.3-ph*.35)))*.62;g=pow(max(g,0.),9.)*(1.-q*q)*smoothstep(.08,.5,q);
+      su+=mix(mix(vec3(1.),P0,.35+.5*smoothstep(.05,.5,q)),P1,smoothstep(.55,1.,q))*b+mix(P0,P1,.5+.5*w.x)*g*(.22+.30*Q.y)+mix(vec3(1.),P0,.35)*exp(-q*q/(ke*ke))*1.6;}
+    su*=2.*z/N*(.62+.62*on+amp*.55);
+    float fuss=0.;for(int k=0;k<7;k++)fuss+=A[k].w*pow(max(dot(n,A[k].xyz),0.),240.);
+    su+=mix(P0,P1,.6)*fuss*.42+mix(P1,K,.5)*pow(1.-n.z,2.2)*(.16+.38*on);
+    c=vec3(.012,.014,.024)+P1*.035*(1.+n.y)+su*3.1+env(r)*F*.85;c=1.-exp(-c*1.25*mix(.25+.75*lit,1.,day*.5));
+    c+=exp(-dot((u-vec2(-.36,.56))*vec2(.7,1.35),(u-vec2(-.36,.56))*vec2(.7,1.35))*70.)*.20;}
+  aus(c,a,l,R);}`,
   };
   const SRC = {
+    // Partikel: jedes Teilchen hat Ort und Geschwindigkeit, gerechnet in „schwarm“. Hinten klein und blass, vorn groß und hell
+    schwarm: [`attribute vec4 p;uniform vec2 S,C;uniform float H,gr,amp;varying float t,z;void main(){float f=3.6/(3.6-p.z);z=clamp(p.z*.5+.5,0.,1.);t=p.w;vec2 x=C+vec2(p.x,-p.y)*f*H;${POS}gl_PointSize=gr*f*(.55+.75*z)*(.8+.5*fract(t*7.)+.35*amp);}`,
+      `precision highp float;varying float t,z;uniform vec3 P0,P1,K;uniform float on,day,lit,amp;void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;float a=exp(-d*2.6)*(1.-d*d)*mix(.14,1.,z*z);
+vec3 c=mix(mix(P0,P1,fract(t*3.)),K,.08+.42*on);if(day>.5){c=mix(c*.62,vec3(.10,.12,.17),.30);a=min(a*1.15,1.);gl_FragColor=vec4(c*a,a);}else{c=mix(c,vec3(1.),.10*z*z+.05*amp);a*=(.78+.42*on)*(.3+.7*lit);gl_FragColor=vec4(c*a,a*.25);}}`],
     gyro: [`attribute vec2 v;uniform vec2 S,C;uniform float H;varying vec2 u;void main(){u=v*1.02;vec2 x=C+vec2(u.x,-u.y)*H;${POS}}`, `precision highp float;varying vec2 u;
 uniform mat3 A,B,D;uniform vec3 K;uniform float px,on,amp,lit,rc,day,rim;uniform vec3 M0,M1;
 float ring(vec3 q,float r,vec2 b){vec2 d=abs(vec2(length(q.xy)-r,q.z))-b;return length(max(d,0.))+min(max(d.x,d.y),0.)-.005;}
@@ -157,11 +178,12 @@ void main(){
   vec3 k=mix(c,vec3(1.),.18)*e*(core+glow)+vec3(1.)*h*(core*.9+glow*.7);
   gl_FragColor=vec4(k*end*smoothstep(0.,16.,L-s),0.);}`],
   };
-  const G = {}, NR = { kreisel: 0, kupfer: 1, gitter: 2, iris: 3, glas: 4 }; let form = 'kreisel', on = false, w = 1, h = 1, dpr = 1, quad = null, web = null, dirty = null;
+  const G = {}, NR = { kreisel: 0, kupfer: 1, gitter: 2, iris: 3, glas: 4 }, KERN = { ...NR, plasma: 5, schwarm: 6, flach: 7 }; let form = 'kreisel', kern = 'kreisel', // form: Design der Bahnen, kern: Design der Zentrale
+    on = false, w = 1, h = 1, dpr = 1, quad = null, web = null, dirty = null;
   function init(nur) {
     try {
       for (const [n, [vs, fs]] of Object.entries({ ...SRC, ...Object.fromEntries(Object.entries(FORM).map(([n, x]) => [n, [SRC.gyro[0], KOPF + x]])) })) {
-        if (n in FORM && n !== form) continue; // jede Form erst übersetzen, wenn ihr Design gewählt ist
+        if ((n in FORM || n === 'schwarm') && n !== kern) continue; // jede Form erst übersetzen, wenn ihr Design gewählt ist
         if (nur && n !== nur) continue;
         const sh = (k, s) => { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(n + ': ' + gl.getShaderInfoLog(o)); return o; };
         const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(n + ': ' + gl.getProgramInfoLog(p));
@@ -234,7 +256,51 @@ void main(){
   function flow(o) {
     const S = o.st, dt = Math.min(o.dt, 0.05), lau = o.calm ? 0.45 * Math.max(S.listen, S.speak) : loud, aus = o.lit < 0.6, soll = aus ? 0 : 0.085 + S.listen * (0.44 + 0.10 * lau) + S.think * 0.17 + S.speak * (0.20 + 0.26 * lau + (o.calm ? 0 : (0.018 + 0.04 * lau) * Math.sin(beat * 1.7)));
     if (o.calm) { open = soll; return lau; }
-    ph += dt * (0.32 + S.listen * 0.75 + S.think * 1.0 + S.speak * 1.35); vs += ((aus ? 0 : 0.05 + S.think * 0.75 + S.listen * 0.06) - vs) * Math.min(1, dt * 1.6); spin += vs * dt; open += (soll - open) * Math.min(1, dt * 8); return lau;
+    ph += dt * (0.05 + 0.27 * Math.min(1, S.listen + S.think + S.speak) + S.listen * 0.75 + S.think * 1.0 + S.speak * 1.35); vs += ((aus ? 0 : 0.05 + S.think * 0.75 + S.listen * 0.06) - vs) * Math.min(1, dt * 1.6); spin += vs * dt; open += (soll - open) * Math.min(1, dt * 8); return lau;
+  }
+  // ---------- Plasma: die Lichtbögen ----------
+  let zeiger = null; const stoss = [0, 0], BO = [...Array(7)].map((_, i) => { const y = 1 - (2 * i + 1) / 7, r = Math.sqrt(1 - y * y), w = i * 2.39996; return { d: [r * Math.cos(w), y, r * Math.sin(w)], v: [0, 0, 0], s: 0.7, z: 0.8 }; }), BF = new Float32Array(28);
+  function bogen(o, lau) {
+    const S = o.st, dt = Math.min(o.dt, 0.05); if (!o.calm) {
+      const q = zeiger && Math.hypot(...zeiger) < 1 ? [zeiger[0], zeiger[1], Math.sqrt(Math.max(0, 1 - zeiger[0] ** 2 - zeiger[1] ** 2))] : null, still = Math.max(0, 1 - S.listen - S.think - S.speak);
+      BO.forEach((b, i) => {
+        const f = [Math.sin(ph * 0.9 + i * 2.3) * 0.5 + stoss[0], 0.22 + Math.cos(ph * 0.7 + i * 1.7) * 0.5 + stoss[1], Math.sin(ph * 0.6 + i * 3.1) * 0.4 + S.listen * 1.5];
+        for (const c of BO) if (c !== b) { const x = [0, 1, 2].map((k) => b.d[k] - c.d[k]), m = 0.05 + x[0] ** 2 + x[1] ** 2 + x[2] ** 2; for (let k = 0; k < 3; k++) f[k] += (x[k] / (m * Math.sqrt(m))) * 0.20; } // Gleiche Ladung stößt sich ab
+        if (q) { const x = [0, 1, 2].map((k) => q[k] - b.d[k]), m = Math.hypot(...x); if (m < 1.25) for (let k = 0; k < 3; k++) f[k] += x[k] * 7 * (1.25 - m); }
+        f[0] += S.think * 2.6 * b.d[2]; f[2] -= S.think * 2.6 * b.d[0]; // Denken: Die Bögen kreisen
+        if (!q) for (let k = 0; k < 3; k++) f[k] *= 1 - 0.85 * still; // Mikrofon aus: nur ein sehr langsames Treiben
+        const n = f[0] * b.d[0] + f[1] * b.d[1] + f[2] * b.d[2]; for (let k = 0; k < 3; k++) { b.v[k] += (f[k] - n * b.d[k] - b.v[k] * 2.1) * dt; b.d[k] += b.v[k] * dt; }
+        const m = Math.hypot(...b.d); for (let k = 0; k < 3; k++) b.d[k] /= m;
+        if (still < 0.5 && Math.random() < dt * (0.35 + S.speak * 1.6 + S.think * 0.8)) b.z = 0.25 + Math.random() * 0.95; if (still < 0.5 && Math.random() < dt * (0.06 + S.speak * 0.3)) { b.z = 0; }
+        b.s += (b.z * (0.62 + 0.3 * S.listen + S.speak * (0.1 + 0.9 * lau) + S.think * 0.3) - b.s) * Math.min(1, dt * 5);
+        if (b.z === 0 && b.s < 0.05) { const w = Math.random() * 6.283, y = Math.random() * 1.6 - 0.7, r = Math.sqrt(Math.max(0, 1 - y * y)); b.d = [r * Math.cos(w), y, r * Math.sin(w)]; b.v = [0, 0, 0]; b.z = 0.9; }
+      }); const e = Math.exp(-dt * 4); stoss[0] *= e; stoss[1] *= e; }
+    BO.forEach((b, i) => BF.set([...b.d, b.s], i * 4)); return BF;
+  }
+  // ---------- Partikel: Federn halten sie auf der Hülle, eine Strömung trägt sie, Reibung beruhigt sie ----------
+  let wach = 0, SN = 0, SP = null, SV = null, SH = null, SB = null, sq = 0;
+  function streu(n) { SN = n; SP = new Float32Array(n * 4); SV = new Float32Array(n * 3); SH = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const y = 1 - (2 * i + 1) / n, r = Math.sqrt(1 - y * y), w = i * 2.3999632, k = i % 5 ? 1 : 0.35 + 0.4 * ((i * 0.618) % 1); SH.set([r * Math.cos(w), y, r * Math.sin(w), k], i * 4); SP.set([r * Math.cos(w) * 0.8 * k, y * 0.8 * k, r * Math.sin(w) * 0.8 * k, (i * 0.61803) % 1], i * 4); } SB ||= gl.createBuffer(); }
+  function schwarm(o, lau, P) {
+    const n = o.H < 30 ? 420 : o.H < 60 ? 1300 : 2600; if (SN !== n) streu(n); const S = o.st, steps = o.calm ? 0 : 1, dt = Math.min(o.dt, 0.04), t = ph, q = zeiger && Math.hypot(...zeiger) < 1.1 ? zeiger : null; wach = Math.min(1, S.listen + S.think + S.speak); sq += dt * (0.03 + 0.07 * wach + S.think * 0.35);
+    const tn = Math.sin(0.22), tc = Math.cos(0.22), feder = 15 + 75 * S.think, reib = Math.exp(-dt * (2.6 + S.listen * 1.2));
+    if (steps) for (let i = 0, a = 0, b = 0; i < n; i++, a += 4, b += 3) {
+      let x = SP[a], y = SP[a + 1], z = SP[a + 2]; const k = SH[a + 3], l = Math.sqrt(x * x + y * y + z * z) || 1e-4, ux = x / l, uy = y / l, uz = z / l;
+      // Ruheabstand: atmet leise, beim Zuhören laufen Ringe auf dich zu, beim Sprechen schlägt die Stimme Wellen in die Hülle
+      let R = 0.80 * (k === 1 ? 1 : k) * (1 + 0.018 * Math.sin(t * 1.3 + k * 9)); const d = Math.acos(Math.max(-1, Math.min(1, uz)));
+      R += S.listen * (-0.07 + (0.030 + 0.10 * lau) * Math.sin(d * 11 + t * 4)) + S.speak * (0.03 + 0.20 * lau) * Math.sin(3 * Math.atan2(ux, uz) + t * 2.2) * Math.sin(uy * 7 - t * 3.1);
+      const fr = (R - l) * feder;
+      // Die Strömung ist die Rotation eines Feldes und damit quellenfrei, deshalb klumpt nichts
+      const f = 0.05 + 0.15 * wach + 0.14 * S.listen - S.think * 0.06 + S.speak * 0.5 * lau, gx = f * (Math.cos(y * 4.1 + t * 0.7) * 1.7 - Math.sin(z * 3.3 - t * 0.5) * 1.4), gy = f * (Math.cos(z * 3.7 - t * 0.6) * 1.6 - Math.sin(x * 4.3 + t * 0.4) * 1.5), gz = f * (Math.cos(x * 3.5 + t * 0.5) * 1.5 - Math.sin(y * 3.9 - t * 0.7) * 1.6);
+      // Jedes Teilchen hängt locker an seinem Platz auf der sich drehenden Hülle. Beim Denken ziehen die Breitenkreise gegeneinander, die Kugel bleibt dabei ganz
+      const hx = SH[a], hy = SH[a + 1], hz = SH[a + 2], dr = sq + S.think * 0.5 * Math.sin(t * 0.9 + hy * 4), c0 = Math.cos(dr), s0 = Math.sin(dr), rx = hx * c0 + hz * s0, rz = hz * c0 - hx * s0, m0 = 1 / Math.sqrt(rx * rx + hy * hy + rz * rz);
+      const ox = rx * m0, oy = (hy * tc - rz * tn * 0.55 - ox * tn * 0.8) * m0, oz = rz * m0 * tc + hy * m0 * tn * 0.55, zug = 5.5 + S.think * 7 + S.listen * 5;
+      let fx = ux * fr + gx + (ox * R - x) * zug, fy = uy * fr + gy + (oy * R - y) * zug, fz = uz * fr + gz + (oz * R - z) * zug;
+      if (q) { const px = x - q[0], py = y - q[1], m = px * px + py * py; if (m < 0.16 && z > -0.2) { const s = (0.16 - m) * 70; fx += px * s; fy += py * s; fz -= s * 0.05; } }
+      fx += stoss[0] * 1.6 * (1 + uz); fy += stoss[1] * 1.6 * (1 + uz);
+      const vx = (SV[b] + fx * dt) * reib, vy = (SV[b + 1] + fy * dt) * reib, vz = (SV[b + 2] + fz * dt) * reib; SV[b] = vx; SV[b + 1] = vy; SV[b + 2] = vz; x += vx * dt; y += vy * dt; z += vz * dt; const e = Math.sqrt(x * x + y * y + z * z); if (e > 0.89) { const m = 0.89 / e; x *= m; y *= m; z *= m; } SP[a] = x; SP[a + 1] = y; SP[a + 2] = z;
+    }
+    const e = Math.exp(-dt * 4); stoss[0] *= e; stoss[1] *= e; const p = G.schwarm, U = p.U; gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, SB); gl.bufferData(gl.ARRAY_BUFFER, SP, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(p.a.p); gl.vertexAttribPointer(p.a.p, 4, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(U.S, w, h); gl.uniform2f(U.C, o.x, o.y); gl.uniform3fv(U.K, o.K); gl.uniform3fv(U.P0, P[0]); gl.uniform3fv(U.P1, P[1]); for (const [k, x] of Object.entries({ H: o.H * 1.1, gr: Math.max(2.2, o.H * 0.052) * dpr, on: o.on, amp: lau, day: o.day, lit: o.lit })) gl.uniform1f(U[k], x); gl.drawArrays(gl.POINTS, 0, n);
   }
   const mul = (x, y) => { const r = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r.push(x[i * 3] * y[j] + x[i * 3 + 1] * y[3 + j] + x[i * 3 + 2] * y[6 + j]); return r; };
   const Ry = (t) => [Math.cos(t), 0, Math.sin(t), 0, 1, 0, -Math.sin(t), 0, Math.cos(t)], Rx = (t) => [1, 0, 0, 0, Math.cos(t), -Math.sin(t), 0, Math.sin(t), Math.cos(t)];
@@ -243,25 +309,31 @@ void main(){
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); on = false; onChange(); });
     cv.addEventListener('webglcontextrestored', () => { init(); onChange(); });
   }
+  // Zeichnet der Prozessor statt einer Grafikkarte (virtuelle und sehr alte Rechner)?
+  let weich = false; try { const e = gl?.getExtension('WEBGL_debug_renderer_info'); weich = /swiftshader|llvmpipe|softpipe|basic render|software/i.test(String(gl?.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); } catch {}
   return {
-    ok: () => on, busy: () => shots.length > 0 || swing.size > 0, strands, touch,
+    ok: () => on, weich: () => weich, busy: () => shots.length > 0 || swing.size > 0, strands, touch,
     size(W, H, r) { w = W; h = H; dpr = r; const x = Math.round(W * r), y = Math.round(H * r); if (cv.width !== x || cv.height !== y) { cv.width = x; cv.height = y; } },
     // Auftrag oder Ergebnis läuft als heller Lichtpuls durch die Faser und bringt sie zum Schwingen
     send(key, col, home) { const l = lines.find((x) => x.run && x.key === key); if (!on || !l || shots.length > 7) return; shots.push({ key, c: col, home, s: 0 }); pluck(l.dept, home ? 0.8 : 0.2, 3.4); },
     // Anstoßen mit der Hand: Der Kreisel nimmt den Schwung auf und läuft durch Reibung aus
-    push(dx, dy) { vs = Math.max(-4, Math.min(4, vs + dx + dy * 0.5)); v[0] += dx; v[1] += dy; v[2] += (dx - dy) * 0.6; for (let i = 0; i < 3; i++) v[i] = Math.max(-5, Math.min(5, v[i])); },
+    push(dx, dy) { vs = Math.max(-4, Math.min(4, vs + dx + dy * 0.5)); v[0] += dx; v[1] += dy; v[2] += (dx - dy) * 0.6; for (let i = 0; i < 3; i++) v[i] = Math.max(-5, Math.min(5, v[i])); stoss[0] += dx * 2.2; stoss[1] -= dy * 2.2; },
+    // Zeiger über der Zentrale, von -1 bis 1, oder null: Das Plasma greift danach, die Teilchen weichen aus
+    zeig(p) { zeiger = p; },
     // o: { x, y, H, t, t0, dt, amp, lit, on, K, st: { listen, think, speak }, ox, oy, low, calm }
     paint(o) {
-      if (!on) return; if (o.form === 'schlicht') { gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT); shots.length = 0; swing.clear(); return; } // „Schlicht“ zeichnet einen einfachen Kreis im Stil, hier bleibt es leer
-      const will = o.form in NR ? o.form : 'kreisel';
-      if (will !== form) { form = will; if (form in FORM && !G[form] && !init(form)) { FORM[form] = null; G[form] = null; } } // lässt sich eine Form hier nicht übersetzen, bleibt der Kreisel
+      if (!on) return; if (o.form === 'schlicht' && (!o.kern || o.kern === 'flach')) { gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT); shots.length = 0; swing.clear(); return; } // „Schlicht“ zeichnet einen einfachen Kreis im Stil, hier bleibt es leer
+      form = o.form in NR ? o.form : 'kreisel'; const will = o.kern in KERN ? o.kern : form;
+      if (will !== kern) { kern = will; if ((kern in FORM || kern === 'schwarm') && G[kern] === undefined && !init(kern)) G[kern] = null; } // lässt sich eine Form hier nicht übersetzen, bleibt der Kreisel
       clock += o.dt; turn(o); const lau = flow(o);
-      gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT); drawWeb(o);
-      if (o.y < -o.H * 1.1) return;
-      if (G[form]) {
-        const g = G[form], U = g.U; gl.useProgram(g.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(g.a.v); gl.vertexAttribPointer(g.a.v, 2, gl.FLOAT, false, 0, 0);
+      gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT); if (o.form === 'schlicht') { shots.length = 0; swing.clear(); } else drawWeb(o);
+      if (o.y < -o.H * 1.1 || kern === 'flach') return; const P = o.plasma || [[0.55, 0.72, 1], [0.62, 0.42, 1]];
+      if (kern === 'schwarm' && G.schwarm) return void schwarm(o, lau, P);
+      if (G[kern]) {
+        const g = G[kern], U = g.U; gl.useProgram(g.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(g.a.v); gl.vertexAttribPointer(g.a.v, 2, gl.FLOAT, false, 0, 0);
         gl.uniform2f(U.S, w, h); gl.uniform2f(U.C, o.x, o.y); gl.uniform3fv(U.K, o.K); gl.uniform3fv(U.M0, o.metal[1]); gl.uniform3fv(U.M1, o.metal[0]); gl.uniform3f(U.Q, o.st.listen, o.st.think, o.st.speak);
         for (const [k, x] of Object.entries({ H: o.H, px: 1 / (o.H * dpr), on: o.on, amp: lau, lit: o.lit, day: o.day, rim: o.rim || 0.22, ph, G: spin % 6283.185, klein: o.H < 45 ? 1 : 0, auf: open })) gl.uniform1f(U[k], x);
+        if (kern === 'plasma') { gl.uniform3fv(U.P0, P[0]); gl.uniform3fv(U.P1, P[1]); gl.uniform4fv(U['A[0]'], bogen(o, lau)); }
         return void gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
       const g = G.gyro, U = g.U, r1 = Ry(a[0]), r2 = mul(r1, Rx(a[1])), r3 = mul(r2, Ry(a[2])); gl.useProgram(g.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(g.a.v); gl.vertexAttribPointer(g.a.v, 2, gl.FLOAT, false, 0, 0);

@@ -1,7 +1,7 @@
 // TARVI – Instagram und Facebook über die Graph-Schnittstelle von Meta mit der eigenen Meta-App.
 // Für eigene Konten reicht dort der einfache Zugang ohne App-Prüfung.
 'use strict';
-const fs = require('fs'), path = require('path'), { call, form, FORM, consent, ApiError } = require('./netz.js');
+const fs = require('fs'), path = require('../pfad.js'), { call, form, FORM, consent, ApiError } = require('./netz.js');
 const V = 'v27.0', SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_read_user_content', 'pages_manage_posts', 'pages_manage_engagement', 'read_insights', 'business_management', 'instagram_basic', 'instagram_manage_insights', 'instagram_manage_comments', 'instagram_content_publish'].join(',');
 const n = (x) => (x === undefined || x === null ? null : Number(x)), sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 async function many(list, f, k = 4) { const out = []; let i = 0; await Promise.all(Array.from({ length: Math.min(k, list.length) }, async () => { while (i < list.length) { const j = i++; out[j] = await f(list[j]); } })); return out; }

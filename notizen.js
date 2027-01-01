@@ -2,7 +2,7 @@
 // Eintrag: { id, art: 'w' Wissen | 'e' Entscheidung, p: Projekt | null, scope: Abteilung | '*', text, why, by, key, lead: von der Leitung entschieden,
 //   at, seen: zuletzt bekräftigt, ok: von der Leitung bestätigt, ev: { d, id } Beleg, old: frühere Fassungen, gone: { at, by, why }, ask: { text, by, why, at, ev } Vorschlag zu Bestätigtem }
 // Eine neue Fassung ersetzt die alte, die alte bleibt nachlesbar. Was die Leitung bestätigt hat, überschreibt keine Kraft.
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('./pfad.js');
 const geheim = require('./geheim.js'), I = require('./app/intent.js');
 const STOP = new Set('der die das den dem des ein eine einer eines und oder aber ist sind war wird werden hat haben mit für von auf aus bei nach über unter vor zum zur im in an am als auch nicht nur noch es sie er wir so wie dass wenn zu man sich'.split(' '));
 const clean = (s, n = 800) => geheim(String(s ?? '').replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ')).trim().slice(0, n);

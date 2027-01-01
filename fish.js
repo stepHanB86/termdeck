@@ -1,12 +1,12 @@
 // TARVI – Sprachausgabe über Fish Audio (freiwillig). Die Stimmen liegen als kurze Hörproben bei (assets/stimmen), eigene in ~/.local/share/termdeck/stimmen,
 // und werden mit jeder Anfrage mitgeschickt; im Fish-Konto muss nichts angelegt werden.
 const fs = require('fs');
-const path = require('path');
+const path = require('./pfad.js');
 const os = require('os');
 const klang = require('./klang.js'), studio = require('./studio.js');
 
 const MODEL = 's3-pro-free'; // das kostenlose Modell, für alles, auch am Telefon. Ein Ausweichen auf ein bezahltes gibt es nicht
-const home = (p) => String(p || '').replace(/^~(?=\/|$)/, os.homedir());
+const home = (p) => String(p || '').replace(/^~(?=\/|$)/, path.home());
 
 // Kleinster MessagePack-Schreiber: Fish nimmt Hörproben nur binär an
 function pack(o) {
@@ -32,7 +32,7 @@ function level(wav, target = 0.085) {
 }
 
 module.exports = function fish({ dir, config, usageFile }) {
-  const libs = process.env.TERMDECK_STIMMEN ? [process.env.TERMDECK_STIMMEN] : [path.join(__dirname, 'assets', 'stimmen'), path.join(os.homedir(), '.local', 'share', 'termdeck', 'stimmen')]; // eigene kommen dazu, die mitgelieferten bleiben aktuell
+  const libs = process.env.TERMDECK_STIMMEN ? [process.env.TERMDECK_STIMMEN] : [path.join(__dirname, 'assets', 'stimmen'), path.join(path.home(), '.local', 'share', 'termdeck', 'stimmen')]; // eigene kommen dazu, die mitgelieferten bleiben aktuell
   let voices = null, bad = 0, why = '';
   const cache = new Map(), refs = new Map();
   const list = () => { if (!voices) { voices = []; for (const d of libs) try { for (const v of JSON.parse(fs.readFileSync(path.join(d, 'stimmen.json'), 'utf8'))) { const at = v.id && path.join(d, path.basename(v.file)); if (at && !voices.some((x) => x.id === v.id) && fs.existsSync(at)) voices.push({ ...v, at }); } } catch {} } return voices; };

@@ -1,7 +1,7 @@
 // TARVI – Nachrichtenbuch: was Kräfte einander sagen, fragen und übergeben, in der Reihenfolge, in der es passiert ist.
 // Eintrag: { id, t, kind, from, to, names: [von, an], say, text, thread, run, call }. Bleibt 180 Tage, Gespräche am Telefon 30.
 // Je Tag eine Datei, in die nur angehängt wird. Im Arbeitsspeicher liegen nur die letzten Tage; ältere werden erst gelesen, wenn jemand sie öffnet.
-const fs = require('fs'), crypto = require('crypto'), path = require('path'), geheim = require('./geheim.js');
+const fs = require('fs'), crypto = require('crypto'), path = require('./pfad.js'), geheim = require('./geheim.js');
 // Dazu das Protokoll: Jeder Eintrag gehört zu einem Vorgang (run), vom Auftrag über Fragen und Übergaben bis zum Ergebnis. LOG steht nur dort, nicht im Chat.
 const LOG = new Set(['start', 'fertig', 'hinweis']), DAYS = 180, CALL_DAYS = 30, SHOWN = 60, HOT = 3, DAY = 864e5;
 const dayOf = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

@@ -1,7 +1,7 @@
 // TARVI – Agenten im Meeting: Sie hören zu, schreiben mit und sprechen, wenn sie dran sind.
 // Wer spricht, antwortet ohne Werkzeuge aus einem eigenen kleinen Lauf. So kann nichts, was im Meeting gesagt wird, am Rechner etwas auslösen, und die laufende Arbeit bleibt ungestört.
 // Aufgaben entstehen erst danach und starten nur, wenn die Leitung sie zuteilt. Gespeichert wird Text, nie Ton.
-const fs = require('fs'), path = require('path'), { Segmenter, normalize, similar, HALLUCINATION } = require('./stuecke.js'), G = require('./schutz.js'), { risks } = require('./uebergabe.js'), I = require('./app/intent.js');
+const fs = require('fs'), path = require('./pfad.js'), { Segmenter, normalize, similar, HALLUCINATION } = require('./stuecke.js'), G = require('./schutz.js'), { risks } = require('./uebergabe.js'), I = require('./app/intent.js');
 const clip = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7), Z = 'zentrale';
 module.exports = function runde({ dir, tell, transcribe, crew, zentrale, me = () => '', speak, flash, changed = () => {}, over = () => {}, may = () => true, pace = 1 }) {
   const box = path.join(dir, 'runden'); fs.mkdirSync(box, { recursive: true, mode: 0o700 }); const FILE = /^[a-z0-9]{6,24}$/, fileOf = (id) => path.join(box, `${id}.json`);

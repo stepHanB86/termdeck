@@ -1,6 +1,6 @@
 // TARVI – Büro und Social am Handy: dieselben Befehle wie am Rechner, geprüft an einer Stelle.
 // Lesen und Vorbereiten geht sofort. Was endgültig ist oder nach außen geht, braucht jedes Mal Face ID. Was ein Fenster am Rechner öffnet, geht nur dort
-const path = require('path');
+const path = require('./pfad.js');
 const AM_RECHNER = 'Das geht nur am Rechner.';
 const BU_NIE = new Set(['f.oeffnen', 'p.oeffnen', 'f.speichern', 'p.speichern', 'sicherung-ordner', 'sicherung-zeigen', 'zurueckspielen', 'sicherung-holen']), SO_NIE = new Set(['google-file', 'google', 'meta-app', 'meta', 'connect-stop', 'folder', 'channel-off', 'channel-del']), SO_FEST = new Set(['release', 'reply']);
 const TYP = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }, kurz = (t, n) => { t = String(t ?? ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };

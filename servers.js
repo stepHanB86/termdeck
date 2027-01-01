@@ -1,10 +1,10 @@
 // TARVI – welche Server und Befehle haben die Agenten gestartet?
 // Claude vererbt jedem gestarteten Prozess seine Sitzungsnummer. Darum bleibt die Herkunft auch dann bekannt,
 // wenn sich ein Server vom Terminal gelöst hat oder sein Agent schon beendet ist.
-const os = require('os'), path = require('path');
+const os = require('os'), path = require('./pfad.js');
 const { execFile } = require('child_process');
-const HOME = os.homedir();
-const SHELL = /^(ba|z|da|fi)?sh$/, WRAP = /shell-snapshots\/snapshot-/;
+const HOME = path.home();
+const SHELL = /^((ba|z|da|fi)?sh|powershell|pwsh|cmd)(\.exe)?$/i, WRAP = /shell-snapshots\/snapshot-/;
 const LAUNCH = /^(npm|npx|pnpm|yarn|bun|bunx|nodemon|uv|uvx|timeout|nohup|setsid|env|sudo)$/;
 const proz = require('./proz.js');
 const hide = (s) => s.replace(/((?:pass(?:word|wd)?|token|secret|api[-_]?key|key)[=\s:]+)\S+/gi, '$1•••').replace(/(:\/\/[^\s:/@]+:)[^\s@]+@/g, '$1•••@');

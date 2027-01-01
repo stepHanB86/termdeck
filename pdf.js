@@ -3,7 +3,7 @@
 const { BrowserWindow } = require('electron');
 const fs = require('fs');
 const os = require('os');
-const path = require('path');
+const path = require('./pfad.js');
 const { mdToHtml } = require('./app/markdown.js');
 
 const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

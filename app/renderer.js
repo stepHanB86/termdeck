@@ -85,7 +85,7 @@ async function createPane(cwd, cmd, attach) {
     <button class="b-close" title="Schließen (Strg+Shift+W)">✕</button></div><div class="term"></div>`;
   const termEl = el.querySelector('.term');
   const term = new Terminal({
-    fontFamily: "'JetBrains Mono', 'DejaVu Sans Mono', 'Ubuntu Mono', monospace",
+    fontFamily: "'JetBrains Mono', 'DejaVu Sans Mono', 'Ubuntu Mono', 'Cascadia Mono', Consolas, monospace",
     fontSize, theme: THEME, scrollback: 10000, allowProposedApi: true, cursorBlink: true,
   });
   const fit = new FitAddon.FitAddon();
@@ -159,7 +159,7 @@ async function createPane(cwd, cmd, attach) {
     byPty.set(pane.ptyId, pane);
   }
   fitPane(pane);
-  if (cmd) deck.write(pane.ptyId, cmd + '\r');
+  if (cmd) deck.start(pane.ptyId, cmd);
   updateTitle(pane);
   return id;
 }

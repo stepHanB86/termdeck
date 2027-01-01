@@ -66,6 +66,7 @@ const TeamIntent = (() => {
     { const m = /^(?:bitte )?(?:schalte?|stelle?|mache?)?(?: ?bitte)? ?(\w+) (?:bitte )?(?:jetzt )?(?:auf )?(?:stumm|stummschalten)(?: schalten)?(?: bitte)?$/.exec(n), l = /^(?:bitte )?(?:schalte?|stelle?|mache?)?(?: ?bitte)? ?(\w+) (?:bitte )?(?:(?:jetzt )?wieder )?laut(?: schalten)?(?: bitte)?$|^(\w+) darf wieder (?:sprechen|reden)$/.exec(n), a = (m || l) && findAgent((m || l)[1] || l?.[2], agents); if (a) return { kind: 'mute', on: !!m, key: a.key }; }
     if (/^(sei )?(still|leise|ruhe|stumm)( bitte)?$/.test(n)) return { kind: 'quiet' };
     if (/^(bitte )?(mach(e)? |nimm )?(das |es |den auftrag |die letzte aktion )?(wieder )?(rueckgaengig|zurueck)( machen| nehmen)?( bitte)?$/.test(n)) return { kind: 'undo' };
+    { const m = /^(?:bitte )?(?:zeige?|oeffne|mach|geh zu|geh in)(?: mir)?(?: bitte)?(?: mal)?(?: die| das| den| zu den| zur)? ?(?:einstellungen? (?:fuer |der |zu |von )?(?:die |das |den )?)?(freigaben|erlaubnisse|ruhezeiten|stimmen|anschluesse|vorlagen|postfaecher|einfuehrung|designs?)(?: auf| an| ein)?(?: bitte)?$/.exec(n); if (m) return { kind: 'set', to: { erlaubnisse: 'freigaben', designs: 'design' }[m[1]] || m[1] }; } // Fenster von TARVI gehen ohne Sprachmodell auf
     if (/^(zeig(e)?|oeffne|wechsle zu|geh zu)( mir)?( bitte)? (die |den |das )?(kacheln|terminals|terminal ansicht)$/.test(n)) return { kind: 'tiles' };
     if (/^(zeig(e)?|oeffne)( mir)?( bitte)? (die |meine |alle )?(aufgaben|aufgabenliste)$|^(welche|was fuer) aufgaben (stehen an|sind offen|habe ich|gibt es)$/.test(n)) return { kind: 'tasks' };
     if (/^(wer (wartet|braucht mich|fragt)( gerade)?( auf (mich|eine antwort|eine freigabe))?|(welche|was fuer) (freigaben|rueckfragen|fragen) (gibt es|sind offen|warten|stehen an)|(gibt es|habe ich) (offene )?(freigaben|rueckfragen)|(zeig|lies)( mir)?( bitte)?( die)?( offenen)? (freigaben|rueckfragen)( vor)?)$/.test(n)) return { kind: 'needs' };
@@ -213,7 +214,7 @@ const TeamIntent = (() => {
   function risky(text) {
     const t = String(text || '').toLowerCase().replace(new RegExp(`\\b(?:nichts|nie|niemals|nicht(?! nur)|ohne|kein\\w*)\\b[^.,;:!?]{0,40}?${RISK}\\w*(?: oder ${RISK}\\w*)*`, 'g'), ' ').replace(new RegExp(`${RISK}\\w*\\s+(?:sollst du |bitte )?(?:nichts|nicht(?! nur))\\b`, 'g'), ' '); return new RegExp(`(?<![a-zäöüß])(?:ver|ab|auf|aus|ein|be|ge|zu|an)?${RISK}`).test(t);
   }
-  const EASY = W('theme show rename move task task-set learn sleep stop assign done consult dialog heard send handover');
+  const EASY = W('theme setting setting-show show rename move task task-set learn sleep stop assign done consult dialog heard send handover folders');
   function harmless(s, said, agents = []) {
     if (!s || !EASY.has(s.op) || s.guest) return false; if ([s.text, s.goal, s.title].some((x) => x && risky(x))) return false;
     if (/^task(-set)?$/.test(s.op) && s.start && (risky(said) || risky(s.note) || findAgent(s.to || '', agents)?.human)) return false; // liegt nicht nur bereit, sondern startet von selbst
@@ -222,6 +223,8 @@ const TeamIntent = (() => {
   }
   // Passt der Schritt zu dem, was gesagt wurde? Genannt sein muss die Person oder ein Teil des Inhalts. Sonst könnte er aus einem fremden Text stammen
   function tied(s, said, agents = []) {
+    if (/^setting/.test(s.op)) return true; // nur Lautstärke, Ruhezeit oder ein Fenster öffnen: jederzeit umkehrbar
+    if (s.op === 'folders') return /ordner|ordnung|projekt|struktur|aufr[aä]um|^\s*(ja|gern|mach|bitte)\b/i.test(said); // legt nur leere Ordner an, Vorhandenes bleibt
     const words = (t) => norm(t).split(' ').filter((w) => w.length > 3), have = norm(said).split(' ').filter(Boolean), near = (a, b) => a === b || (Math.min(a.length, b.length) > 4 && a.slice(0, 5) === b.slice(0, 5));
     const names = [s.to, s.from, s.with, s.name, s.dept].filter((x) => typeof x === 'string' && x); if (names.some((n) => { const w = norm(n).split(' '); return w.some((x) => x.length > 1 && have.includes(x)) || (sound(n).length > 1 && have.some((h) => h.length > 2 && sound(h) === sound(n))); })) return true;
     const own = words([s.text, s.title, s.goal, s.q].filter((x) => typeof x === 'string').join(' ')); if (!own.length) return true; const hit = own.filter((w) => have.some((h) => near(w, h))).length; return hit >= Math.min(3, Math.ceil(own.length / 4));

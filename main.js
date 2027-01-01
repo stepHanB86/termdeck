@@ -2,15 +2,15 @@
 const { app, BrowserWindow, ipcMain, clipboard, Menu, session, safeStorage, dialog, Notification, protocol, WebContentsView, desktopCapturer } = require('electron');
 protocol.registerSchemesAsPrivileged([require('./raeume.js').SCHEME, require('./social.js').SCHEME, require('./buero.js').SCHEME]); // Räume laufen unter einer eigenen Herkunft
 const { spawn } = require('child_process');
-const path = require('path');
+const path = require('./pfad.js');
 const fs = require('fs');
 const os = require('os');
 const pty = require('node-pty');
-const proz = require('./proz.js'), MAC = proz.MAC;
+const proz = require('./proz.js'), MAC = proz.MAC, WIN = proz.WIN, W = WIN ? require('./win.js') : null;
 
 // Nur ein TARVI je Benutzerordner: Zwei gleichzeitig überschreiben sich den Stand, jedes kennt nur seine eigenen Kräfte, und beide sprechen.
 // Ein zweiter Start holt das laufende Fenster nach vorn. Beendet sich das laufende gerade, startet es danach neu.
-if (MAC) require('./mac.js').paths(); // vor allem anderen: hier hängen alle Programme dran, die TARVI startet
+if (MAC) require('./mac.js').paths(); else if (WIN) { W.paths(); app.setAppUserModelId('io.github.termdeck'); } // vor allem anderen: hier hängen alle Programme dran, die TARVI startet
 if (!app.requestSingleInstanceLock()) { console.log('TARVI läuft schon'); app.exit(0); return; }
 let quitting = false; app.on('before-quit', () => { quitting = true; });
 app.on('second-instance', () => { if (quitting) return void app.relaunch(); if (process.env.TERMDECK_HIDDEN || !win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
@@ -123,15 +123,16 @@ function createWindow() {
   }
 }
 
+const STARTS = path.join(app.getPath('userData'), 'starts');
 ipcMain.handle('pty:create', (_e, { cols, rows, cwd }) => {
   const id = nextId++;
-  const shell = process.env.SHELL || '/bin/bash';
-  let dir = cwd && fs.existsSync(cwd) ? cwd : os.homedir();
-  const p = pty.spawn(shell, MAC && /\/(zsh|bash)$/.test(shell) ? ['-l'] : [], { // auf dem Mac richtet erst die Anmelde-Shell den Suchpfad ein
+  const shell = process.env.SHELL || '/bin/bash', ws = WIN && W.shell(STARTS); if (WIN) W.paths();
+  let dir = cwd && fs.existsSync(cwd) ? cwd : path.home();
+  const p = pty.spawn(ws ? ws.file : shell, ws ? ws.args : MAC && /\/(zsh|bash)$/.test(shell) ? ['-l'] : [], { // auf dem Mac richtet erst die Anmelde-Shell den Suchpfad ein
     name: 'xterm-256color',
     cols: cols || 80,
     rows: rows || 24,
-    cwd: dir,
+    cwd: WIN ? dir.replace(/\//g, '\\') : dir, ...(WIN ? { useConptyDll: true } : {}),
     env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'termdeck' },
   });
   ptys.set(id, p);
@@ -206,6 +207,8 @@ ipcMain.handle('adopt:init', (_e, id) => {
 });
 
 ipcMain.on('pty:write', (_e, id, data) => ptys.get(id)?.write(data));
+// Startbefehl tippen; Windows bekommt ihn in der Sprache von PowerShell
+ipcMain.on('pty:start', (_e, id, cmd) => { const p = ptys.get(id); if (!p) return; try { p.write(`${WIN ? ' ' + W.startdatei(STARTS, W.befehl(cmd)) : cmd}\r`); } catch (e) { console.error('Startbefehl', e.message); } });
 ipcMain.on('pty:resize', (_e, id, cols, rows) => {
   try { ptys.get(id)?.resize(Math.max(cols, 2), Math.max(rows, 1)); } catch {}
 });
@@ -310,12 +313,12 @@ ipcMain.handle('session:load', () => {
   } catch { return null; }
 });
 
-const whichBin = (cmd) => { for (const d of [...(process.env.PATH || '').split(':'), path.join(os.homedir(), '.local', 'bin'), path.join(os.homedir(), '.npm-global', 'bin'), path.join(os.homedir(), '.opencode', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']) { const f = path.join(d, cmd); try { fs.accessSync(f, fs.constants.X_OK); return f; } catch {} } return null; };
+const whichBin = WIN ? W.which : (cmd) => { if (HIDDEN && process.env.TERMDECK_NUR_PFAD) { const f = process.env.PATH.split(':').map((d) => path.join(d, cmd)).find((x) => fs.existsSync(x)); return f || null; } for (const d of [...(process.env.PATH || '').split(':'), path.join(path.home(), '.local', 'bin'), path.join(path.home(), '.npm-global', 'bin'), path.join(path.home(), '.opencode', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']) { const f = path.join(d, cmd); try { fs.accessSync(f, fs.constants.X_OK); return f; } catch {} } return null; };
 const agents = require('./agents.js');
 const oc = require('./opencode.js')({ which: whichBin });
 
 // ---------- KI-Status: Claude-Code-Sitzungen in den Terminals erkennen ----------
-const CLAUDE_DIR = process.env.TERMDECK_CLAUDE_DIR || path.join(os.homedir(), '.claude');
+const CLAUDE_DIR = process.env.TERMDECK_CLAUDE_DIR || path.join(path.home(), '.claude');
 const transcripts = new Map(); // Datei -> { offset, rest, model, ctx, out }
 
 function procTable() {
@@ -428,7 +431,7 @@ function pollAi() {
 setInterval(pollAi, 2000);
 
 // ---------- Codex ----------
-const CODEX_DIR = process.env.TERMDECK_CODEX_DIR || path.join(os.homedir(), '.codex');
+const CODEX_DIR = process.env.TERMDECK_CODEX_DIR || path.join(path.home(), '.codex');
 const codexFiles = new Map(); // codex-pid -> rollout-Datei
 const codexState = new Map(); // Datei -> Zustand
 
@@ -706,7 +709,7 @@ ipcMain.handle('accounts:rename', (_e, key, label) => {
 
 // ---------- Übernahme: Sitzungen aus anderen Terminal-Fenstern holen ----------
 const TERM_APPS = /^(Terminal$|iTerm2|ghostty|gnome-terminal-|ptyxis|kgx|tilix|terminator|konsole|xfce4-terminal|kitty|alacritty|xterm|wezterm|foot)/;
-const SHELLS = new Set(['bash', 'zsh', 'fish', 'sh', 'dash']);
+const SHELLS = new Set(['bash', 'zsh', 'fish', 'sh', 'dash', 'powershell', 'cmd', 'pwsh']);
 const pending = new Map(); // claude-pid -> { cancelled }
 
 // Claude-Sitzungen, die außerhalb von TARVI laufen (nur zur Ansicht in der Team-Ansicht)
@@ -723,7 +726,7 @@ function outsideClaudes(t, crew) {
 }
 
 const alive = proz.alive;
-function readSess(pid) { try { return JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, 'sessions', `${pid}.json`), 'utf8')); } catch { return null; } }
+function readSess(pid) { try { const s = JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, 'sessions', `${pid}.json`), 'utf8')); if (WIN && s.cwd) s.cwd = path.slash(s.cwd); return s; } catch { return null; } }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const procCwd = proz.cwd, ppidOf = proz.ppid;
 
@@ -821,7 +824,7 @@ ipcMain.handle('takeover:shell', (_e, { pid, close }) => {
 // ---------- Spracheingabe (lokales Whisper) ----------
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 function settings() { try { return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { return {}; } }
-const VOICE_PY = process.env.TERMDECK_VOICE_PY || path.join(os.homedir(), '.local', 'share', 'termdeck', 'voice-venv', 'bin', 'python');
+const VOICE_PY = process.env.TERMDECK_VOICE_PY || (WIN ? path.join(app.getPath('userData'), 'sprache', 'venv', 'Scripts', 'python.exe') : path.join(path.home(), '.local', 'share', 'termdeck', 'voice-venv', 'bin', 'python'));
 const NO_VOICE = 'Die Spracheingabe ist noch nicht eingerichtet. Unter „Team“, „Anschlüsse“ geht das mit einem Klick';
 let voice = null; // { proc, ready, waiting: Map, readyWaiters: [] }
 let voiceSeq = 1;
@@ -829,14 +832,14 @@ function startVoice() {
   if (voice) return voice;
   if (!fs.existsSync(VOICE_PY)) return null;
   const cfg = settings().voice || {};
-  const proc = spawn(VOICE_PY, ['-I', path.join(__dirname, 'voice', 'stt_server.py')], {
+  const proc = spawn(VOICE_PY, ['-I', '-X', 'utf8', path.join(__dirname, 'voice', 'stt_server.py')], {
     env: { ...process.env, TERMDECK_STT_MODEL: cfg.model || 'small', HF_HUB_OFFLINE: '1' },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   voice = { proc, ready: false, error: null, waiting: new Map(), readyWaiters: [] };
-  let buf = '';
+  let buf = ''; proc.stdout.setEncoding('utf8'); // Umlaute können auf zwei Lieferungen verteilt sein
   proc.stdout.on('data', (d) => {
-    buf += d.toString();
+    buf += d;
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i); buf = buf.slice(i + 1);
@@ -892,7 +895,7 @@ meetings = require('./meeting.js')({
     const opts = { title: 'Ordner für Protokolle auswählen', buttonLabel: 'Ordner verwenden', properties: ['openDirectory', 'createDirectory'] };
     const w = BrowserWindow.fromWebContents(wc);
     const r = await (w ? dialog.showOpenDialog(w, opts) : dialog.showOpenDialog(opts));
-    return r.canceled ? null : r.filePaths[0] || null;
+    return r.canceled || !r.filePaths[0] ? null : path.slash(r.filePaths[0]);
   },
 });
 // Gesprächsmodus: zusätzlich zum Mikrofon das mitschneiden, was aus dem Lautsprecher/Headset kommt
@@ -965,7 +968,7 @@ ipcMain.handle('img:thumb', (_e, p) => {
   } catch { return null; }
 });
 ipcMain.handle('out:thumb', (_e, id) => outs.thumb(String(id), small));
-ipcMain.handle('out:open', async (_e, id, folder) => { const x = outs.get(String(id)); if (!x) return { error: 'Das gibt es nicht mehr.' }; if (HIDDEN || SHOT) { console.log('OPEN', x.path || x.url); if (!folder) outs.seen(x.id); return { ok: true }; } const el = require('electron').shell; if (x.url) await el.openExternal(x.url); else if (folder) el.showItemInFolder(x.path); else { const e = await el.openPath(x.path); if (e) return { error: 'Die Datei ließ sich nicht öffnen.' }; outs.seen(x.id); } return { ok: true }; });
+ipcMain.handle('out:open', async (_e, id, folder) => { const x = outs.get(String(id)); if (!x) return { error: 'Das gibt es nicht mehr.' }; if (HIDDEN || SHOT) { console.log('OPEN', x.path || x.url); if (!folder) outs.seen(x.id); return { ok: true }; } const el = require('electron').shell; if (x.url) await el.openExternal(x.url); else if (folder) el.showItemInFolder(WIN ? x.path.replace(/\//g, '\\') : x.path); else { const e = await el.openPath(x.path); if (e) return { error: 'Die Datei ließ sich nicht öffnen.' }; outs.seen(x.id); } return { ok: true }; });
 // Schlüssel für Fish Audio: in der Oberfläche eingetragen und verschlüsselt abgelegt oder aus einer eigenen Datei (speech.keyFile)
 let fishKey_ = null; const speechConf = () => { const c = settings().speech || {}; if (!c.sealed) return c; if (fishKey_?.pass !== c.sealed.pass || (!fishKey_.key && Date.now() - fishKey_.at > 30000)) fishKey_ = { pass: c.sealed.pass, key: mail.unseal(c.sealed), at: Date.now() }; return { ...c, key: fishKey_.key }; };
 const speech = require('./speech.js')({ tmpDir: path.join(TEAM_BASE, 'team'), config: speechConf });
@@ -974,13 +977,13 @@ const share = require('./teilen.js')({ broadcast, ownPids: () => app.getAppMetri
 ipcMain.handle('share:set', (_e, on) => (on ? share.start() : share.stop()));
 app.on('will-quit', () => share.stop());
 // Spricht ein Agent, wird anderer Ton leiser
-const duck = (MAC ? require('./mac.js').leiser : require('./leiser.js'))({ file: path.join(TEAM_BASE, 'team', 'leiser.json'), ownPids: () => [process.pid, ...app.getAppMetrics().map((m) => m.pid)], enabled: () => team?.ducking() !== false, soft: () => team?.hushing() });
+const duck = (MAC ? require('./mac.js').leiser : WIN ? W.leiser : require('./leiser.js'))({ file: path.join(TEAM_BASE, 'team', 'leiser.json'), ownPids: () => [process.pid, ...app.getAppMetrics().map((m) => m.pid)], enabled: () => team?.ducking() !== false, soft: () => team?.hushing() });
 ipcMain.handle('speech:duck', (_e, ms, hush) => (ms ? duck.on(ms, !!hush) : duck.off())); duck.heal(); app.on('will-quit', () => duck.stop());
 team = require('./team.js')({
   schleier: Schleier, lesen: (d) => buero?.lesen?.(d) || Promise.resolve(''),
   takeover, outs, idleSec, updated: () => fresh.ready(),
   hearing: () => fs.existsSync(VOICE_PY), speaking: speech.available, fish: () => speech.status().ready, codeDir: __dirname,
-  voices: speech.voices, brief: (r) => zentrale.brief(r), ...(HIDDEN && !process.env.TERMDECK_CHRONIK ? {} : { tell: (r) => zentrale.tell(r) }), backup: { to: HIDDEN ? path.join(TEAM_BASE, 'sicherung') : path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'termdeck/sicherung'), vault: HIDDEN ? null : safeStorage },
+  voices: speech.voices, brief: (r) => zentrale.brief(r), ...(HIDDEN && !process.env.TERMDECK_CHRONIK ? {} : { tell: (r) => zentrale.tell(r) }), backup: { to: HIDDEN ? path.join(TEAM_BASE, 'sicherung') : path.join(process.env.XDG_DATA_HOME || path.join(path.home(), '.local/share'), 'termdeck/sicherung'), vault: HIDDEN ? null : safeStorage },
   phone: () => phone, social: () => social, buero: () => buero, oc, which: whichBin, kidsOf: (ptyId) => { const p = ptys.get(ptyId); return p ? kidsOfPid(p.pid).length : 0; },
   codexModels: () => (whichBin('codex') ? agents.codexModels(CODEX_DIR) : []),
   // Schlafen: womit die Sitzung später weitergeht, ob im Terminal noch etwas anderes läuft, und Terminal schließen
@@ -990,7 +993,7 @@ team = require('./team.js')({
   inMain: (ptyId) => !!win && !win.isDestroyed() && owners.get(ptyId) === win.webContents,
   closePty: (ptyId) => { const p = ptys.get(ptyId); if (p) { reap(p); try { p.kill(); } catch {} } },
   memory: (pid) => { let kb = 0; for (const p of [pid, ...kidsOfPid(pid)]) kb += proz.kb(p); return Math.round(kb / 1024); },
-  openUrl: (u) => { if (HIDDEN || SHOT) console.log('OPEN', u); else require('electron').shell.openExternal(u); }, reveal: (f) => { if (HIDDEN || SHOT) console.log('REVEAL', f); else require('electron').shell.showItemInFolder(f); }, docker: !HIDDEN, mail: () => mail, seal: (p) => mail.seal(p), unseal: (c) => mail.unseal(c), zdefault: () => settings().team?.model || 'claude-sonnet-5-6',
+  openUrl: (u) => { if (HIDDEN || SHOT) console.log('OPEN', u); else require('electron').shell.openExternal(u); }, reveal: (f) => { if (HIDDEN || SHOT) console.log('REVEAL', f); else require('electron').shell.showItemInFolder(WIN ? f.replace(/\//g, '\\') : f); }, docker: !HIDDEN, mail: () => mail, seal: (p) => mail.seal(p), unseal: (c) => mail.unseal(c), zdefault: () => settings().team?.model || 'claude-sonnet-5-6',
   ipcMain, baseDir: TEAM_BASE, claudeDir: CLAUDE_DIR, broadcast: (ch, ...a) => { broadcast(ch, ...a); if (ch === 'team:event') { raeume?.onTeam(a[0]); handy?.event(a[0]); } else if (ch === 'team:state') handy?.state(a[0]); }, ptys, owners, screenOf, transcriptPath, readSess, meetingsDir: path.join(TEAM_BASE, 'meetings'),
   // Hinweis auf dem Schreibtisch nur, wenn TARVI gerade nicht im Vordergrund ist
   notify: (title, body, key) => {
@@ -998,17 +1001,22 @@ team = require('./team.js')({
     try { const n = new Notification({ title, body: String(body || '').slice(0, 180), icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); n.on('click', () => { win?.show(); win?.focus(); win?.webContents.send('team:open', key); }); brief(n); } catch {}
   },
 });
+// KI verbinden ohne Terminal. Im Prüfstand steht statt des Herunterladens ein eigenes Skript
+const ki = require('./anschluss.js')({ ipcMain, broadcast, which: whichBin, pty, claudeDir: CLAUDE_DIR, codexDir: CODEX_DIR, hearing: () => fs.existsSync(VOICE_PY), dataDir: path.slash(app.getPath('userData')), codeDir: path.slash(__dirname), tmp: path.join(TEAM_BASE, 'team', 'ki'),
+  vorn: () => { if (HIDDEN || SHOT || !win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (!win.isFocused()) win.flashFrame(true); }, // nach der Anmeldung im Browser wieder nach vorn
+  openUrl: (u) => { if (HIDDEN || SHOT) console.log('OPEN', u); else require('electron').shell.openExternal(u); }, attrappe: HIDDEN ? (id) => ['/bin/sh', [process.env.TERMDECK_KI_INSTALL || '/bin/false', id]] : null }); app.on('will-quit', () => ki.stop());
 zentrale = require('./zentrale.js')({ oc, dir: path.join(TEAM_BASE, 'team'), which: whichBin, briefing: team.briefing, broadcast, model: () => team.zentraleModel(), name: () => team.zentraleName(), lead: () => team.leadName(), tone: () => team.zentraleTone() });
 // Vorgelesene Nachrichten stammen von anderen. Stehen sie im Zusammenhang, wartet jeder Schritt auf ein Ja, und danach beginnt ein frisches Gespräch ohne sie
 ipcMain.handle('zentrale:ask', async (_e, text, me, files, hint) => {
   const b = await phone.brief(String(text || '')).catch(() => null), q = raeume?.brief(String(text || '')), r = await zentrale.ask(text, me, files, [hint, b?.text, q?.text].filter(Boolean).join('\n')); if (b?.foreign || q?.foreign) { zentrale.stop(); r.foreign = true; } return r;
 });
+ipcMain.handle('zentrale:hilfe', (_e, frage) => require('./hilfe.js').antwort(frage));
 ipcMain.handle('zentrale:history', () => zentrale.history());
 ipcMain.on('zentrale:warm', (_e, me) => zentrale.warm(me));
 ipcMain.on('zentrale:cancel', () => zentrale.cancel());
 ipcMain.on('zentrale:clear', () => zentrale.clear());
 ipcMain.handle('speech:say', (_e, text, voice) => speech.say(Schleier.laut(text), voice));
-ipcMain.on('themes', (e, id) => { try { e.returnValue = id ? require('./themen.js').css(id) : require('./themen.js').list(); } catch (err) { console.error('Design', err.message); e.returnValue = []; } });
+ipcMain.on('themes', (e, id) => { try { e.returnValue = id === '*' ? require('./themen.js').KERNE : id ? require('./themen.js').css(id) : require('./themen.js').list(); } catch (err) { console.error('Design', err.message); e.returnValue = []; } });
 ipcMain.handle('speech:sample', (_e, id) => { const h = /^haus:([a-z]{3,12})$/.exec(String(id)); if (h) try { return fs.readFileSync(path.join(__dirname, 'assets', 'haus', h[1] + '.wav')); } catch { return null; } return speech.sample(id); });
 ipcMain.handle('speech:status', () => { const own = !!settings().speech?.sealed, s = speech.status(); return { ...s, own, lost: own && !s.key }; });
 const live = require('./live.js')({ ipcMain, settings, merken: (o) => { fs.writeFileSync(SETTINGS_FILE + '.neu', JSON.stringify({ ...settings(), ...o }, null, 2), { mode: 0o600 }); fs.renameSync(SETTINGS_FILE + '.neu', SETTINGS_FILE); }, mail: () => mail, phone: () => phone, speech, schleier: Schleier, win: () => win }); app.on('will-quit', () => live.stop());
@@ -1021,11 +1029,11 @@ ipcMain.handle('speech:key', async (_e, k) => {
 });
 ipcMain.handle('speech:available', () => speech.available());
 ipcMain.on('team:focus-window', (_e, id) => { const o = owners.get(id); const w = o && !o.isDestroyed() && BrowserWindow.fromWebContents(o); if (w) { w.show(); w.focus(); } });
-ipcMain.handle('team:pick-folder', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Projektordner auswählen', properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; });
+ipcMain.handle('team:pick-folder', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Projektordner auswählen', properties: ['openDirectory', 'createDirectory'] }); return r.canceled || !r.filePaths[0] ? null : path.slash(r.filePaths[0]); });
 
 ipcMain.on('open:link', (_e, u) => { if (!/^(https?:\/\/|mailto:)[^\s]+$/i.test(String(u))) return; if (HIDDEN) console.log('LINK', u); else require('electron').shell.openExternal(u); });
 let wakeId = null; const wakeUp = (on) => { const P = require('electron').powerSaveBlocker; if (on && wakeId === null) wakeId = P.start('prevent-app-suspension'); else if (!on && wakeId !== null) { P.stop(wakeId); wakeId = null; } };
-const phone = require('./telefon.js')({ wake: wakeUp, boot: require('./mitstart.js')({ app, ...(HIDDEN ? { test: true, dir: path.join(TEAM_BASE, 'autostart') } : {}) }), ipcMain, session, back: (r) => team.callBack(r), forgot: (id) => team.forgetCall(id), own: () => ({ phone: team.leadPhone(), name: team.leadName() }), fishKey: () => { try { return speech.fishKey() || ''; } catch { return ''; } }, dir: TEAM_BASE, send: (m) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('phone:audio', m); }, safeStorage, savePdf: async (md, name, kicker = 'Gesprächsprotokoll') => {
+const phone = require('./telefon.js')({ wake: wakeUp, boot: require('./mitstart.js')({ app, ...(HIDDEN ? { test: true, dir: path.join(TEAM_BASE, 'autostart') } : {}) }), ipcMain, session, back: (r) => team.callBack(r), forgot: (id) => team.forgetCall(id), melde: () => team.waMelde(), own: () => ({ phone: team.leadPhone(), name: team.leadName() }), fishKey: () => { try { return speech.fishKey() || ''; } catch { return ''; } }, dir: TEAM_BASE, send: (m) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('phone:audio', m); }, safeStorage, savePdf: async (md, name, kicker = 'Gesprächsprotokoll') => {
   const buf = await require('./pdf.js').protocolPdf(md, { fallbackTitle: name, kicker }); let f = path.join(app.getPath('downloads'), name + '.pdf');
   if (HIDDEN) f = path.join(TEAM_BASE, name + '.pdf'); else { const r = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow() || undefined, { defaultPath: f, filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled || !r.filePath) return { canceled: true }; f = r.filePath; }
   fs.writeFileSync(f, buf); return { ok: true, file: path.basename(f) };
@@ -1054,14 +1062,14 @@ app.on('will-quit', () => raeume?.stop());
 // Eigene Kanäle bei YouTube, Instagram und Facebook
 let social = null;
 app.whenReady().then(() => { social = require('./social.js')({ ipcMain, dir: TEAM_BASE, session, safeStorage, broadcast, team: () => team, ki: HIDDEN ? (process.env.TERMDECK_SOCIAL_KI ? async (r) => { fs.appendFileSync(process.env.TERMDECK_SOCIAL_KI + '.log', JSON.stringify(r) + '\n'); const l = JSON.parse(fs.readFileSync(process.env.TERMDECK_SOCIAL_KI, 'utf8')); return { text: l[Object.keys(l).find((k) => r.sys.includes(k))] || '' }; } : null) : (r) => zentrale.tell(r), ...(HIDDEN ? { urls: { open: 'aus' } } : {}),
-  tint: (f) => { try { const im = require('electron').nativeImage.createFromPath(f); if (im.isEmpty()) return null; const b = im.resize({ width: 24, height: 24, quality: 'good' }).toBitmap(); let R = 0, G = 0, B = 0, W = 0; for (let i = 0; i < b.length; i += 4) { const [x, y, z] = [b[i + 2], b[i + 1], b[i]], hi = Math.max(x, y, z), lo = Math.min(x, y, z), w = ((hi - lo) / 255) ** 2 + 0.002; R += x * w; G += y * w; B += z * w; W += w; } return [R / W, G / W, B / W].map(Math.round); } catch { return null; } }, open: (u) => { if (HIDDEN) { console.log('OPEN', u); if (process.env.TERMDECK_SOCIAL_API) fetch(u).catch(() => {}); } else require('electron').shell.openExternal(u); }, pick: async (o) => { if (HIDDEN) return process.env.TERMDECK_SOCIAL_PICK ? fs.readFileSync(process.env.TERMDECK_SOCIAL_PICK, 'utf8').trim() : null; const r = await dialog.showOpenDialog(win, o); return r.canceled ? null : r.filePaths[0] || null; },
+  tint: (f) => { try { const im = require('electron').nativeImage.createFromPath(f); if (im.isEmpty()) return null; const b = im.resize({ width: 24, height: 24, quality: 'good' }).toBitmap(); let R = 0, G = 0, B = 0, W = 0; for (let i = 0; i < b.length; i += 4) { const [x, y, z] = [b[i + 2], b[i + 1], b[i]], hi = Math.max(x, y, z), lo = Math.min(x, y, z), w = ((hi - lo) / 255) ** 2 + 0.002; R += x * w; G += y * w; B += z * w; W += w; } return [R / W, G / W, B / W].map(Math.round); } catch { return null; } }, open: (u) => { if (HIDDEN) { console.log('OPEN', u); if (process.env.TERMDECK_SOCIAL_API) fetch(u).catch(() => {}); } else require('electron').shell.openExternal(u); }, pick: async (o) => { if (HIDDEN) return process.env.TERMDECK_SOCIAL_PICK ? fs.readFileSync(process.env.TERMDECK_SOCIAL_PICK, 'utf8').trim() : null; const r = await dialog.showOpenDialog(win, o); return r.canceled || !r.filePaths[0] ? null : path.slash(r.filePaths[0]); },
   ...(HIDDEN && process.env.TERMDECK_SOCIAL_API ? { urls: JSON.parse(process.env.TERMDECK_SOCIAL_API), beat: 700, igWait: 50 } : {}), notify: (title, body) => { if (HIDDEN || SHOT || allWins().some((w) => w.isFocused())) return; const x = new Notification({ title, body, icon: path.join(__dirname, 'assets', 'termdeck.png'), silent: true }); x.on('click', () => { win?.show(); win?.focus(); win?.webContents.executeJavaScript("window.socialUi.show(true, 'videos')"); }); brief(x); } }); });
 app.on('will-quit', () => social?.stop());
 // Büro: Buchhaltung der Firma und Haushalt, mit Ablage und Werkzeug für die Kräfte
 let buero = null;
 app.whenReady().then(() => { const attrappe = process.env.TERMDECK_BUERO_KI; buero = require('./buero.js')({ ipcMain, dir: TEAM_BASE, session, broadcast, schleier: Schleier, team: () => team, node: process.execPath, druck: (h, o) => require('./pdf.js').druck(h, o), briefe: () => team?.briefe || null, ki: HIDDEN ? (attrappe ? async () => ({ text: fs.readFileSync(attrappe, 'utf8') }) : null) : (r) => zentrale.tell(r), mail: () => mail,
   save: async (name, inhalt) => { if (HIDDEN) { const f = path.join(TEAM_BASE, name); fs.writeFileSync(f, inhalt); return f; } const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name) }); if (r.canceled || !r.filePath) return null; fs.writeFileSync(r.filePath, inhalt, { mode: 0o600 }); return r.filePath; },
-  pickDir: async () => { if (HIDDEN) return process.env.TERMDECK_BUERO_ORDNER || null; const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; },
+  pickDir: async () => { if (HIDDEN) return process.env.TERMDECK_BUERO_ORDNER || null; const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled || !r.filePaths[0] ? null : path.slash(r.filePaths[0]); },
   open: (f) => { if (HIDDEN) console.log('OPEN', f); else require('electron').shell.openPath(f); }, reveal: (f) => { if (HIDDEN) console.log('REVEAL', f); else require('electron').shell.openPath(f); },
   klein: (b, w) => { try { const im = require('electron').nativeImage.createFromBuffer(b); return im.isEmpty() || im.getSize().width <= w ? null : im.resize({ width: w, quality: 'best' }).toJPEG(86); } catch { return null; } },
   pixel: (b, l) => { try { const N = require('electron').nativeImage; let im = N.createFromBuffer(b); if (im.isEmpty()) return null; const { width, height } = im.getSize(), p = require('./schwaerzen.js').brennen(Buffer.from(im.toBitmap()), width, height, l); im = N.createFromBitmap(p, { width, height }); if (width > 1700) im = im.resize({ width: 1700, quality: 'best' }); return im.toJPEG(84); } catch { return null; } },

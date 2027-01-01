@@ -1,7 +1,7 @@
 // TARVI – Verbindung mit dem TARVI eines anderen Menschen: Er steht als Mitglied im Team, Aufträge, Rückfragen und Ergebnisse gehen direkt hin und her.
 // Beide Seiten treffen sich in einem eigenen, Ende-zu-Ende verschlüsselten Raum auf dem Raum-Server. Wer den Code hat, muss trotzdem erst angenommen werden.
 // Was ankommt, startet nie von selbst Arbeit, und niemand sieht Agenten, Gespräche oder Dateien der anderen Seite.
-const fs = require('fs'), path = require('path'), R = require('./raum/web/core.js');
+const fs = require('fs'), path = require('./pfad.js'), R = require('./raum/web/core.js');
 const BIG = 200e3, FILE = 90e6, HEAD = 'termdeck:';
 const code = (r) => HEAD + Buffer.from(JSON.stringify([r.base, r.id, r.secret])).toString('base64url');
 function parse(t) {

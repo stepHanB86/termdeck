@@ -1,6 +1,6 @@
 // TARVI – Räume mit Kollegen und Kunden: hält alle Räume verbunden, zeigt sie in einem eigenen, abgetrennten Bereich des Fensters und verbindet sie mit dem Team.
 // Was aus einem Raum kommt, startet nie von selbst Arbeit; was hineingeht, schickt immer der Mensch ab.
-const { screen } = require('electron'), fs = require('fs'), path = require('path'), R = require('./raum/web/core.js');
+const { screen } = require('electron'), fs = require('fs'), path = require('./pfad.js'), R = require('./raum/web/core.js');
 const WEB = path.join(__dirname, 'raum', 'web'), ORIGIN = 'raum://app', TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const CSP = "default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https: wss: http://127.0.0.1:* ws://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-src 'none'";
 const clip = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -69,7 +69,7 @@ module.exports = function raeume({ ipcMain, session, WebContentsView, desktopCap
   function setMe(m) { cfg.me = { name: clip(m.name, 80), org: clip(m.org, 80) }; write(CF, cfg); }
   // ---------- Aufnahmen: gehören zum Raum, liegen aber nur hier, bis du das Protokoll hineinstellst ----------
   let tapes = read(path.join(box, 'aufnahmen.json'), []); const saveTapes = () => write(path.join(box, 'aufnahmen.json'), tapes), recs = (id) => tapes.filter((t) => t.room === id).flatMap((t) => { const m = meetings?.get(t.rec)?.meta; return m ? [{ rec: t.rec, treff: t.treff, at: t.at, out: !!t.out, status: m.status, title: m.title }] : []; }).reverse();
-  function onMeeting(id) { const t = tapes.find((x) => x.rec === id); if (!t) return; const m = meetings?.get(id)?.meta; send('recs', t.room); if (m?.status === 'done' && !t.told) { t.told = true; saveTapes(); const r = byId(t.room); if (r) broadcast('raum:event', { kind: 'note', id: r.id, room: r.title, text: `Das Protokoll zum Meeting „${r.title}“ ist fertig. Du findest es im Raum unter „Meetings“. Die anderen sehen es erst, wenn du es dort freigibst.` }); } }
+  function onMeeting(id) { const t = tapes.find((x) => x.rec === id); if (!t) return; const m = meetings?.get(id)?.meta; send('recs', t.room); if (m?.status === 'done' && !t.told) { t.told = true; saveTapes(); const r = byId(t.room); if (r) broadcast('raum:event', { kind: 'note', id: r.id, room: r.title, text: `Das Protokoll zum Meeting „${r.title}“ ist fertig. Du findest es im Raum unter „Vergangene Meetings“. Die anderen sehen es erst, wenn du es dort freigibst.` }); } }
   // ---------- Team ----------
   async function give({ id, tid, key }) {
     const x = run.get(id), s = x?.c.state(), t = s?.tasks.find((y) => y.id === tid), T = team(), p = T?.state().people[key]; if (!t || !p) return { error: 'Die Aufgabe oder die Kraft gibt es nicht mehr.' }; const who = nameIn(s, t.from), files = [];

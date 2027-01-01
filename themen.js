@@ -2,19 +2,26 @@
 // Zustands- und Abteilungsfarben bleiben unangetastet. „Graphit“ ist das Ausgangsdesign und ändert nichts.
 // Nach Änderungen hier „node themen.js“ ausführen: Das schreibt die Farben für die Handy-App neu (test/unit.js achtet darauf)
 'use strict';
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('./pfad.js');
 const lin = (x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4), gam = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
 function toLch(h) { const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255)), l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b), a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, q = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s; return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(a, q)]; }
 function toHex([L, C, H]) { const a = C * Math.cos(H * Math.PI / 180), b = C * Math.sin(H * Math.PI / 180), l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3; return '#' + [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map((x) => Math.round(255 * Math.min(1, Math.max(0, gam(Math.max(0, x))))).toString(16).padStart(2, '0')).join(''); }
 
-// Farbpaare immer [hell, dunkel]. grund: Verlauf der Fläche von oben nach unten, metall: Material der Kugel, streif: Randlicht darauf
+// Farbpaare immer [hell, dunkel]. grund: Verlauf der Fläche von oben nach unten, metall: Material der Zentrale, streif: Randlicht darauf
+// kern: womit die Zentrale beginnt, solange nichts anderes gewählt ist. plasma: die beiden Farben für Plasma und Partikel, innen und außen
+const KERNE = [
+  { id: 'flach', name: 'Flach', note: 'ein ruhiger Kreis' },
+  { id: 'klassisch', name: 'Klassisch', note: 'passend zu *' },
+  { id: 'plasma', name: 'Plasma', note: 'Lichtbögen im Glas' },
+  { id: 'schwarm', name: 'Partikel', note: 'Teilchen in Strömung' },
+];
 const LIST = [
-  { id: 'graphit', form: 'kreisel', name: 'Graphit', note: 'neutral und ruhig', grund: [['#caced5', '#caced5', '#caced5'], ['#1a1d22', '#1a1d22', '#1a1d22']], karte: ['#dfe2e7', '#262a31'], dim: ['#414954', '#a9b0bb'], metall: [[0.93, 0.81, 0.63], [0.60, 0.62, 0.66]], kugel: ['#99a2b1', '#6d7686'] },
-  { id: 'petrol', form: 'kupfer', name: 'Petrol', note: 'mit Kupferkugel', ton: [150, 205], satt: [0.008, 0.019], auf: 0.018, ab: 0, grund: [['#dfe1da', '#dadcd5', '#cdd1cb'], ['#2c3c40', '#223033', '#182427']], karte: ['#e8e9e3', '#2c3b3e'], dim: ['#33403f', '#b4c0c0'], metall: [[0.80, 0.40, 0.27], [0.76, 0.36, 0.24]], streif: 0.12, kugel: ['#b5623f', '#a95532'] },
-  { id: 'instrument', form: 'gitter', name: 'Instrument', note: 'kühl und präzise', ton: [250, 250], satt: [0.004, 0.004], auf: 0.004, ab: 0.008, grund: [['#dfe2e6', '#d3d7dc', '#c6cad0'], ['#30343a', '#25282d', '#1c1e22']], karte: ['#e2e5e9', '#2c2f35'], feld: '#c5cbd4', dim: ['#3a3f47', '#adb1b8'], metall: [[0.80, 0.82, 0.86], [0.66, 0.67, 0.70]], kugel: ['#a9adb5', '#868a92'] },
-  { id: 'werkbank', form: 'iris', name: 'Werkbank', note: 'warm, dunkler Stahl', ton: [82, 70], satt: [0.013, 0.010], auf: 0.012, ab: 0.006, grund: [['#e2dcd0', '#d9d3c7', '#cbc4b6'], ['#3a342d', '#2d2924', '#231f1b']], karte: ['#e6e1d7', '#37322c'], dim: ['#3f3a31', '#bab3a8'], metall: [[0.50, 0.52, 0.56], [0.42, 0.45, 0.50]], kugel: ['#747b87', '#59616e'] },
-  { id: 'klarglas', form: 'glas', name: 'Klarglas', note: 'blau und leicht', ton: [262, 268], satt: [0.012, 0.026], auf: 0.02, ab: 0, grund: [['#e3e7f2', '#d3d9e8', '#c1c8da'], ['#3a4468', '#252c43', '#1a1f31']], karte: ['#e9edf7', '#2e3650'], feld: '#c9d1e6', glas: ['#ffffff80', '#ffffff14'], dim: ['#363d52', '#bcc3d8'], metall: [[0.88, 0.90, 0.96], [0.74, 0.77, 0.84]], kugel: ['#b3bbd0', '#8e97b0'] },
-  { id: 'schlicht', form: 'schlicht', name: 'Schlicht', note: 'nur das Nötigste, ohne Bilder', ton: [260, 260], satt: [0.002, 0.003], auf: 0, ab: 0, flach: true, grund: [['#fbfbfc', '#fbfbfc', '#fbfbfc'], ['#121315', '#121315', '#121315']], karte: ['#ffffff', '#1a1b1e'], feld: '#eceef1', dim: ['#4a4f58', '#adb2bb'], metall: [[0.9, 0.9, 0.9], [0.6, 0.6, 0.6]], kugel: ['#ffffff', '#1c1d20'] },
+  { id: 'graphit', kern: 'klassisch', plasma: [[0.84, 0.90, 1], [0.50, 0.57, 0.70]], form: 'kreisel', name: 'Graphit', note: 'neutral und ruhig', grund: [['#caced5', '#caced5', '#caced5'], ['#1a1d22', '#1a1d22', '#1a1d22']], karte: ['#dfe2e7', '#262a31'], dim: ['#414954', '#a9b0bb'], metall: [[0.93, 0.81, 0.63], [0.60, 0.62, 0.66]], kugel: ['#99a2b1', '#6d7686'] },
+  { id: 'petrol', kern: 'klassisch', plasma: [[1, 0.66, 0.38], [0.93, 0.33, 0.22]], form: 'kupfer', name: 'Petrol', note: 'mit warmem Kupfer', ton: [150, 205], satt: [0.008, 0.019], auf: 0.018, ab: 0, grund: [['#dfe1da', '#dadcd5', '#cdd1cb'], ['#2c3c40', '#223033', '#182427']], karte: ['#e8e9e3', '#2c3b3e'], dim: ['#33403f', '#b4c0c0'], metall: [[0.80, 0.40, 0.27], [0.76, 0.36, 0.24]], streif: 0.12, kugel: ['#b5623f', '#a95532'] },
+  { id: 'instrument', kern: 'schwarm', plasma: [[0.72, 0.9, 1], [0.38, 0.62, 0.95]], form: 'gitter', name: 'Instrument', note: 'kühl und präzise', ton: [250, 250], satt: [0.004, 0.004], auf: 0.004, ab: 0.008, grund: [['#dfe2e6', '#d3d7dc', '#c6cad0'], ['#30343a', '#25282d', '#1c1e22']], karte: ['#e2e5e9', '#2c2f35'], feld: '#c5cbd4', dim: ['#3a3f47', '#adb1b8'], metall: [[0.80, 0.82, 0.86], [0.66, 0.67, 0.70]], kugel: ['#a9adb5', '#868a92'] },
+  { id: 'werkbank', kern: 'klassisch', plasma: [[1, 0.7, 0.34], [1, 0.3, 0.1]], form: 'iris', name: 'Werkbank', note: 'warm, dunkler Stahl', ton: [82, 70], satt: [0.013, 0.010], auf: 0.012, ab: 0.006, grund: [['#e2dcd0', '#d9d3c7', '#cbc4b6'], ['#3a342d', '#2d2924', '#231f1b']], karte: ['#e6e1d7', '#37322c'], dim: ['#3f3a31', '#bab3a8'], metall: [[0.50, 0.52, 0.56], [0.42, 0.45, 0.50]], kugel: ['#747b87', '#59616e'] },
+  { id: 'klarglas', kern: 'plasma', plasma: [[0.45, 0.8, 1], [0.48, 0.45, 1]], form: 'glas', name: 'Klarglas', note: 'blau und leicht', ton: [262, 268], satt: [0.012, 0.026], auf: 0.02, ab: 0, grund: [['#e3e7f2', '#d3d9e8', '#c1c8da'], ['#3a4468', '#252c43', '#1a1f31']], karte: ['#e9edf7', '#2e3650'], feld: '#c9d1e6', glas: ['#ffffff80', '#ffffff14'], dim: ['#363d52', '#bcc3d8'], metall: [[0.88, 0.90, 0.96], [0.74, 0.77, 0.84]], kugel: ['#b3bbd0', '#8e97b0'] },
+  { id: 'schlicht', kern: 'flach', plasma: [[0.8, 0.86, 0.95], [0.5, 0.6, 0.8]], form: 'schlicht', name: 'Schlicht', note: 'nur das Nötigste, ohne Bilder', ton: [260, 260], satt: [0.002, 0.003], auf: 0, ab: 0, flach: true, grund: [['#fbfbfc', '#fbfbfc', '#fbfbfc'], ['#121315', '#121315', '#121315']], karte: ['#ffffff', '#1a1b1e'], feld: '#eceef1', dim: ['#4a4f58', '#adb2bb'], metall: [[0.9, 0.9, 0.9], [0.6, 0.6, 0.6]], kugel: ['#ffffff', '#1c1d20'] },
 ];
 const get = (id) => LIST.find((t) => t.id === id) || LIST[0];
 function tint(t, hex) {
@@ -60,14 +67,14 @@ function raum(id, hell, src) {
   return `${done.get(k)}\n:root { color-scheme: ${hell ? 'light' : 'dark'}; --bg: ${g(2)}; --panel: ${ld(t.karte)}; --dim: ${ld(t.dim)}; }\n${t.ton && !t.flach ? `body:not(.in-meet) { background: ${GRAIN}, radial-gradient(1150px 700px at 50% 60px, ${g(0)} 0, ${g(1)} 46%, ${g(2)} 100%) ${g(2)}; }\n` : ''}`;
 }
 const grundton = (id, hell) => get(id).grund[hell ? 0 : 1][2];
-const list = () => LIST.map(({ id, form, name, note, grund, karte, dim, metall, streif, kugel }) => ({ id, form, name, note, grund, karte, dim, metall, streif, kugel }));
+const list = () => LIST.map(({ id, kern, plasma, form, name, note, grund, karte, dim, metall, streif, kugel }) => ({ id, kern, plasma, form, name, note, grund, karte, dim, metall, streif, kugel }));
 
 // ---------- Handy ----------
 const BASE = { btn: ['#eceef1', '#373b43'], press: ['#d3d7dd', '#444952'], well: ['#bbc0c8', '#15171b'], full: ['#20252d', '#e6e8ec'], ink: ['#12151a', '#f3f5f7'] };
 function phoneVars(t) { const v = Object.fromEntries(Object.entries(BASE).map(([k, p]) => [k, p.map((x, i) => (!i && k === 'well' && t.feld) || tint(t, x))])), g = t.grund; return { bg: [g[0][2], g[1][2]], oben: t.ton ? [g[0][1], g[1][1]] : [g[0][2], g[1][2]], panel: t.karte, ...v, dim: t.dim, m: t.kugel }; }
 const phone = () => ({
   'themen.css': `/* Aus themen.js erzeugt, nicht von Hand ändern */\n${LIST.map((t) => `${t.ton ? '' : ':root, '}[data-thema=${t.id}] { ${Object.entries(phoneVars(t)).map(([k, p]) => `--${k}: ${ld(p)};`).join(' ')} }`).join('\n')}\n`,
-  'themen.js': `// Aus themen.js erzeugt, nicht von Hand ändern\nwindow.THEMEN = ${JSON.stringify(LIST.map((t) => ({ id: t.id, form: t.form, name: t.name, note: t.note, oben: phoneVars(t).oben, metall: t.metall, streif: t.streif })))};\n`,
+  'themen.js': `// Aus themen.js erzeugt, nicht von Hand ändern\nwindow.THEMEN = ${JSON.stringify(LIST.map((t) => ({ id: t.id, kern: t.kern, plasma: t.plasma, form: t.form, name: t.name, note: t.note, oben: phoneVars(t).oben, metall: t.metall, streif: t.streif })))};\nwindow.KERNE = ${JSON.stringify(KERNE)};\n`,
 });
-module.exports = { list, css, raum, grundton, tint, phone, phoneVars, LIST };
+module.exports = { list, css, raum, grundton, tint, phone, phoneVars, LIST, KERNE };
 if (require.main === module) for (const [f, t] of Object.entries(phone())) fs.writeFileSync(path.join(__dirname, 'raum', 'web', 'handy', f), t);

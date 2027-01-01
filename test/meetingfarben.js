@@ -18,6 +18,7 @@ module.exports = async ({ lab, mk }) => {
       if (m.links !== 1 || m.schema !== (hell ? 'light' : 'dark') || !m.bg.every((x, j) => Math.abs(x - soll[j]) < 3)) fehler.push(`${wo}: ${JSON.stringify(m)} statt ${soll}`); if (m.bad.length) fehler.push(`${wo}: zu schwach: ${m.bad.join(', ')}`);
       if (process.env.BILD && system === 'light') { await sleep(150); await S.shot(`${process.env.BILD}${t.id}-${hell ? 'hell' : 'dunkel'}.png`); }
     }
+    if (process.env.BILD) { await S.cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 2, mobile: false }); await sleep(600); await S.shot(process.env.BILD + '390.png'); }
     assert.deepEqual(fehler, []); console.log(`  ✓ Meeting trägt alle ${LIST.length} Designs, hell und dunkel, unabhängig vom System`);
   } finally { S?.end(); await L.close(); await W.close(); }
 };

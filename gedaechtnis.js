@@ -1,6 +1,6 @@
 // TARVI – Gedächtnis der Firma: verbindet Nachrichtenbuch, Chronik (chronik.js), Teamwissen (notizen.js) und Sperren (sperre.js).
 // Alles, was im Team geschieht, läuft hier durch. Eingetragen wird automatisch, niemand muss daran denken.
-const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
+const fs = require('fs'), path = require('./pfad.js'), { spawn } = require('child_process');
 const HOUR = 36e5, { SONST } = require('./chronik.js');
 module.exports = function gedaechtnis({ dir, home, S, agents, book, know, deptChain, outside, expand, nameOf, dirs = () => [], tell = null, backup = null, claudeDir = '', log = () => {}, changed = () => {}, now = () => Date.now(), live = true }) {
   const root = path.join(dir, 'chronik'); fs.mkdirSync(root, { recursive: true, mode: 0o700 });
@@ -73,7 +73,7 @@ module.exports = function gedaechtnis({ dir, home, S, agents, book, know, deptCh
   notes.write(); const T = []; if (live) { T.push(setTimeout(beat, 20000), setInterval(beat, 10 * 6e4)); T.forEach((t) => t.unref?.()); }
   // Welche Projekte gehören zu einer Kraft? Danach richtet sich, was sie an Wissen mitbekommt
   const mine = (key, dirs) => [...new Set(dirs.filter(Boolean).flatMap((d) => projects().filter((p) => p.path && (d === p.path || d.startsWith(p.path + '/') || p.path.startsWith(d + '/'))).map((p) => p.name)))].filter((n) => sp.level({ p: n }) === 'voll');
-  const guide = (key, dirs) => (outside(key) || sp.level({ key }) !== 'voll' ? '' : `${notes.guide(mine(key, dirs))}${(() => { const z = sp.rules().zeit.filter((x) => !/^[~/]/.test(x)); return z.length ? `\n\nGesperrte Bereiche: ${z.join(', ')}. Dazu keine solchen Zeilen, auch nicht umschrieben.` : ''; })()}`);
+  const guide = (key, dirs) => (outside(key) || sp.level({ key }) !== 'voll' ? '' : `${notes.guide(mine(key, dirs))}${(() => { const z = sp.rules().zeit.filter((x) => !path.ganz(x)); return z.length ? `\n\nGesperrte Bereiche: ${z.join(', ')}. Dazu keine solchen Zeilen, auch nicht umschrieben.` : ''; })()}`);
   const ops = {
     chronik: () => ({ ok: true, today: chr.dayOf(now()), days: chr.list(), projects: projects().map((p) => ({ name: p.name, dept: p.dept, level: sp.level({ p: p.name }) })).filter((p) => p.level !== 'aus'), rules: sp.rules(), all: [...new Set([...projects().map((p) => p.name), ...S().depts.map((d) => d.name)])], reading, back, open: notes.open().length, file: root }),
     'chronik-day': ({ day }) => chr.day(day), 'chronik-places': (o) => chr.places(o), 'chronik-search': (o) => ({ ...chr.search({ ...o, n: Math.min(100, +o.n || 40) }), notes: o.q ? notes.list().filter((x) => { const h = `${x.text} ${x.why || ''} ${x.p || ''}`.toLowerCase(); return (!o.p || x.p === o.p) && String(o.q).toLowerCase().split(/\s+/).filter(Boolean).every((w) => h.includes(w)); }).slice(0, 40) : [] }),

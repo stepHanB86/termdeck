@@ -2,7 +2,7 @@
 // f: { id, name, on, when, steps: [{ to, text, cond }], next, run, hist }
 // when: { kind: 'every', min, from, to, days } | { kind: 'daily', at, days } | { kind: 'monthly', day, at } | { kind: 'once', at }
 //     | { kind: 'folder', path } | { kind: 'after', key } | { kind: 'manual' }      days: 0 = Sonntag … 6 = Samstag, leer = alle
-const fs = require('fs'), path = require('path'), os = require('os');
+const fs = require('fs'), path = require('./pfad.js'), os = require('os');
 const HM = /^([01]?\d|2[0-3]):([0-5]\d)$/, PROBLEM = /^[\s*_„"]*PROBLEM\s*:\s*/i, QUIET = /^[\s*_„"]*NICHTS ZU TUN[\s*_.!“"]*$/im;
 const at = (t, hm) => { const d = new Date(t), m = HM.exec(hm); d.setHours(+m[1], +m[2], 0, 0); return d.getTime(); };
 const plus = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
@@ -28,7 +28,7 @@ function cleanWhen(w = {}) {
   if (w.kind === 'daily') return HM.test(w.at) ? { kind: 'daily', at: w.at, ...D } : bad('Um wie viel Uhr?');
   if (w.kind === 'monthly') return HM.test(w.at) && +w.day >= 1 && +w.day <= 31 ? { kind: 'monthly', day: Math.round(+w.day), at: w.at } : bad('An welchem Tag im Monat und um wie viel Uhr?');
   if (w.kind === 'once') return new Date(w.at).getTime() > Date.now() ? { kind: 'once', at: new Date(w.at).toISOString() } : bad('Dieser Zeitpunkt liegt in der Vergangenheit.');
-  if (w.kind === 'folder') { const p = path.resolve(String(w.path || '').trim().replace(/^~(?=\/|$)/, os.homedir())); try { if (w.path && fs.statSync(p).isDirectory()) return { kind: 'folder', path: p }; } catch {} return bad('Diesen Ordner gibt es nicht.'); }
+  if (w.kind === 'folder') { const p = path.resolve(String(w.path || '').trim().replace(/^~(?=\/|$)/, path.home())); try { if (w.path && fs.statSync(p).isDirectory()) return { kind: 'folder', path: p }; } catch {} return bad('Diesen Ordner gibt es nicht.'); }
   if (w.kind === 'after') return w.key ? { kind: 'after', key: String(w.key) } : bad('Nach wem soll der Ablauf starten?');
   return { kind: 'manual' };
 }

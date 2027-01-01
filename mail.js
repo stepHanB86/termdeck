@@ -2,7 +2,7 @@
 // Einstellungen: ~/.config/termdeck/mail.json. Das Passwort wird mit dem System-Schlüsselbund verschlüsselt
 // (Electron safeStorage) und nie an die Oberfläche gegeben.
 const fs = require('fs');
-const path = require('path');
+const path = require('./pfad.js');
 const nodemailer = require('nodemailer');
 
 const ADDR = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;

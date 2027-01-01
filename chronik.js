@@ -3,7 +3,7 @@
 // Gespeichert wird je Ereignis ein Satz (say) mit Uhrzeit, wer und Stelle, nie der ganze Wortlaut. Den Tagesbericht schreibt bericht.js.
 // zu = gesperrter Bereich: nur Zeit, Beteiligte und Art, nie Inhalt (sperre.js).
 // Eine Tagesdatei liegt daneben als lesbares Markdown.
-const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFile } = require('child_process');
+const fs = require('fs'), path = require('./pfad.js'), crypto = require('crypto'), { execFile } = require('child_process');
 const geheim = require('./geheim.js');
 const dayOf = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const isDay = (d) => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));

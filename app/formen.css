@@ -34,8 +34,6 @@
 [data-thema=schlicht] #team#team .tm-orb { order: 2; width: 64px; height: 64px; margin: 6px 0 2px; border: 1.5px solid light-dark(#6b7078, #8a9099); border-radius: 50%; background: light-dark(#fff, #1c1d20); }
 [data-thema=schlicht] #team#team .tm-orb::before, [data-thema=schlicht] #team#team .tm-orb::after { display: none; }
 [data-thema=schlicht] #team#team .orb-st { order: 3; margin: 0; } [data-thema=schlicht] #team#team .orb-ic { width: 40px; height: 40px; }
-[data-thema=schlicht] #team#team[data-voice=listen] .tm-orb { background: light-dark(#14161a, #f1f3f6); border-color: transparent; } [data-thema=schlicht] #team#team[data-voice=listen] .orb-ic { color: light-dark(#fff, #14161a); }
-[data-thema=schlicht] #team#team:is([data-voice=think], [data-voice=hear], [data-voice=speak]) .tm-orb { border-width: 3px; border-color: light-dark(#14161a, #f1f3f6); }
 [data-thema=schlicht] #team#team .d-head, [data-thema=schlicht] #team#team .all-head { min-height: 0 !important; padding: 0 2px 9px !important; border: 0; border-bottom: 1.5px solid light-dark(#14161a, #d9dce1) !important; border-radius: 0; background: none !important; box-shadow: none !important; }
 [data-thema=schlicht] #team#team .sub-dept .d-head { border-bottom: 1px solid var(--z) !important; }
 [data-thema=schlicht] #team#team .d-head::before, [data-thema=schlicht] #team#team .d-head::after { display: none; }

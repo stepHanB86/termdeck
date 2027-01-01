@@ -1,0 +1,19 @@
+{
+  "appId": "io.github.termdeck",
+  "productName": "TARVI",
+  "extraMetadata": { "name": "tarvi", "productName": "TARVI" },
+  "directories": { "output": "release", "buildResources": "release/win-teile" },
+  "asar": false,
+  "npmRebuild": false,
+  "electronLanguages": ["de", "en-US"],
+  "files": ["**/*", "!test/**", "!docs/**", "!release/**", "!raum/server/**", "!raum/server.js", "!telefon/server/**", "!mac/**", "!win/*.{json,sh,nsh}", "!*.sh", "!.node/**", "!node_modules/node-pty/{build,third_party,deps,src}/**", "!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**", "!**/*.{map,pdb}", "!**/__pycache__/**"],
+  "extraResources": [
+    { "from": "release/win-teile/koffi", "to": "app/node_modules/koffi" },
+    { "from": "release/win-teile/koffi-win32-x64", "to": "app/node_modules/@koromix/koffi-win32-x64" }
+  ],
+  "win": { "icon": "assets/termdeck.ico", "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "TARVI-${version}-Windows-Setup.${ext}", "requestedExecutionLevel": "asInvoker" },
+  "nsis": {
+    "oneClick": true, "perMachine": false, "allowElevation": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "TARVI",
+    "installerLanguages": ["de_DE", "en_US"], "language": "1031", "deleteAppDataOnUninstall": false, "uninstallDisplayName": "TARVI", "installerIcon": "assets/termdeck.ico", "uninstallerIcon": "assets/termdeck.ico"
+  }
+}

@@ -59,7 +59,7 @@ Tiles running an AI agent show a badge in the title bar:
 - The top bar sums it up: number of agents, how many are working, total context.
 
 ### Team view: lead your agents like a company
-Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent becomes a member of staff in a department.
+Switch with **Terminals | Team** in the top bar or `Ctrl+Shift+E`. Every agent becomes a member of staff in a department.
 
 - **Org chart:** departments, their staff, what each one is doing right now, the plan and its progress, and
   sub-agents below the agent that started them. Whoever needs an answer is listed at the top.
@@ -84,6 +84,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
   automatic picks prefer unused ones.
 - **Conversation mode:** a second channel listens to the system sound, so the Zentrale hears the other person in a call.
   Only your own microphone can confirm or command.
+- **TARVI knows itself:** a built-in handbook (`hilfe.js`) is part of the Zentrale from the first start. Ask “How do I connect my AI?” or “I only want to hear the results”. It explains, opens the right window, or changes the setting itself. Without a connected AI it answers from the handbook. Lasting permissions still need your yes.
 - **A name for the Zentrale:** click the name above the sphere or say "Du heißt jetzt Aurora". It then answers to that name.
 - **Spoken reports:** a finished agent sums up its work in a few sentences. The speaker icon plays it again.
 - **Files and clipboard:** attach or paste files and copy any transcript.
@@ -109,9 +110,13 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **Fewer permission prompts (*Freigaben*):** choose once for the whole team whether Claude agents work on their own (Claude
   Code's `auto` mode, which still checks and blocks risky steps), ask every time, or keep what Claude Code is set to
   (the default). Tick areas such as deleting, publishing or installing, or add your own commands, that must always ask.
-  The choice survives waking, new hires and restarts. Agents with a mailbox or phone keep their stricter rules.
+  The choice survives waking, new hires and restarts, and covers Codex agents too (Codex reviews its own requests). Agents with a mailbox or phone keep their stricter rules.
+- **Allow once, remembered for good:** a permission card offers “never ask about this again”, a question with a yes or no offers *Ja, und künftig immer*
+  (kept in your own words, for one agent or the whole team), and an agent with a mailbox may be allowed to ask a certain colleague without asking you first.
+  Everything you allowed is listed under *Freigaben* and can be taken back there. Agents that are working switch over as soon as they are free.
 - **Music steps back:** while an agent speaks (and almost to silence while you speak), all other audio (music, YouTube, films) is lowered smoothly and comes back afterwards.
   Linux: PipeWire. macOS: Spotify and Music by their own volume, everything else from macOS 14.4 on; macOS asks once whether TARVI may capture system audio, nothing is recorded for this. Volume sliders stay untouched, calls only step back a little while an agent speaks; switch it off under *Stimmen*.
+- **Hear the discussion or just the result:** under *Stimmen* you choose whether conversations between agents are read aloud. Without them you only hear what is meant for you.
 - **Nobody stalls unnoticed:** an agent that needs something from you (even without a question mark), was cut off, ran into
   a usage limit, never received its job or went silent for 15 minutes shows up at the top right with a button. Or say
   “Mia should carry on”. After a usage limit it can continue by itself.
@@ -148,7 +153,7 @@ Switch with **Kacheln | Team** in the top bar or `Ctrl+Shift+E`. Every agent bec
 - **First start on a new computer:** Claude Code asks for its setup and once per folder whether it may work there. TARVI shows that question under **Für dich**; after you confirm it, waiting agents start by themselves and get their tasks. **Nicht jetzt** lets the agent sleep on; the next task asks again. The phone app shows the question, but you confirm it on the computer.
 - **No sound?** If Fish Audio rejects the key or the free limit is reached, the chat says so and offers the next step.
 - **Mute one agent or everybody:** while an agent speaks, a button with its name sits next to **Alle stumm** at the top, on its card and on its terminal. It stops at once; the others keep talking. The crossed-out speaker brings the voice back. Also by voice (“Mia stumm”, “Mia wieder laut”).
-- **Six designs, each dark and light, each with its own sphere, data lines and card shape:** Graphit (gyroscope), Petrol (copper), Instrument (measuring grid), Werkbank (iris shutter), Klarglas (glass) and Schlicht (no pictures, no sphere, just the essentials). Choose under **Design** at the top left of the team view or by voice (“use the petrol design”, “switch to light”); terminals stay dark. All colors come from `themen.js`; after changing it, run `node themen.js` to update the phone app.
+- **Six designs, each dark and light, each with its own control room, data lines and card shape:** Graphit (gyroscope), Petrol (copper), Instrument (measuring grid), Werkbank (iris shutter), Klarglas (glass) and Schlicht (no pictures, just the essentials). For every design you also pick the look of the control room: *Flach* (a calm circle), *Klassisch* (the design's own shape), *Plasma* (arcs in glass that repel each other, rise with the heat and reach for your pointer) or *Partikel* (2,600 particles on springs in a flow). Choose under **Design** at the top left of the team view or by voice (“use the petrol design”, “switch to light”); terminals stay dark. All colors come from `themen.js`; after changing it, run `node themen.js` to update the phone app.
 - **Readable chat:** steps are summed up in plain words (“Read 3 files and ran a command”), code blocks are folded and paths become file names. *Technical details* in the chat's menu brings everything back.
 - **Folders you have not trusted yet** never block an agent: it starts without them and the chat offers a button. You confirm in Claude Code itself, once.
 - **The Zentrale works by itself:** ask for a drawing, a PDF, a file or anything else a coding agent can do. It starts right away in its own Claude Code session (folder `Zentrale`) and reports back. Permission prompts of Claude Code still come to you.
@@ -510,8 +515,9 @@ On the next start, the tiles come back as they were, and each Claude session con
 
 ## Requirements
 
-- **Linux or macOS.** Developed on Debian 13 with GNOME (X11); built and tested on macOS 26 with Apple Silicon. The
-  Intel build is made the same way but has not been tested. Windows is not supported.
+- **Linux, macOS or Windows.** Developed on Debian 13 with GNOME (X11); built and tested on macOS 26 with Apple Silicon.
+  The Intel build is made the same way but has not been tested. Windows: tested on Windows 11 (64 bit), see
+  [Windows](#windows).
 - **Node.js ≥ 20** and npm
 - A C++ toolchain for the native `node-pty` module: `build-essential` and `python3`
 - Optional: [Claude Code](https://docs.claude.com/en/docs/claude-code) and/or [Codex CLI](https://github.com/openai/codex)
@@ -544,7 +550,7 @@ Agents know the folder of their department and put new projects there.
 
 ```bash
 git clone https://github.com/stepHanB86/termdeck.git
-cd TARVI
+cd termdeck
 npm install          # also rebuilds node-pty for Electron (postinstall)
 npm start
 ```
@@ -563,7 +569,7 @@ Open *Terminal* and paste:
 
 ```bash
 git clone https://github.com/stepHanB86/termdeck.git
-cd TARVI
+cd termdeck
 ./install-mac.sh
 ```
 
@@ -591,6 +597,28 @@ What is different on a Mac:
 - Built-in German speech output uses the system voice. Voice input is set up with `./install-voice.sh` as on Linux.
 - Only Spotify and Music get quieter while an agent speaks; macOS does not let apps change the volume of a browser.
 - Processes are read by a small helper (`mac/proz.c`), audio is recorded by another one (`mac/ton.swift`).
+
+### Windows
+
+Run `TARVI-<version>-Windows-Setup.exe`. It installs for your user only, needs no administrator, and starts TARVI. On first
+start TARVI walks you through connecting an AI: it installs Claude Code or Codex for you, opens the sign-in page in your
+browser and checks that it works. You need a paid Claude plan or a ChatGPT account.
+
+The installer is not signed yet, so Windows may show “Windows protected your PC” once: choose *More info*, then *Run anyway*.
+A newly bought certificate does not remove that message right away; only the Microsoft Store does.
+
+To build the installer yourself (Linux needs `wine` with 32-bit support for one step, or build on Windows with Git Bash):
+
+```bash
+npm run dist:win     # builds release/TARVI-<version>-Windows-Setup.exe
+```
+
+What is different on Windows:
+
+- Terminals run Windows PowerShell.
+- German speech output uses the Windows voice. Voice input is set up with one click (about 760 MB) and then works offline.
+- The mailbox connection for agents is not available yet, and other programs are not turned down while an agent speaks.
+- Updating: run the newer installer. Your settings and your team are kept, also when you uninstall.
 
 ### Add it to your app menu (Linux)
 ```bash

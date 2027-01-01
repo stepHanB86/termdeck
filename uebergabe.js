@@ -1,7 +1,7 @@
 // TARVI – Übergabe an Menschen mit eigenem TARVI: offene Punkte sammeln, gebündelt als E-Mail mit Übergabe-Datei
 // verschicken und die Datei der anderen Seite einlesen. Nichts geht ohne ausdrückliches Abschicken hinaus, und
 // eingelesene Punkte landen nur auf der Aufgabenliste: Kein Agent beginnt von selbst damit.
-const fs = require('fs'), path = require('path'), os = require('os');
+const fs = require('fs'), path = require('./pfad.js'), os = require('os');
 const { execFile } = require('child_process');
 const FORMAT = 'termdeck-uebergabe', EXT = '.termdeck', MAX = 2e6;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -24,7 +24,7 @@ const gitNote = (r) => (!r ? '' : [r.ahead < 0 ? `Der Branch ${r.branch} ist noc
 
 module.exports = function uebergabe({ S, dir, uid, clip, safeText, agents, byName, work, openItems, humanAnswer, people, meetingTasks, mail, deck, openUrl, reveal, save, publish, log }) {
   const human = (key) => S.people[key]?.human && S.people[key], OUT = path.join(dir, 'uebergaben');
-  const clean = (s, n) => safeText(s).replaceAll(os.homedir(), '~').trim().slice(0, n);
+  const clean = (s, n) => safeText(s).replaceAll(path.home(), '~').trim().slice(0, n);
   const first = (n) => String(n || '').trim().split(/\s+/)[0].toLowerCase();
   const findPerson = (n) => { const a = byName(n); if (a && human(a.key)) return a.key; const l = Object.entries(S.people).filter(([, p]) => p.human && first(p.name) === first(n)); return l.length === 1 ? l[0][0] : null; };
   const mine = (key) => S.tasks.filter((t) => t.source?.hand === key);

@@ -22,6 +22,7 @@
     "start": "electron .",
     "test": "sh test/run.sh",
     "dist:mac": "sh mac/bauen.sh",
+    "dist:win": "sh win/bauen.sh",
     "postinstall": "electron-rebuild -f -w node-pty"
   },
   "dependencies": {

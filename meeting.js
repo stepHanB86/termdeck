@@ -4,7 +4,7 @@
 // Gespeichert wird nur Text, keine Audiodaten: ~/.config/termdeck/meetings/<id>/
 const { spawn, execFileSync } = require('child_process'), ton = require('./ton.js');
 const fs = require('fs');
-const path = require('path');
+const path = require('./pfad.js');
 const os = require('os');
 const { mdToHtml } = require('./app/markdown.js');
 
@@ -19,7 +19,7 @@ const cleanFormats = (f) => (Array.isArray(f) ? FORMATS.filter((x) => f.includes
 // Getrennt für E-Mail-Anhänge und Ordner; „formats“ galt früher für beides
 const formatsOf = (o) => ({ mailFormats: cleanFormats(o?.mailFormats || o?.formats), folderFormats: cleanFormats(o?.folderFormats || o?.formats) });
 // Ordner-Pfade: „~“ auflösen, vereinheitlichen, Doppelte entfernen
-const expandDir = (p) => { const t = String(p || '').trim(); return t === '~' || t.startsWith('~/') ? path.join(os.homedir(), t.slice(1)) : t; };
+const expandDir = (p) => { const t = String(p || '').trim(); return t === '~' || t.startsWith('~/') ? path.join(path.home(), t.slice(1)) : t; };
 const cleanFolders = (l) => [...new Set((Array.isArray(l) ? l : []).map(expandDir).filter(Boolean).map((p) => (path.isAbsolute(p) ? path.resolve(p) : p)))].slice(0, 20);
 function folderError(p) {
   const d = expandDir(p);
@@ -237,7 +237,7 @@ module.exports = function setupMeetings(ctx) {
   // ---------- Agenten-Aktivität im Zeitraum sammeln ----------
   const clip = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n) + ' …' : s; };
   const hhmm = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  const home = (p) => String(p || '').replace(os.homedir(), '~');
+  const home = (p) => String(p || '').replace(path.home(), '~');
 
   function claudeActivity(file, from, to) {
     let text; try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
@@ -348,7 +348,7 @@ module.exports = function setupMeetings(ctx) {
   const fmtT = (ms) => { const s = Math.floor(ms / 1000); return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
   function which(cmd) {
-    const dirs = [...(process.env.PATH || '').split(':'), path.join(os.homedir(), '.local', 'bin'), path.join(os.homedir(), '.npm-global', 'bin'), '/usr/local/bin', '/usr/bin'];
+    const dirs = [...(process.env.PATH || '').split(':'), path.join(path.home(), '.local', 'bin'), path.join(path.home(), '.npm-global', 'bin'), '/usr/local/bin', '/usr/bin'];
     for (const d of dirs) { const f = path.join(d, cmd); try { fs.accessSync(f, fs.constants.X_OK); return f; } catch {} }
     return null;
   }

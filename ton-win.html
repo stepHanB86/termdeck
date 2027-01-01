@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>TARVI Ton</title><script>
+const werk = `registerProcessor('pcm', class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(1600); this.n = 0; }
+  process(i) { const c = i[0]; if (!c.length) return true; for (let k = 0; k < c[0].length; k++) { let s = 0; for (const x of c) s += x[k]; this.b[this.n++] = s / c.length; if (this.n === 1600) { this.port.postMessage(this.b.slice()); this.n = 0; } } return true; } })`;
+async function aufnehmen(ch, system) {
+  const strom = system ? await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true }) : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
+  strom.getVideoTracks().forEach((t) => t.stop()); const ton = strom.getAudioTracks()[0]; if (!ton) throw new Error('Der Systemton lässt sich nicht aufnehmen.');
+  const k = new AudioContext({ sampleRate: 16000 }); await k.audioWorklet.addModule(URL.createObjectURL(new Blob([werk], { type: 'text/javascript' })));
+  const a = new AudioWorkletNode(k, 'pcm'); a.port.onmessage = (e) => window.ton.send(ch, 'pcm', new Uint8Array(e.data.buffer)); k.createMediaStreamSource(new MediaStream([ton])).connect(a); a.connect(k.destination);
+  ton.onended = () => window.ton.send(ch, 'aus', 'Das Aufnahmegerät wurde getrennt.'); await k.resume(); return true;
+}
+</script>
